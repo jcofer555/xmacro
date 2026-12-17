@@ -5,10 +5,11 @@
 * 0xFD. The editor can't show or keep those bytes, so they are shown as
 * readable tags like {Provoke} and turned back into the code when saved.
 *
-* xmacro learns a phrase's name the first time it sees the code: in your
-* macros, in imported game macros, or from "/xm at" followed by a phrase
-* picked with the game's Tab auto-translate. Learned phrases are kept in
-* addons\xmacro\autotranslate.txt, so a tag you type works once it is known.
+* Every English phrase in the game is in atlist.lua, so {Provoke} works
+* right away. Any other code (items, key items...) is learned the first time
+* xmacro sees it: in your macros, in imported game macros, or from "/xm at"
+* followed by a phrase picked with the game's Tab auto-translate. Learned
+* codes are kept in addons\xmacro\autotranslate.txt.
 --]]
 
 require('common');
@@ -17,6 +18,9 @@ local at = {};
 
 local by_code = {};  -- 6-byte code -> name
 local by_name = {};  -- lower-case name -> 6-byte code
+local builtin = {};  -- codes from the bundled list (not saved to the learned file)
+local list    = {};  -- bundled phrases in game order: { name, category number }
+local cats    = {};  -- category number -> name
 local dirty   = false;
 
 local MARK = 0xFD;
@@ -72,9 +76,22 @@ local function add(name, code)
     return name;
 end
 
+-- A phrase code with the English language byte (FD 02 02 hi lo FD).
+local function phrase_code(id)
+    return string.char(MARK, 0x02, 0x02, math.floor(id / 256), id % 256, MARK);
+end
+
 -- Returns the tag name for a 6-byte code, learning it if it's new.
 function at.learn(code)
     if (by_code[code] ~= nil) then return by_code[code]; end
+    -- Same phrase saved with another language byte: use the list's name.
+    if (code:byte(2) == 0x02) then
+        local norm = string.char(MARK, 0x02, 0x02, code:byte(4), code:byte(5), MARK);
+        if (by_code[norm] ~= nil) then
+            by_code[code] = by_code[norm];
+            return by_code[code];
+        end
+    end
     local name = lookup_name(code) or ('AT-' .. to_hex(code:sub(2, 5)));
     return add(name, code);
 end
@@ -147,15 +164,54 @@ function at.count()
     return n;
 end
 
+-- Loads the bundled list of the game's phrases (atlist.lua).
+local function load_builtin()
+    local ok, data = pcall(require, 'atlist');
+    if (not ok or type(data) ~= 'table') then return; end
+    cats = data.categories or {};
+    for _, e in ipairs(data.phrases or {}) do
+        local code = phrase_code(e[1]);
+        by_code[code] = e[2];
+        by_name[e[2]:lower()] = code;
+        builtin[code] = true;
+        list[#list + 1] = { e[2], e[3] };
+    end
+end
+
+-- Finds bundled phrases whose name contains `text` (any case), optionally
+-- only in one category. Returns up to `limit` entries { name, category }.
+function at.search(text, cat, limit)
+    local out = {};
+    text = (text or ''):lower();
+    for _, e in ipairs(list) do
+        if ((cat == nil or e[2] == cat) and (text == '' or e[1]:lower():find(text, 1, true))) then
+            out[#out + 1] = e;
+            if (#out >= (limit or 50)) then break; end
+        end
+    end
+    return out;
+end
+
+-- Category names in order: { { number, name }, ... }.
+function at.categories()
+    local out = {};
+    for k, v in pairs(cats) do out[#out + 1] = { k, v }; end
+    table.sort(out, function (a, b) return a[1] < b[1]; end);
+    return out;
+end
+
 function at.load()
+    load_builtin();
     local f = io.open(path(), 'r');
     if (f == nil) then return; end
     for line in f:lines() do
         local name, h = line:match('^(.-)=(%x+)%s*$');
         if (name ~= nil and #h == 12) then
             local code = from_hex(h);
-            by_code[code] = name;
-            by_name[name:lower()] = code;
+            if (not builtin[code]) then
+                by_code[code] = name;
+                if (by_name[name:lower()] == nil) then by_name[name:lower()] = code; end
+            end
         end
     end
     f:close();
@@ -166,7 +222,9 @@ end
 function at.save()
     if (not dirty) then return; end
     local names = {};
-    for code, name in pairs(by_code) do names[#names + 1] = { name, code }; end
+    for code, name in pairs(by_code) do
+        if (not builtin[code]) then names[#names + 1] = { name, code }; end
+    end
     table.sort(names, function (a, b) return a[1]:lower() < b[1]:lower(); end);
     local f = io.open(path(), 'w');
     if (f == nil) then return; end

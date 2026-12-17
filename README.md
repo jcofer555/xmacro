@@ -96,7 +96,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
 | `/xm next` / `/xm prev` | Next / previous set |
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
-| `/xm at <Tab phrase>` | Teach xmacro an auto-translate phrase so you can type it as `{Phrase}` |
+| `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws) |
 | `/xm list` | Print the macros in the current set |
@@ -128,12 +128,12 @@ While the bar is open, Up/Down moves one row, first inside the set and then to t
 
 ## Auto-translate
 
-The editor shows auto-translate phrases as tags in curly brackets, like `{Provoke}`. Behind each tag xmacro keeps the game's real code, so the macro still sends a real auto-translate phrase. You can move the tag around, delete it or type it again.
+The editor shows auto-translate phrases as tags in curly brackets, like `{Provoke}`. Behind each tag xmacro keeps the game's real code, so the macro still sends a real auto-translate phrase.
 
-To add a new phrase to a macro:
+Every English auto-translate phrase in the game is built in (2,537 of them, listed in [AUTOTRANSLATE.md](AUTOTRANSLATE.md)), so you can type any of them straight into a macro line, like `/p {Provoke} on <t>!`. Upper or lower case doesn't matter. A name the game uses more than once has its category added, like `{Fire (General Terms)}`.
 
-1. In the game's chat line, type `/xm at ` (with the space).
-2. Press **Tab** and pick the phrase from the game's auto-translate menu, the same way you would in chat. Then press **Enter**.
-3. xmacro says `Learned {Phrase}`. Type `{Phrase}` anywhere in a macro line in the editor and press **Save**. Upper or lower case doesn't matter.
+To find a phrase, open **Auto-translate phrases** under the macro lines in the editor. Search by name or pick a category, then click a phrase to copy its tag. Paste it with Ctrl+V where you want it in the lines box.
 
-Phrases already in your macros, including ones from imported game macros, are learned automatically. Learned phrases are kept in `addons\xmacro\autotranslate.txt` and work for every character. If you save a tag xmacro doesn't know, it says so and keeps the text as you typed it. If Ashita can't name a phrase, its tag looks like `{AT-02020109}`. That still works, so leave it as it is.
+Items and key items aren't in the built-in list. To use one, type `/xm at ` in the game's chat line, press **Tab**, pick it, and press **Enter**. xmacro says `Learned {Name}`, and you can then type that tag. Phrases in your imported game macros are learned automatically. Learned codes are kept in `addons\xmacro\autotranslate.txt`. If xmacro can't name a code, its tag looks like `{AT-02020109}`, which still works. If you save a tag xmacro doesn't know, it says so and keeps your text as typed.
+
+The phrase list comes from Windower's public game resource data. A few later phrases may not exist on HorizonXI's era of the game.

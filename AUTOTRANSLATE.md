@@ -1,0 +1,2714 @@
+# Auto-translate phrases
+
+Every English auto-translate phrase in the game, by category, from Windower's public game resource data. HorizonXI has these too, though a few later ones may not appear on its era of the game.
+
+In the xmacro editor, type a phrase as a tag in curly brackets, like `{Provoke}`. A name the game uses more than once has its category added, like `{Fire (General Terms)}`, and the tag must match that. Upper or lower case doesn't matter. The editor also has an **Auto-translate phrases** search that copies a tag for you.
+
+## Categories
+
+- Greetings
+- Questions
+- Answers
+- Check
+- Tactics
+- Controller
+- Keyboard
+- Game Terms
+- Modes of Transport
+- Races
+- Settings & Setup
+- Titles
+- Text Commands
+- Locations
+- Groups
+- Jobs
+- Time
+- Trade
+- Organize
+- Place Names
+- Reasons
+- Languages
+- Online Status
+- Skills
+- Shops
+- Fiends
+- Spells
+- Songs
+- Equipment
+- General Terms
+- Job Abilities
+- Job Traits
+- Weapon Skills
+- Ninjutsu
+- Avatars
+- Pet Commands
+- Equipment Area
+- Blue Magic
+- Place Names 2
+- Game Terms 2
+- Expansions
+- Job Abilities2
+
+## Greetings (20)
+
+- `{Nice to meet you.}`
+- `{See you again!}`
+- `{Good morning!}`
+- `{Good evening!}`
+- `{I'm sorry.}`
+- `{Good bye.}`
+- `{Take care.}`
+- `{Good night!}`
+- `{I'm back!}`
+- `{Excuse me...}`
+- `{Hello!}`
+- `{Thank you.}`
+- `{Please forgive me.}`
+- `{That's too bad.}`
+- `{Congratulations!}`
+- `{Good job!}`
+- `{All right!}`
+- `{Welcome back.}`
+- `{You're welcome.}`
+- `{Good luck!}`
+
+## Questions (12)
+
+- `{Who?}`
+- `{Which?}`
+- `{How?}`
+- `{What?}`
+- `{Do you have it?}`
+- `{Where?}`
+- `{What's the battle plan?}`
+- `{When?}`
+- `{Do you need any help?}`
+- `{In what order shall we do our weapon skills?}`
+- `{What weapons can you use?}`
+- `{Can I add you to my friend list?}`
+
+## Answers (15)
+
+- `{I don't understand.}`
+- `{No thanks.}`
+- `{Yes, please.}`
+- `{Understood.}`
+- `{I'm sorry. I'm busy now.}`
+- `{I'm playing solo right now.}`
+- `{I don't know how to answer that question.}`
+- `{I see.}`
+- `{Thanks for the offer, but I'll have to pass.}`
+- `{That's interesting.}`
+- `{Um...}`
+- `{Huh!?}`
+- `{Really?}`
+- `{Hmmm.}`
+- `{I have to go soon.}`
+
+## Check (8)
+
+- `{Even match}`
+- `{Too weak}`
+- `{Incredibly tough}`
+- `{Tough}`
+- `{Decent challenge}`
+- `{Easy prey}`
+- `{Very tough}`
+- `{Impossible to gauge}`
+
+## Tactics (31)
+
+- `{I'll follow you.}`
+- `{Please check it.}`
+- `{Standing by.}`
+- `{No more MP!}`
+- `{Ready!}`
+- `{Healing!}`
+- `{Defeat this one first!}`
+- `{Heal!}`
+- `{Run away!}`
+- `{Found it!}`
+- `{Full attack!}`
+- `{Pull back.}`
+- `{Ready to start Skillchain!}`
+- `{Setting Home Point.}`
+- `{Jumping to new area.}`
+- `{Help me out!}`
+- `{Let's rest for a while.}`
+- `{Stop!}`
+- `{Front line job}`
+- `{Support role job}`
+- `{Back line job}`
+- `{Detects by sound}`
+- `{Detects by sight}`
+- `{Detects by smell}`
+- `{Detects spellcasting}`
+- `{Detects low HP}`
+- `{Please follow.}`
+- `{Please use a weak weapon to attack.}`
+- `{piercing}`
+- `{slashing}`
+- `{blunt}`
+
+## Controller (2)
+
+- `{Analog Stick}`
+- `{Trigger}`
+
+## Keyboard (1)
+
+- `{Tab key}`
+
+## Game Terms (191)
+
+- `{Element}`
+- `{Camp}`
+- `{Job Ability}`
+- `{Job}`
+- `{Title}`
+- `{Signet}`
+- `{Looking for Party}`
+- `{Help Desk}`
+- `{Gardening}`
+- `{Conquest}`
+- `{Command}`
+- `{Conquest Points}`
+- `{Synthesis}`
+- `{Attack}`
+- `{Experience points}`
+- `{Invite to Join Party}`
+- `{Area}`
+- `{Icon}`
+- `{Chat}`
+- `{Item}`
+- `{Dig}`
+- `{Ability}`
+- `{Quest}`
+- `{Song}`
+- `{Call for Help}`
+- `{Ranged Attack}`
+- `{Auction}`
+- `{Auto-Attack}`
+- `{Disband}`
+- `{Pirates}`
+- `{Skill}`
+- `{Weapon Skill}`
+- `{Consulate}`
+- `{Job Change}`
+- `{Magic}`
+- `{Mission}`
+- `{Moogle}`
+- `{Mog Safe}`
+- `{Delivery Box}`
+- `{Region}`
+- `{Home Point}`
+- `{Rare}`
+- `{Layout}`
+- `{Resist}`
+- `{Skillchain}`
+- `{Lock On}`
+- `{Cast Lots}`
+- `{Mog House}`
+- `{Dungeon}`
+- `{World}`
+- `{Production}`
+- `{Battle}`
+- `{Disengage}`
+- `{Treasure}`
+- `{Target}`
+- `{Check}`
+- `{Trade}`
+- `{Bazaar}`
+- `{Pass}`
+- `{Healing}`
+- `{Pet Commands}`
+- `{Equip}`
+- `{Switch Target}`
+- `{Log}`
+- `{User Glossary}`
+- `{Storage}`
+- `{Synthesis Materials}`
+- `{Ammunition}`
+- `{Fishing Gear}`
+- `{Pet Items}`
+- `{Meals}`
+- `{Ingredients}`
+- `{Seafood}`
+- `{Meat dishes}`
+- `{Egg dishes}`
+- `{Seafood dishes}`
+- `{Soups}`
+- `{Breads & Rice}`
+- `{Sweets}`
+- `{Drinks}`
+- `{Miscellaneous}`
+- `{Beastman-made}`
+- `{Cards}`
+- `{Ninja Tools}`
+- `{Cursed Items}`
+- `{Rent-a-Room}`
+- `{Outpost}`
+- `{Crystal}`
+- `{Leave the party}`
+- `{Weakened}`
+- `{Cursed}`
+- `{Diseased}`
+- `{Asleep}`
+- `{Blinded}`
+- `{Paralyzed}`
+- `{Poisoned}`
+- `{Charmed}`
+- `{Furnishings}`
+- `{Vegetable dishes}`
+- `{Petrified}`
+- `{Weighed down}`
+- `{Weighed down (Game Terms)}`
+- `{Silenced}`
+- `{Conflict}`
+- `{Ballista}`
+- `{Rook}`
+- `{Scout}`
+- `{Sprint}`
+- `{Petra}`
+- `{Quarry}`
+- `{Garrison}`
+- `{Expeditionary Force}`
+- `{Gate Breach}`
+- `{Brenner}`
+- `{Besieged}`
+- `{Assault}`
+- `{Rank Evaluation}`
+- `{Assault Points}`
+- `{Imperial Standing}`
+- `{Runic Portal}`
+- `{Astral Candescence}`
+- `{Mamool Ja Savages}`
+- `{Troll Mercenaries}`
+- `{Undead Swarm}`
+- `{Immortals}`
+- `{Gordeus}`
+- `{Automaton}`
+- `{Chocobo stables}`
+- `{Chocobo raising}`
+- `{Plan length}`
+- `{Matchmaking}`
+- `{Care}`
+- `{Feed}`
+- `{Burrow}`
+- `{Bore}`
+- `{Mental}`
+- `{Physical}`
+- `{Outing}`
+- `{Owner}`
+- `{Race}`
+- `{Strength}`
+- `{Endurance}`
+- `{Discernment}`
+- `{Receptivity}`
+- `{Affection}`
+- `{Energy}`
+- `{Stamina}`
+- `{Retirement}`
+- `{Mog Case}`
+- `{Mog Sack}`
+- `{Mog Wardrobe}`
+- `{Mog Locker}`
+- `{Salvage}`
+- `{Support Job}`
+- `{Sanction}`
+- `{Healing Breath}`
+- `{Chocobo Racing}`
+- `{Chocobucks}`
+- `{Einherjar}`
+- `{Grip}`
+- `{Pankration}`
+- `{Kamp Kweh}`
+- `{Campaign}`
+- `{Allied Notes}`
+- `{Morale}`
+- `{Prosperity}`
+- `{Reconnaissance}`
+- `{Fortifications}`
+- `{Resources}`
+- `{Influence}`
+- `{Controlled Areas}`
+- `{Layer Area}`
+- `{Campaign Evaluation}`
+- `{Allied Tags}`
+- `{Sigil}`
+- `{Temporary Item}`
+- `{Campaign Ops}`
+- `{Campaign Ops (Game Terms)}`
+- `{campaign battle}`
+- `{checkpoint garrison}`
+- `{medal}`
+- `{audience}`
+- `{war climate details}`
+- `{battle strategies}`
+- `{internal policy}`
+- `{skill (Campaign)}`
+- `{production (Game Terms)}`
+- `{Campaign Ops (Game Terms 2)}`
+- `{Campaign Ops (Game Terms 3)}`
+- `{Level Sync}`
+- `{Fellow}`
+
+## Modes of Transport (3)
+
+- `{Airship}`
+- `{Ship}`
+- `{Chocobo}`
+
+## Races (7)
+
+- `{Elvaan}`
+- `{Elvaan (Races)}`
+- `{Galka}`
+- `{Tarutaru}`
+- `{Hume}`
+- `{Mithra}`
+- `{Zilart}`
+
+## Settings & Setup (21)
+
+- `{Black List}`
+- `{Friend List}`
+- `{Config}`
+- `{Connection}`
+- `{Screenshot}`
+- `{Version}`
+- `{Connection Lost}`
+- `{Lag}`
+- `{Filter}`
+- `{Client}`
+- `{Backup}`
+- `{Save}`
+- `{TV}`
+- `{Modem}`
+- `{Monitor}`
+- `{Log off}`
+- `{Log on}`
+- `{Power}`
+- `{Hard Disk}`
+- `{Server}`
+- `{Macro}`
+
+## Titles (40)
+
+- `{President}`
+- `{Chief}`
+- `{General}`
+- `{Shopkeep}`
+- `{Knight}`
+- `{Member}`
+- `{Pet}`
+- `{Boss}`
+- `{Monster}`
+- `{Last Boss}`
+- `{Mega Boss}`
+- `{Notorious Monster}`
+- `{Enemy}`
+- `{Clerk}`
+- `{Musketeer}`
+- `{Minister}`
+- `{Prince}`
+- `{King}`
+- `{Sub Boss}`
+- `{Leader}`
+- `{Princess}`
+- `{Archduke}`
+- `{Amateur}`
+- `{Recruit}`
+- `{Initiate}`
+- `{Novice}`
+- `{Apprentice}`
+- `{Journeyman}`
+- `{Craftsman}`
+- `{Artisan}`
+- `{Adept}`
+- `{Veteran}`
+- `{Corporal}`
+- `{Sergeant}`
+- `{Sergeant Major}`
+- `{Chief Sergeant}`
+- `{Mercenary}`
+- `{Second Lieutenant}`
+- `{First Lieutenant}`
+- `{Captain}`
+
+## Text Commands (211)
+
+- `{/checkparam}`
+- `{/item}`
+- `{/online}`
+- `{/song}`
+- `{/autotarget}`
+- `{/anon}`
+- `{/attack}`
+- `{/say}`
+- `{/target}`
+- `{/assist}`
+- `{/servmes}`
+- `{/targetpc}`
+- `{/linkshell}`
+- `{/fish}`
+- `{/volunteer}`
+- `{/autogroup}`
+- `{/party}`
+- `{/kneel}`
+- `{/echo}`
+- `{/tell}`
+- `{/jobability}`
+- `{/heal}`
+- `{/targetnpc}`
+- `{/cry}`
+- `{/lockon}`
+- `{/follow}`
+- `{/cheer}`
+- `{/nod}`
+- `{/dig}`
+- `{/welcome}`
+- `{/goodbye}`
+- `{/farewell}`
+- `{/garden}`
+- `{/point}`
+- `{/no}`
+- `{/names}`
+- `{/laugh}`
+- `{/salute}`
+- `{/wave}`
+- `{/pet}`
+- `{/dismount}`
+- `{/shoot}`
+- `{/ver}`
+- `{/away}`
+- `{/shout}`
+- `{/yes}`
+- `{/stagger}`
+- `{/propose}`
+- `{/blush}`
+- `{/stare}`
+- `{/deliverybox}`
+- `{/helpdesk}`
+- `{/amazed}`
+- `{/vote}`
+- `{/muted}`
+- `{/psych}`
+- `{/sigh}`
+- `{/slap}`
+- `{/poke}`
+- `{/smile}`
+- `{/disgusted}`
+- `{/surprised}`
+- `{/dance}`
+- `{/angry}`
+- `{/upset}`
+- `{/comfort}`
+- `{/makelinkshell}`
+- `{/case}`
+- `{/clock}`
+- `{/playlog}`
+- `{/playtime}`
+- `{/quest}`
+- `{/regionmap}`
+- `{/emote}`
+- `{/mission}`
+- `{/nominate}`
+- `{/breaklinkshell}`
+- `{/wait}`
+- `{/joy}`
+- `{/friendlist}`
+- `{/bow}`
+- `{/logout}`
+- `{/automove}`
+- `{/chatmode}`
+- `{/supportdesk}`
+- `{/search}`
+- `{/keyitem}`
+- `{/clap}`
+- `{/magic}`
+- `{/hide}`
+- `{/huh}`
+- `{/fume}`
+- `{/doubt}`
+- `{/?}`
+- `{/sendpost}`
+- `{/sulk}`
+- `{/map}`
+- `{/panic}`
+- `{/help}`
+- `{/praise}`
+- `{/attackoff}`
+- `{/bank}`
+- `{/mailbox}`
+- `{/invite}`
+- `{/alliancecmd}`
+- `{/doze}`
+- `{/weaponskill}`
+- `{/shocked}`
+- `{/grin}`
+- `{/think}`
+- `{/partycmd}`
+- `{/decline}`
+- `{/blacklist}`
+- `{/throw}`
+- `{/range}`
+- `{/random}`
+- `{/ninjutsu}`
+- `{/join}`
+- `{/check}`
+- `{/layout}`
+- `{/equip}`
+- `{/sit}`
+- `{/befriend}`
+- `{/storage}`
+- `{/hurray}`
+- `{/toss}`
+- `{/quarry}`
+- `{/sprint}`
+- `{/scout}`
+- `{/recast}`
+- `{/mentor}`
+- `{/targetopp}`
+- `{/lsmes}`
+- `{/shutdown}`
+- `{/seacom}`
+- `{/seacomup}`
+- `{/blockaid}`
+- `{/locker}`
+- `{/besiegemap}`
+- `{/ignorepet}`
+- `{/translate}`
+- `{/macro}`
+- `{/campaignmap}`
+- `{/battlebgm}`
+- `{/bell}`
+- `{/bellsw}`
+- `{/satchel}`
+- `{/colonizationmap}`
+- `{/yell}`
+- `{/monsterskill}`
+- `{/checkname}`
+- `{/localsettings}`
+- `{/ignoretrust}`
+- `{/ignorefaith}`
+- `{/hidefaith}`
+- `{/hidetrust}`
+- `{/lockstyle}`
+- `{/returnfaith}`
+- `{/returntrust}`
+- `{/displayhead}`
+- `{/wardrobe}`
+- `{/aim}`
+- `{/lastsynth}`
+- `{/partyinfo}`
+- `{/targetbnpc}`
+- `{/equipset}`
+- `{/itemsearch}`
+- `{/unity}`
+- `{/timestamp}`
+- `{/linkshell2}`
+- `{/makelinkshell2}`
+- `{/linkshell2mes}`
+- `{/lockstyleset}`
+- `{/remodel}`
+- `{/bank2}`
+- `{/areaeffect}`
+- `{/sack}`
+- `{/guide}`
+- `{/primer}`
+- `{/furcc}`
+- `{/layoutctrl}`
+- `{/bstpet}`
+- `{/targetcharaeffect}`
+- `{/sitchair}`
+- `{/statusparty}`
+- `{/focustarget}`
+- `{/groundtargetst}`
+- `{/statustimer}`
+- `{/recruit}`
+- `{/recruitlist}`
+- `{/partyrequestcmd}`
+- `{/jobmasterdisp}`
+- `{/jump}`
+- `{/mount}`
+- `{/wardrobe2}`
+- `{/mutebgm}`
+- `{/mutese}`
+- `{/emotefaith}`
+- `{/emotetrust}`
+- `{/wardrobe3}`
+- `{/wardrobe4}`
+- `{/assistj}`
+- `{/assiste}`
+- `{/assistjsw}`
+- `{/assistesw}`
+- `{/mutelist}`
+- `{/wardrobe5}`
+- `{/wardrobe6}`
+- `{/wardrobe7}`
+- `{/wardrobe8}`
+- `{/recycle}`
+
+## Locations (19)
+
+- `{This way}`
+- `{That way}`
+- `{Right}`
+- `{Side}`
+- `{Outside}`
+- `{South}`
+- `{Over there}`
+- `{Down}`
+- `{Flank}`
+- `{Left}`
+- `{Up}`
+- `{Front}`
+- `{West}`
+- `{North}`
+- `{Rear}`
+- `{Middle}`
+- `{East}`
+- `{Inside}`
+- `{Surface}`
+
+## Groups (4)
+
+- `{Linkshell}`
+- `{Party}`
+- `{Alliance}`
+- `{Allegiance}`
+
+## Jobs (22)
+
+- `{Thief}`
+- `{Paladin}`
+- `{Dark Knight}`
+- `{Beastmaster}`
+- `{Warrior}`
+- `{Monk}`
+- `{White Mage}`
+- `{Black Mage}`
+- `{Samurai}`
+- `{Red Mage}`
+- `{Ninja}`
+- `{Bard}`
+- `{Ranger}`
+- `{Summoner}`
+- `{Dragoon}`
+- `{Blue Mage}`
+- `{Corsair}`
+- `{Puppetmaster}`
+- `{Dancer}`
+- `{Scholar}`
+- `{Rune Fencer}`
+- `{Geomancer}`
+
+## Time (51)
+
+- `{Friday}`
+- `{Morning}`
+- `{Day before yesterday}`
+- `{Yesterday}`
+- `{Today}`
+- `{Tomorrow}`
+- `{Day after tomorrow}`
+- `{Saturday}`
+- `{A.M.}`
+- `{Thursday}`
+- `{Wednesday}`
+- `{Tuesday}`
+- `{Monday}`
+- `{Sunday}`
+- `{Day of the week}`
+- `{May}`
+- `{Long time}`
+- `{December}`
+- `{November}`
+- `{October}`
+- `{September}`
+- `{August}`
+- `{Afternoon}`
+- `{June}`
+- `{Night}`
+- `{April}`
+- `{March (Month)}`
+- `{February}`
+- `{January}`
+- `{P.M.}`
+- `{Break}`
+- `{July}`
+- `{Short time}`
+- `{Next week}`
+- `{Last week}`
+- `{Second}`
+- `{Minute}`
+- `{Hour}`
+- `{Time remaining}`
+- `{January (Time)}`
+- `{April (Time)}`
+- `{March (Month) (Time)}`
+- `{February (Time)}`
+- `{May (Time)}`
+- `{July (Time)}`
+- `{June (Time)}`
+- `{December (Time)}`
+- `{November (Time)}`
+- `{October (Time)}`
+- `{September (Time)}`
+- `{August (Time)}`
+
+## Trade (11)
+
+- `{Can I have it?}`
+- `{Lower the price?}`
+- `{Buy?}`
+- `{Sell?}`
+- `{Trade?}`
+- `{Do you need it?}`
+- `{No money!}`
+- `{I don't have anything to give you.}`
+- `{You can have this.}`
+- `{please}`
+- `{Reward:}`
+
+## Organize (15)
+
+- `{Please let me join.}`
+- `{Taking a break.}`
+- `{Who is the leader?}`
+- `{Please invite me.}`
+- `{Just for a short time is fine.}`
+- `{Disbanding party.}`
+- `{Gather together.}`
+- `{Any vacancies?}`
+- `{Team up?}`
+- `{Are you alone?}`
+- `{Turn your party flag on.}`
+- `{Our party's full.}`
+- `{Create an alliance?}`
+- `{Looking for members.}`
+- `{Please assist.}`
+
+## Place Names (220)
+
+- `{Jugner Forest}`
+- `{Batallia Downs}`
+- `{Ordelle's Caves}`
+- `{Altar Room}`
+- `{Port Jeuno}`
+- `{Rolanberry Fields}`
+- `{Qufim Island}`
+- `{Norg}`
+- `{Behemoth's Dominion}`
+- `{Upper Delkfutt's Tower}`
+- `{Middle Delkfutt's Tower}`
+- `{Lower Delkfutt's Tower}`
+- `{Lower Jeuno}`
+- `{East Ronfaure}`
+- `{West Ronfaure}`
+- `{San d'Oria}`
+- `{Ru'Lude Gardens}`
+- `{Garlaige Citadel}`
+- `{Maze of Shakhrami}`
+- `{Buburimu Peninsula}`
+- `{Tahrongi Canyon}`
+- `{West Sarutabaruta}`
+- `{Balga's Dais}`
+- `{Waughroon Shrine}`
+- `{Outer Horutoto Ruins}`
+- `{Inner Horutoto Ruins}`
+- `{Toraimarai Canal}`
+- `{Mhaura}`
+- `{Fort Ghelsba}`
+- `{Meriphataud Mountains}`
+- `{Giddeus}`
+- `{Chateau d'Oraguille}`
+- `{Castle Oztroja}`
+- `{Beaucedine Glacier}`
+- `{Castle Zvahl Baileys}`
+- `{Castle Zvahl Baileys (Place Names)}`
+- `{East Sarutabaruta}`
+- `{Qulun Dome}`
+- `{Kazham}`
+- `{Beadeaux}`
+- `{Pashhow Marshlands}`
+- `{Crawlers' Nest}`
+- `{Ranguemont Pass}`
+- `{Sauromugue Champaign}`
+- `{Metalworks}`
+- `{Northern San d'Oria}`
+- `{Rabao}`
+- `{Bostaunieux Oubliette}`
+- `{Labyrinth of Onzozo}`
+- `{Gustav Tunnel}`
+- `{Den of Rancor}`
+- `{Temple of Uggalepih}`
+- `{Dragon's Aery}`
+- `{Windurst Woods}`
+- `{Sacrificial Chamber}`
+- `{Windurst Waters}`
+- `{Chamber of Oracles}`
+- `{Port Bastok}`
+- `{Cape Teriggan}`
+- `{Eastern Altepa Desert}`
+- `{The Sanctuary of Zi'Tah}`
+- `{Yuhtunga Jungle}`
+- `{Yhoator Jungle}`
+- `{Western Altepa Desert}`
+- `{Valley of Sorrows}`
+- `{The Boyahda Tree}`
+- `{Port Windurst}`
+- `{Bastok Mines}`
+- `{Jeuno}`
+- `{Windurst}`
+- `{Fei'Yin}`
+- `{Southern San d'Oria}`
+- `{Xarcabard}`
+- `{Upper Jeuno}`
+- `{Castle Zvahl Keep}`
+- `{Castle Zvahl Keep (Place Names)}`
+- `{La Theine Plateau}`
+- `{Port San d'Oria}`
+- `{Bastok}`
+- `{Windurst Walls}`
+- `{Heavens Tower}`
+- `{Bastok Markets}`
+- `{Quicksand Caves}`
+- `{Ifrit's Cauldron}`
+- `{Sea Serpent Grotto}`
+- `{Kuftal Tunnel}`
+- `{Korroloka Tunnel}`
+- `{Full Moon Fountain}`
+- `{Throne Room}`
+- `{Yughott Grotto}`
+- `{Selbina}`
+- `{Valkurm Dunes}`
+- `{Zeruhn Mines}`
+- `{Dangruf Wadi}`
+- `{South Gustaberg}`
+- `{North Gustaberg}`
+- `{Horlais Peak}`
+- `{Palborough Mines}`
+- `{Gusgen Mines}`
+- `{Davoi}`
+- `{Konschtat Highlands}`
+- `{The Eldieme Necropolis}`
+- `{Qu'Bia Arena}`
+- `{Ghelsba Outpost}`
+- `{Monastic Cavern}`
+- `{King Ranperre's Tomb}`
+- `{Ru'Aun Gardens}`
+- `{Ve'Lugannon Palace}`
+- `{Ve'Lugannon Palace (Place Names)}`
+- `{The Shrine of Ru'Avitau}`
+- `{La'Loff Amphitheater}`
+- `{The Celestial Nexus}`
+- `{Cloister of Storms}`
+- `{Cloister of Tremors}`
+- `{Cloister of Gales}`
+- `{Cloister of Flames}`
+- `{Cloister of Tides}`
+- `{Cloister of Frost}`
+- `{Hall of the Gods}`
+- `{Ro'Maeve}`
+- `{Ro'Maeve (Place Names)}`
+- `{Dynamis - San d'Oria}`
+- `{Dynamis - Bastok}`
+- `{Dynamis - Windurst}`
+- `{Dynamis - Jeuno}`
+- `{Dynamis - Beaucedine}`
+- `{Dynamis - Xarcabard}`
+- `{Manaclipper}`
+- `{Bibiki Bay}`
+- `{Attohwa Chasm}`
+- `{Boneyard Gully}`
+- `{Pso'Xja}`
+- `{The Shrouded Maw}`
+- `{Uleguerand Range}`
+- `{Bearclaw Pinnacle}`
+- `{Oldton Movalpolos}`
+- `{Newton Movalpolos}`
+- `{Mine Shaft #2716}`
+- `{Tavnazian Safehold}`
+- `{Lufaise Meadows}`
+- `{Misareaux Coast}`
+- `{Sealion's Den}`
+- `{Phomiuna Aqueducts}`
+- `{Sacrarium}`
+- `{Riverne - Site #B01}`
+- `{Riverne - Site #B01 (Place Names)}`
+- `{Riverne - Site #A01}`
+- `{Riverne - Site #A01 (Place Names)}`
+- `{Monarch Linn}`
+- `{Promyvion - Holla}`
+- `{Promyvion - Holla (Place Names)}`
+- `{Spire of Holla}`
+- `{Promyvion - Dem}`
+- `{Promyvion - Dem (Place Names)}`
+- `{Spire of Dem}`
+- `{Promyvion - Mea}`
+- `{Promyvion - Mea (Place Names)}`
+- `{Spire of Mea}`
+- `{Promyvion - Vahzl}`
+- `{Promyvion - Vahzl (Place Names)}`
+- `{Promyvion - Vahzl (Place Names 2)}`
+- `{Promyvion - Vahzl (Place Names 3)}`
+- `{Spire of Vahzl}`
+- `{Spire of Vahzl (Place Names)}`
+- `{Phanauet Channel}`
+- `{Carpenters' Landing}`
+- `{Hall of Transference}`
+- `{Al'Taieu}`
+- `{Grand Palace of Hu'Xzoi}`
+- `{The Garden of Ru'Hmet}`
+- `{Diorama Abdhaljs-Ghelsba}`
+- `{Empyreal Paradox}`
+- `{Temenos}`
+- `{Apollyon}`
+- `{Stellar Fulcrum}`
+- `{Dynamis - Valkurm}`
+- `{Dynamis - Buburimu}`
+- `{Dynamis - Qufim}`
+- `{Dynamis - Tavnazia}`
+- `{Abdhaljs Isle-Purgonorgo}`
+- `{Open sea route to Al Zahbi}`
+- `{Open sea route to Mhaura}`
+- `{Al Zahbi}`
+- `{Aht Urhgan Whitegate}`
+- `{Wajaom Woodlands}`
+- `{Bhaflau Thickets}`
+- `{Nashmau}`
+- `{Arrapago Reef}`
+- `{Ilrusi Atoll}`
+- `{Periqia}`
+- `{Talacca Cove}`
+- `{Silver Sea route to Nashmau}`
+- `{Silver Sea route to Al Zahbi}`
+- `{The Ashu Talif}`
+- `{Mount Zhayolm}`
+- `{Halvung}`
+- `{Lebros Cavern}`
+- `{Navukgo Execution Chamber}`
+- `{Mamook}`
+- `{Mamool Ja Training Grounds}`
+- `{Jade Sepulcher}`
+- `{Aydeewa Subterrane}`
+- `{Leujaoam Sanctum}`
+- `{Caedarva Mire}`
+- `{Mamool Ja staging point}`
+- `{Halvung staging point}`
+- `{Azouph Isle staging point}`
+- `{Dvucca Isle staging point}`
+- `{Ilrusi Atoll staging point}`
+- `{Chamber of Passage}`
+- `{Hall of Binding}`
+- `{Hazhalm Testing Grounds}`
+- `{Aht Urhgan}`
+- `{Mine Shaft #2716 (Place Names)}`
+- `{Alzadaal Undersea Ruins}`
+- `{Zhayolm Remnants}`
+- `{Arrapago Remnants}`
+- `{Bhaflau Remnants}`
+- `{Silver Sea Remnants}`
+- `{Nyzul Isle}`
+
+## Reasons (16)
+
+- `{Casting spell.}`
+- `{Time for work!}`
+- `{I have plans.}`
+- `{I'm sleepy.}`
+- `{I'm tired.}`
+- `{Have stuff to do, gotta go!}`
+- `{I don't feel well.}`
+- `{I'm not up for it.}`
+- `{I'm interested.}`
+- `{Fighting right now!}`
+- `{I want to make money.}`
+- `{I don't remember.}`
+- `{I don't know.}`
+- `{Just used it.}`
+- `{I want experience points.}`
+- `{I'm not ready.}`
+
+## Languages (22)
+
+- `{Can you hear me?}`
+- `{I can speak a little.}`
+- `{Japanese}`
+- `{English}`
+- `{I can understand a little.}`
+- `{Please use simple words.}`
+- `{Can you speak Japanese?}`
+- `{Please listen.}`
+- `{Can you speak English?}`
+- `{Please do not abbreviate your words.}`
+- `{I need some time to put together my answer.}`
+- `{I don't speak any English.}`
+- `{I don't speak any Japanese.}`
+- `{Please use the auto-translate function.}`
+- `{French}`
+- `{German}`
+- `{Can you speak French?}`
+- `{Can you speak German?}`
+- `{I don't speak any French.}`
+- `{I don't speak any German.}`
+- `{The Japanese Assist Channel is "/assistj".}`
+- `{The English Assist Channel is "/assiste".}`
+
+## Online Status (1)
+
+- `{Away}`
+
+## Skills (41)
+
+- `{Alchemy}`
+- `{Polearm}`
+- `{Hand-to-Hand}`
+- `{Fishing}`
+- `{Katana}`
+- `{Great Katana}`
+- `{Ninjutsu}`
+- `{Wind Instrument}`
+- `{Stringed Instrument}`
+- `{Singing}`
+- `{Elemental Magic}`
+- `{Enfeebling Magic}`
+- `{Enhancing Magic}`
+- `{Leathercraft}`
+- `{Healing Magic}`
+- `{Scythe}`
+- `{Dark Magic}`
+- `{Divine Magic}`
+- `{Fisherman}`
+- `{Dagger}`
+- `{Guard}`
+- `{Parrying}`
+- `{Shield}`
+- `{Marksmanship}`
+- `{Throwing}`
+- `{Archery}`
+- `{Cooking}`
+- `{Smithing}`
+- `{Goldsmithing}`
+- `{Great Sword}`
+- `{Bonecraft}`
+- `{Staff}`
+- `{Clothcraft}`
+- `{Woodworking}`
+- `{Summoning Magic}`
+- `{Sword}`
+- `{Axe}`
+- `{Great Axe}`
+- `{Club}`
+- `{Geomancy}`
+- `{Handbell}`
+
+## Shops (8)
+
+- `{Delivery}`
+- `{Restaurant}`
+- `{Chocobo Stables (Shops)}`
+- `{Magic Shop}`
+- `{Map Vendor}`
+- `{Weapon Shop}`
+- `{Guild Salesroom}`
+- `{Specialty Vendor}`
+
+## Fiends (25)
+
+- `{Orc}`
+- `{Tiger}`
+- `{Funguar}`
+- `{Worm}`
+- `{Skeleton}`
+- `{Goblin}`
+- `{Malboro}`
+- `{Fish}`
+- `{Quadav}`
+- `{Yagudo}`
+- `{Beastmen}`
+- `{Raptor}`
+- `{Leech}`
+- `{Damselfly}`
+- `{Dhalmel}`
+- `{Rabbit}`
+- `{Bee}`
+- `{Lizard}`
+- `{Bat}`
+- `{Bird}`
+- `{Sheep}`
+- `{Crab}`
+- `{Antica}`
+- `{Sahagin}`
+- `{Tonberry}`
+
+## Spells (192)
+
+- `{Protect}`
+- `{Viruna}`
+- `{Silence}`
+- `{Barparalyze}`
+- `{Haste}`
+- `{Slow}`
+- `{Banishga}`
+- `{Blink}`
+- `{Barblizzard}`
+- `{Diaga}`
+- `{Banish}`
+- `{Aquaveil}`
+- `{Baraero}`
+- `{Barstone}`
+- `{Barthunder}`
+- `{Barwater}`
+- `{Barfira}`
+- `{Barblizzara}`
+- `{Baraera}`
+- `{Barstonra}`
+- `{Barthundra}`
+- `{Barwatera}`
+- `{Teleport-Mea}`
+- `{Dia}`
+- `{Poisona}`
+- `{Paralyze}`
+- `{Silena}`
+- `{Blind}`
+- `{Quake}`
+- `{Freeze}`
+- `{Flare}`
+- `{Escape}`
+- `{Tractor}`
+- `{Reraise}`
+- `{Protectra}`
+- `{Curaga}`
+- `{Paralyna}`
+- `{Bio}`
+- `{Cure}`
+- `{Shock Spikes}`
+- `{Teleport-Holla}`
+- `{Stoneskin}`
+- `{Stona}`
+- `{Warp}`
+- `{Bind}`
+- `{Curse}`
+- `{Drown}`
+- `{Waterga}`
+- `{Teleport-Vahzl}`
+- `{Teleport-Vahzl (Spells)}`
+- `{Deodorize}`
+- `{Sneak}`
+- `{Invisible}`
+- `{Refresh}`
+- `{Regen}`
+- `{Shellra}`
+- `{Flood}`
+- `{Thundaga}`
+- `{Tornado}`
+- `{Aeroga}`
+- `{Poison}`
+- `{Raise}`
+- `{Holy}`
+- `{Poisonga}`
+- `{Blindna}`
+- `{Gravity}`
+- `{Blizzaga}`
+- `{Stonega}`
+- `{Enwater}`
+- `{Barblindra}`
+- `{Barsilencera}`
+- `{Barvira}`
+- `{Enblizzard}`
+- `{Barsleep}`
+- `{Enfire}`
+- `{Firaga}`
+- `{Water}`
+- `{Barparalyzra}`
+- `{Enthunder}`
+- `{Barpetra}`
+- `{Teleport-Dem}`
+- `{Fire}`
+- `{Blizzard}`
+- `{Aero}`
+- `{Rasp}`
+- `{Thunder}`
+- `{Burst}`
+- `{Stone}`
+- `{Enstone}`
+- `{Frost}`
+- `{Stun}`
+- `{Burn}`
+- `{Ice Spikes}`
+- `{Blaze Spikes}`
+- `{Aspir}`
+- `{Drain}`
+- `{Barpoison}`
+- `{Choke}`
+- `{Barfire}`
+- `{Sleep}`
+- `{Cursna}`
+- `{Shell}`
+- `{Barblind}`
+- `{Barsilence}`
+- `{Barpetrify}`
+- `{Barvirus}`
+- `{Barsleepra}`
+- `{Enaero}`
+- `{Shock}`
+- `{Barpoisonra}`
+- `{Dispel}`
+- `{Erase}`
+- `{Phalanx}`
+- `{Teleport-Altep}`
+- `{Teleport-Yhoat}`
+- `{Flash}`
+- `{Absorb-STR}`
+- `{Absorb-DEX}`
+- `{Absorb-VIT}`
+- `{Absorb-AGI}`
+- `{Absorb-INT}`
+- `{Absorb-MND}`
+- `{Absorb-CHR}`
+- `{Absorb-TP}`
+- `{Dread Spikes}`
+- `{Repose}`
+- `{Pyrohelix}`
+- `{Hydrohelix}`
+- `{Ionohelix}`
+- `{Cryohelix}`
+- `{Geohelix}`
+- `{Anemohelix}`
+- `{Luminohelix}`
+- `{Noctohelix}`
+- `{Firestorm}`
+- `{Rainstorm}`
+- `{Thunderstorm}`
+- `{Hailstorm}`
+- `{Sandstorm}`
+- `{Windstorm}`
+- `{Aurorastorm}`
+- `{Voidstorm}`
+- `{Recall-Jugner}`
+- `{Recall-Pashh}`
+- `{Recall-Meriph}`
+- `{Retrace}`
+- `{Klimaform}`
+- `{Absorb-ACC}`
+- `{Reprisal}`
+- `{Cura}`
+- `{Sacrifice}`
+- `{Esuna}`
+- `{Auspice}`
+- `{Animus Augeo}`
+- `{Animus Minuo}`
+- `{Adloquium}`
+- `{Break (Spells)}`
+- `{Baramnesra}`
+- `{Gain-VIT}`
+- `{Addle}`
+- `{Gain-MND}`
+- `{Distract}`
+- `{Gain-CHR}`
+- `{Gain-AGI}`
+- `{Frazzle}`
+- `{Gain-STR}`
+- `{Temper}`
+- `{Gain-INT}`
+- `{Flurry}`
+- `{Gain-DEX}`
+- `{Waterja}`
+- `{Stoneja}`
+- `{Aeroja}`
+- `{Firaja}`
+- `{Blizzaja}`
+- `{Comet}`
+- `{Breakga}`
+- `{Thundaja}`
+- `{Meteor}`
+- `{Death}`
+- `{Full Cure}`
+- `{Arise}`
+- `{Boost-STR}`
+- `{Boost-DEX}`
+- `{Boost-VIT}`
+- `{Boost-AGI}`
+- `{Boost-INT}`
+- `{Boost-MND}`
+- `{Boost-CHR}`
+- `{Inundation}`
+- `{Kaustra}`
+- `{Embrava}`
+
+## Songs (30)
+
+- `{March (Song)}`
+- `{Elegy}`
+- `{Etude}`
+- `{Carol}`
+- `{Finale}`
+- `{Requiem}`
+- `{Gavotte}`
+- `{Threnody}`
+- `{Hum}`
+- `{Paeon}`
+- `{Operetta}`
+- `{Fantasia}`
+- `{Lullaby}`
+- `{Ballad}`
+- `{Minne}`
+- `{Minuet}`
+- `{Madrigal}`
+- `{Prelude}`
+- `{Mambo}`
+- `{Aubade}`
+- `{Pastoral}`
+- `{Capriccio}`
+- `{Virelai}`
+- `{Virelai (Songs)}`
+- `{Mazurka}`
+- `{Hymnus}`
+- `{Round}`
+- `{Sirvente}`
+- `{Dirge}`
+- `{Aria}`
+
+## Equipment (53)
+
+- `{Boots}`
+- `{Ring}`
+- `{Leather}`
+- `{Robe}`
+- `{Rapier}`
+- `{Mittens}`
+- `{Ribbon}`
+- `{Armor}`
+- `{Amulet}`
+- `{Earring}`
+- `{Leggings}`
+- `{Mail}`
+- `{Obi}`
+- `{Hairpin}`
+- `{Cape}`
+- `{Gun}`
+- `{Kimono}`
+- `{Short Sword}`
+- `{Starting Gear}`
+- `{Headband}`
+- `{Gloves}`
+- `{Scarf}`
+- `{Cesti}`
+- `{Plate}`
+- `{Artifact}`
+- `{Racial Gear}`
+- `{Claymore}`
+- `{Subligar}`
+- `{Tachi}`
+- `{Gorget}`
+- `{Bastard Sword}`
+- `{Scale}`
+- `{Finger Gauntlets}`
+- `{Tunic}`
+- `{Chain}`
+- `{Slacks}`
+- `{Doublet}`
+- `{Buckler}`
+- `{Instruments}`
+- `{Longsword}`
+- `{Bow}`
+- `{Bullet}`
+- `{Helm}`
+- `{Arrow}`
+- `{Harness}`
+- `{Circlet}`
+- `{Knuckles}`
+- `{Belt}`
+- `{Knife}`
+- `{Pendant}`
+- `{Mask}`
+- `{Mantle}`
+- `{Crossbow}`
+
+## General Terms (215)
+
+- `{anything}`
+- `{gentleman}`
+- `{kindness}`
+- `{symbol}`
+- `{course}`
+- `{schedule}`
+- `{stage}`
+- `{notice}`
+- `{chance}`
+- `{map}`
+- `{place}`
+- `{company}`
+- `{meat}`
+- `{diary}`
+- `{news}`
+- `{doll}`
+- `{cloth}`
+- `{cat}`
+- `{price}`
+- `{leaf}`
+- `{box}`
+- `{bridge}`
+- `{train}`
+- `{nature}`
+- `{contest}`
+- `{computer}`
+- `{last}`
+- `{size}`
+- `{rod}`
+- `{death (General Terms)}`
+- `{examination}`
+- `{accident}`
+- `{work}`
+- `{fact}`
+- `{population}`
+- `{earthquake}`
+- `{series}`
+- `{quality}`
+- `{question}`
+- `{senior}`
+- `{island}`
+- `{photo}`
+- `{liberty}`
+- `{habit}`
+- `{hobby}`
+- `{rose}`
+- `{dictionary}`
+- `{joy}`
+- `{mistake}`
+- `{difference}`
+- `{blood}`
+- `{dance}`
+- `{lake}`
+- `{shop}`
+- `{everyone}`
+- `{order}`
+- `{announcement}`
+- `{menu}`
+- `{book}`
+- `{dream}`
+- `{courage}`
+- `{mountain}`
+- `{promise}`
+- `{problem}`
+- `{story}`
+- `{thing}`
+- `{owner (General Terms)}`
+- `{purpose}`
+- `{message}`
+- `{program}`
+- `{flower}`
+- `{language}`
+- `{half}`
+- `{clock}`
+- `{Light}`
+- `{smile}`
+- `{date}`
+- `{person}`
+- `{secret}`
+- `{master}`
+- `{present}`
+- `{market}`
+- `{sentence}`
+- `{peace}`
+- `{adventure}`
+- `{ticket}`
+- `{direction}`
+- `{report}`
+- `{cap}`
+- `{hat}`
+- `{ball}`
+- `{license}`
+- `{part}`
+- `{picture}`
+- `{alphabet}`
+- `{pond}`
+- `{opinion}`
+- `{position}`
+- `{event}`
+- `{entrance}`
+- `{color}`
+- `{rock}`
+- `{lie}`
+- `{guide}`
+- `{luck}`
+- `{hole}`
+- `{excitement}`
+- `{hill}`
+- `{money}`
+- `{fear}`
+- `{husband}`
+- `{sound}`
+- `{man}`
+- `{music}`
+- `{woman}`
+- `{communication}`
+- `{sea}`
+- `{friend}`
+- `{tool}`
+- `{phone}`
+- `{test}`
+- `{exit}`
+- `{text}`
+- `{mail (General Terms)}`
+- `{letter}`
+- `{hand}`
+- `{wife}`
+- `{earth}`
+- `{storm}`
+- `{rain}`
+- `{mine}`
+- `{example}`
+- `{reason}`
+- `{list}`
+- `{statue}`
+- `{idea}`
+- `{leg}`
+- `{play}`
+- `{advice}`
+- `{key}`
+- `{moon}`
+- `{birthday}`
+- `{card}`
+- `{each}`
+- `{carpenter}`
+- `{building}`
+- `{fun}`
+- `{journey}`
+- `{food}`
+- `{egg}`
+- `{onion}`
+- `{teacher}`
+- `{word}`
+- `{cabin}`
+- `{shoes}`
+- `{country}`
+- `{cloud}`
+- `{plan}`
+- `{guest}`
+- `{limit}`
+- `{voice}`
+- `{ice}`
+- `{breath}`
+- `{answer}`
+- `{anyone}`
+- `{machine}`
+- `{wind}`
+- `{bag}`
+- `{paper}`
+- `{hair}`
+- `{camera}`
+- `{river}`
+- `{sightseeing}`
+- `{sky}`
+- `{memory}`
+- `{child}`
+- `{danger}`
+- `{Fire (General Terms)}`
+- `{character}`
+- `{interest}`
+- `{medicine}`
+- `{tax}`
+- `{success}`
+- `{mind}`
+- `{government}`
+- `{sale}`
+- `{tree}`
+- `{Final}`
+- `{Fantasy}`
+- `{Gravitation}`
+- `{Fragmentation}`
+- `{Distortion}`
+- `{Fusion}`
+- `{Compression}`
+- `{Liquefaction}`
+- `{Induration}`
+- `{Reverberation}`
+- `{Transfixion}`
+- `{Scission}`
+- `{Detonation}`
+- `{Impaction}`
+- `{Darkness}`
+- `{Quiver}`
+- `{Kodoku}`
+- `{Water (General Terms)}`
+- `{Thunder (General Terms)}`
+- `{Umbra}`
+- `{Radiance}`
+- `{blue}`
+- `{yellow}`
+- `{red}`
+- `{white}`
+- `{weak point}`
+- `{Area (General Terms)}`
+- `{Enmity}`
+
+## Job Abilities (244)
+
+- `{Provoke}`
+- `{Aggressor}`
+- `{Last Resort}`
+- `{Counterstance}`
+- `{Boost}`
+- `{Chakra}`
+- `{Shield Bash}`
+- `{Focus}`
+- `{Elemental Seal}`
+- `{Barrage}`
+- `{Flee}`
+- `{Defender}`
+- `{Mug}`
+- `{Holy Circle}`
+- `{Sentinel}`
+- `{Arcane Circle}`
+- `{Charm}`
+- `{Gauge}`
+- `{Familiar}`
+- `{Chainspell}`
+- `{Hundred Fists}`
+- `{Sneak Attack}`
+- `{Manafont}`
+- `{Tame}`
+- `{Perfect Dodge}`
+- `{Steal}`
+- `{Blood Weapon}`
+- `{Souleater}`
+- `{Soul Voice}`
+- `{Berserk}`
+- `{Warcry}`
+- `{Scavenge}`
+- `{Hide}`
+- `{Mighty Strikes}`
+- `{Invincible}`
+- `{Call Beast}`
+- `{Meditate}`
+- `{Warding Circle}`
+- `{Meikyo Shisui}`
+- `{Mijin Gakure}`
+- `{Call Wyvern}`
+- `{Eagle Eye Shot}`
+- `{Jump}`
+- `{Shadowbind}`
+- `{Third Eye}`
+- `{Astral Flow}`
+- `{Cover}`
+- `{Trick Attack}`
+- `{Reward}`
+- `{Divine Seal}`
+- `{Ancient Circle}`
+- `{Camouflage}`
+- `{Sharpshot}`
+- `{Weapon Bash}`
+- `{Dodge}`
+- `{Benediction}`
+- `{Convert}`
+- `{Chi Blast}`
+- `{High Jump}`
+- `{Rampart}`
+- `{Super Jump}`
+- `{Unlimited Shot}`
+- `{Spirit Link}`
+- `{Super Climb}`
+- `{Spirit Surge}`
+- `{Azure Lore}`
+- `{Chain Affinity}`
+- `{Burst Affinity}`
+- `{Wild Card}`
+- `{Phantom Roll}`
+- `{Double-Up}`
+- `{Quick Draw}`
+- `{Random Deal}`
+- `{Fighter's Roll}`
+- `{Monk's Roll}`
+- `{Healer's Roll}`
+- `{Wizard's Roll}`
+- `{Warlock's Roll}`
+- `{Rogue's Roll}`
+- `{Gallant's Roll}`
+- `{Chaos Roll}`
+- `{Beast Roll}`
+- `{Choral Roll}`
+- `{Hunter's Roll}`
+- `{Samurai Roll}`
+- `{Ninja Roll}`
+- `{Drachen Roll}`
+- `{Evoker's Roll}`
+- `{Magus's Roll}`
+- `{Corsair's Roll}`
+- `{Puppet Roll}`
+- `{Fire Shot}`
+- `{Ice Shot}`
+- `{Wind Shot}`
+- `{Earth Shot}`
+- `{Thunder Shot}`
+- `{Water Shot}`
+- `{Light Shot}`
+- `{Dark Shot}`
+- `{Overdrive}`
+- `{Overdrive (Job Abilities)}`
+- `{Activate}`
+- `{Repair}`
+- `{Warrior's Charge}`
+- `{Tomahawk}`
+- `{Mantra}`
+- `{Formless Strikes}`
+- `{Martyr}`
+- `{Devotion}`
+- `{Devotion (Job Abilities)}`
+- `{Assassin's Charge}`
+- `{Feint}`
+- `{Fealty}`
+- `{Chivalry}`
+- `{Dark Seal}`
+- `{Diabolic Eye}`
+- `{Feral Howl}`
+- `{Killer Instinct}`
+- `{Killer Instinct (Job Abilities)}`
+- `{Nightingale}`
+- `{Troubadour}`
+- `{Stealth Shot}`
+- `{Flashy Shot}`
+- `{Shikikoyo}`
+- `{Blade Bash}`
+- `{Deep Breathing}`
+- `{Angon}`
+- `{Sange}`
+- `{Hasso}`
+- `{Seigan}`
+- `{Convergence}`
+- `{Diffusion}`
+- `{Snake Eye}`
+- `{Fold}`
+- `{Role Reversal}`
+- `{Ventriloquy}`
+- `{Trance}`
+- `{Sambas}`
+- `{Drain Samba}`
+- `{Aspir Samba}`
+- `{Haste Samba}`
+- `{Waltzes}`
+- `{Curing Waltz}`
+- `{Healing Waltz}`
+- `{Divine Waltz}`
+- `{Jigs}`
+- `{Spectral Jig}`
+- `{Chocobo Jig}`
+- `{Steps}`
+- `{Quickstep}`
+- `{Box Step}`
+- `{Stutter Step}`
+- `{Flourishes}`
+- `{Wild Flourish}`
+- `{Wild Flourish (Job Abilities)}`
+- `{Desperate Flourish}`
+- `{Desperate Flourish (Job Abilities)}`
+- `{Animated Flourish}`
+- `{Animated Flourish (Job Abilities)}`
+- `{Violent Flourish}`
+- `{Violent Flourish (Job Abilities)}`
+- `{Reverse Flourish}`
+- `{Reverse Flourish (Job Abilities)}`
+- `{Building Flourish}`
+- `{Building Flourish (Job Abilities)}`
+- `{Tabula Rasa}`
+- `{Light Arts}`
+- `{Dark Arts}`
+- `{Modus Veritas}`
+- `{Stratagems}`
+- `{Penury}`
+- `{Celerity}`
+- `{Rapture}`
+- `{Accession}`
+- `{Parsimony}`
+- `{Alacrity}`
+- `{Ebullience}`
+- `{Manifestation}`
+- `{Accomplice}`
+- `{Velocity Shot}`
+- `{Animated Flourish (Job Abilities 2)}`
+- `{Elemental Siphon}`
+- `{Dancer's Roll}`
+- `{Scholar's Roll}`
+- `{Sublimation}`
+- `{Addendum: White}`
+- `{Addendum: Black}`
+- `{Sekkanoki}`
+- `{Retaliation}`
+- `{Collaborator}`
+- `{Footwork}`
+- `{Pianissimo}`
+- `{Saber Dance}`
+- `{Fan Dance}`
+- `{No Foot Rise}`
+- `{Altruism}`
+- `{Focalization}`
+- `{Tranquility}`
+- `{Equanimity}`
+- `{Enlightenment}`
+- `{Afflatus Solace}`
+- `{Afflatus Misery}`
+- `{Composure}`
+- `{Yonin}`
+- `{Elemental Sforzo}`
+- `{Rune Enchantment}`
+- `{Swordplay}`
+- `{Embolden}`
+- `{One for All}`
+- `{Ward}`
+- `{Effusion}`
+- `{Ignis}`
+- `{Gelus}`
+- `{Flabra}`
+- `{Tellus}`
+- `{Sulpor}`
+- `{Unda}`
+- `{Lux}`
+- `{Tenebrae}`
+- `{Vallation}`
+- `{Pflug}`
+- `{Valiance}`
+- `{Liement}`
+- `{Lunge}`
+- `{Gambit}`
+- `{Battuta}`
+- `{Rayke}`
+- `{Bolster}`
+- `{Full Circle}`
+- `{Lasting Emanation}`
+- `{Ecliptic Attrition}`
+- `{Collimated Fervor}`
+- `{Life Cycle}`
+- `{Blaze of Glory}`
+- `{Dematerialize}`
+- `{Theurgic Focus}`
+- `{Concentric Pulse}`
+- `{Mending Halation}`
+- `{Radial Arcana}`
+- `{Elemental Sforzo (Job Abilities)}`
+- `{Elemental Sforzo (Job Abilities 2)}`
+- `{Vallation (Job Abilities)}`
+- `{Valiance (Job Abilities)}`
+- `{Innin}`
+
+## Job Traits (85)
+
+- `{Resist Bind}`
+- `{Resist Petrify}`
+- `{Triple Attack}`
+- `{Plantoid Killer}`
+- `{Resist Slow}`
+- `{Store TP}`
+- `{Stealth}`
+- `{Dual Wield}`
+- `{Max MP Boost}`
+- `{Auto Refresh}`
+- `{Dragon Killer}`
+- `{Vermin Killer}`
+- `{Vermin Killer (Job Traits)}`
+- `{Demon Killer}`
+- `{Magic Def. Bonus}`
+- `{Treasure Hunter}`
+- `{Counter}`
+- `{Double Attack}`
+- `{Conserve MP}`
+- `{Fast Cast}`
+- `{Rapid Shot}`
+- `{Resist Gravity}`
+- `{Max HP Boost}`
+- `{Alertness}`
+- `{Magic Atk. Bonus}`
+- `{Defense Bonus}`
+- `{Attack Bonus}`
+- `{Evasion Bonus}`
+- `{Accuracy Bonus}`
+- `{Kick Attacks}`
+- `{Auto Regen}`
+- `{Aquan Killer}`
+- `{Resist Charm}`
+- `{Resist Virus}`
+- `{Resist Silence}`
+- `{Resist Paralyze}`
+- `{Resist Poison}`
+- `{Resist Sleep}`
+- `{Undead Killer}`
+- `{Gilfinder}`
+- `{Amorph Killer}`
+- `{Bird Killer}`
+- `{Lizard Killer}`
+- `{Clear Mind}`
+- `{Martial Arts}`
+- `{Arcana Killer}`
+- `{Beast Killer}`
+- `{Resist Blind}`
+- `{Resist Curse}`
+- `{Resist Stun}`
+- `{Subtle Blow}`
+- `{Assassin}`
+- `{Divine Veil}`
+- `{Zanshin}`
+- `{Shield Mastery}`
+- `{Max MP Boost (Job Traits)}`
+- `{Max HP Boost (Job Traits)}`
+- `{Savagery}`
+- `{Aggressive Aim}`
+- `{Invigorate}`
+- `{Penance}`
+- `{Aura Steal}`
+- `{Ambush}`
+- `{Iron Will}`
+- `{Guardian}`
+- `{Muted Soul}`
+- `{Desperate Blows}`
+- `{Beast Affinity}`
+- `{Beast Healer}`
+- `{Snapshot}`
+- `{Recycle}`
+- `{Ikishoten}`
+- `{Overwhelm}`
+- `{Ninja Tool Expert.}`
+- `{Empathy}`
+- `{Strafe}`
+- `{Enchainment}`
+- `{Assimilation}`
+- `{Winning Streak}`
+- `{Loaded Deck}`
+- `{Fine-Tuning}`
+- `{Optimization}`
+- `{Closed Position}`
+- `{Closed Position (Job Traits)}`
+- `{Stormsurge}`
+
+## Weapon Skills (233)
+
+- `{Slug Shot}`
+- `{Shoulder Tackle}`
+- `{Red Lotus Blade}`
+- `{Spirits Within}`
+- `{Backhand Blow}`
+- `{Power Slash}`
+- `{Fast Blade}`
+- `{Flat Blade}`
+- `{Freezebite}`
+- `{Brainshaker}`
+- `{Frostbite}`
+- `{Heavy Swing}`
+- `{Heavy Swing (Weapon Skills)}`
+- `{Raiden Thrust}`
+- `{Burning Blade}`
+- `{Raging Axe}`
+- `{Hard Slash}`
+- `{Rock Crusher}`
+- `{Wasp Sting}`
+- `{Raging Fists}`
+- `{Spinning Attack}`
+- `{One Inch Punch}`
+- `{Cyclone}`
+- `{Sniper Shot}`
+- `{Energy Drain}`
+- `{Dancing Edge}`
+- `{Seraph Blade}`
+- `{Circle Blade}`
+- `{Gale Axe}`
+- `{Shining Blade}`
+- `{Earth Crusher}`
+- `{Armor Break}`
+- `{Iron Tempest}`
+- `{Leg Sweep}`
+- `{Avalanche Axe}`
+- `{Gust Slash}`
+- `{Combo}`
+- `{Thunder Thrust}`
+- `{Viper Bite}`
+- `{Shining Strike}`
+- `{Energy Steal}`
+- `{Shadow of Death}`
+- `{Shadowstitch}`
+- `{Sturmwind}`
+- `{Sturmwind (Weapon Skills)}`
+- `{Starburst}`
+- `{Starlight}`
+- `{Smash Axe}`
+- `{Slice}`
+- `{Seraph Strike}`
+- `{Dark Harvest}`
+- `{Double Thrust}`
+- `{Nightmare Scythe}`
+- `{Shield Break}`
+- `{Judgment}`
+- `{Blade: Jin}`
+- `{Vorpal Blade}`
+- `{Tachi: Hobaku}`
+- `{Howling Fist}`
+- `{Tachi: Kagero}`
+- `{Tachi: Jinpu}`
+- `{Tachi: Koki}`
+- `{Tachi: Yukikaze}`
+- `{Moonlight}`
+- `{Blade: Ei}`
+- `{True Strike}`
+- `{Tachi: Enpi}`
+- `{Sunburst}`
+- `{Shell Crusher}`
+- `{Full Swing}`
+- `{Flaming Arrow}`
+- `{Piercing Arrow}`
+- `{Dulling Arrow}`
+- `{Sidewinder}`
+- `{Hot Shot}`
+- `{Split Shot}`
+- `{Skullbreaker}`
+- `{Weapon Break}`
+- `{Shockwave}`
+- `{Crescent Moon}`
+- `{Sickle Moon}`
+- `{Spinning Axe}`
+- `{Rampage}`
+- `{Tachi: Goten}`
+- `{Keen Edge}`
+- `{Raging Rush}`
+- `{Spinning Scythe}`
+- `{Vorpal Scythe}`
+- `{Guillotine}`
+- `{Penta Thrust}`
+- `{Vorpal Thrust}`
+- `{Blade: Rin}`
+- `{Blade: Retsu}`
+- `{Blade: Teki}`
+- `{Blade: To}`
+- `{Blade: Chi}`
+- `{Calamity}`
+- `{Skewer}`
+- `{Arching Arrow}`
+- `{Cross Reaper}`
+- `{Blade: Ten}`
+- `{Blast Arrow}`
+- `{Blast Shot}`
+- `{Dragon Kick}`
+- `{Full Break}`
+- `{Heavy Shot}`
+- `{Heavy Shot (Weapon Skills)}`
+- `{Hexa Strike}`
+- `{Spirit Taker}`
+- `{Swift Blade}`
+- `{Tachi: Gekko}`
+- `{Wheeling Thrust}`
+- `{Shark Bite}`
+- `{Spinning Slash}`
+- `{Mistral Axe}`
+- `{Savage Blade}`
+- `{Asuran Fists}`
+- `{Evisceration}`
+- `{Evisceration (Weapon Skills)}`
+- `{Decimation}`
+- `{Spiral Hell}`
+- `{Black Halo}`
+- `{Steel Cyclone}`
+- `{Ground Strike}`
+- `{Impulse Drive}`
+- `{Impulse Drive (Weapon Skills)}`
+- `{Retribution}`
+- `{Blade: Ku}`
+- `{Tachi: Kasha}`
+- `{Empyreal Arrow}`
+- `{King's Justice}`
+- `{Ascetic's Fury}`
+- `{Mystic Boon}`
+- `{Vidohunir}`
+- `{Vidohunir (Weapon Skills)}`
+- `{Death Blossom}`
+- `{Mandalic Stab}`
+- `{Atonement}`
+- `{Insurgency}`
+- `{Primal Rend}`
+- `{Mordant Rime}`
+- `{Trueflight}`
+- `{Tachi: Rana}`
+- `{Blade: Kamu}`
+- `{Drakesbane}`
+- `{Garland of Bliss}`
+- `{Expiacion}`
+- `{Leaden Salute}`
+- `{Stringing Pummel}`
+- `{Pyrrhic Kleos}`
+- `{Omniscience}`
+- `{Detonator}`
+- `{Shijin Spiral}`
+- `{Exenterator}`
+- `{Requiescat}`
+- `{Resolution}`
+- `{Ruinator}`
+- `{Upheaval}`
+- `{Entropy}`
+- `{Stardiver}`
+- `{Blade: Shun}`
+- `{Tachi: Shoha}`
+- `{Realmrazer}`
+- `{Shattersoul}`
+- `{Apex Arrow}`
+- `{Last Stand}`
+- `{Tornado Kick}`
+- `{Aeolian Edge}`
+- `{Sanguine Blade}`
+- `{Herculean Slash}`
+- `{Bora Axe}`
+- `{Fell Cleave}`
+- `{Fell Cleave (Weapon Skills)}`
+- `{Infernal Scythe}`
+- `{Sonic Thrust}`
+- `{Flash Nova}`
+- `{Flash Nova (Weapon Skills)}`
+- `{Cataclysm}`
+- `{Blade: Yu}`
+- `{Tachi: Ageha}`
+- `{Refulgent Arrow}`
+- `{Numbing Shot}`
+- `{Victory Smite}`
+- `{Rudra's Storm}`
+- `{Chant du Cygne}`
+- `{Torcleaver}`
+- `{Cloudsplitter}`
+- `{Ukko's Fury}`
+- `{Quietus}`
+- `{Camlann's Torment}`
+- `{Blade: Hi}`
+- `{Tachi: Fudo}`
+- `{Dagan}`
+- `{Myrkr}`
+- `{Jishnu's Radiance}`
+- `{Wildfire}`
+- `{Dimidiation}`
+- `{Exudation}`
+- `{Uriel Blade}`
+- `{Glory Slash}`
+- `{Tartarus Torpor}`
+- `{Knights of Rotund}`
+- `{Final Heaven}`
+- `{Final Heaven (Weapon Skills)}`
+- `{Mercy Stroke}`
+- `{Knights of Round}`
+- `{Scourge}`
+- `{Onslaught}`
+- `{Metatron Torment}`
+- `{Catastrophe}`
+- `{Geirskogul}`
+- `{Blade: Metsu}`
+- `{Tachi: Kaiten}`
+- `{Randgrith}`
+- `{Gate of Tartarus}`
+- `{Namas Arrow}`
+- `{Coronach}`
+- `{Fimbulvetr}`
+- `{Fimbulvetr (Weapon Skills)}`
+- `{Blitz}`
+- `{Disaster}`
+- `{Origin}`
+- `{Diarmuid}`
+- `{Zesho Meppo}`
+- `{Tachi: Mumei}`
+- `{Sarv}`
+- `{Sarv (Weapon Skills)}`
+- `{Terminus}`
+- `{Maru Kala}`
+- `{Ruthless Stroke}`
+- `{Imperator}`
+- `{Dagda}`
+- `{Oshala}`
+
+## Ninjutsu (13)
+
+- `{Jubaku}`
+- `{Tonko}`
+- `{Katon}`
+- `{Doton}`
+- `{Huton}`
+- `{Suiton}`
+- `{Hyoton}`
+- `{Utsusemi}`
+- `{Kurayami}`
+- `{Hojo}`
+- `{Dokumori}`
+- `{Raiton}`
+- `{Monomi}`
+
+## Avatars (15)
+
+- `{Carbuncle}`
+- `{Ifrit}`
+- `{Titan}`
+- `{Leviathan}`
+- `{Leviathan (Avatars)}`
+- `{Shiva}`
+- `{Shiva (Avatars)}`
+- `{Garuda}`
+- `{Ramuh}`
+- `{Fenrir}`
+- `{Diabolos}`
+- `{Alexander}`
+- `{Odin}`
+- `{Cait Sith}`
+- `{Siren}`
+
+## Pet Commands (100)
+
+- `{Fight}`
+- `{Heel}`
+- `{Leave}`
+- `{Sic}`
+- `{Stay}`
+- `{Assault (Pet Commands)}`
+- `{Retreat}`
+- `{Release}`
+- `{Blood Pact: Rage}`
+- `{Aerial Armor}`
+- `{Axe Kick}`
+- `{Barracuda Dive}`
+- `{Burning Strike}`
+- `{Chaotic Strike}`
+- `{Claw}`
+- `{Crimson Howl}`
+- `{Double Punch}`
+- `{Double Slap}`
+- `{Earthen Ward}`
+- `{Flaming Crush}`
+- `{Frost Armor}`
+- `{Glittering Ruby}`
+- `{Healing Ruby}`
+- `{Hastega}`
+- `{Lightning Armor}`
+- `{Megalith Throw}`
+- `{Meteorite}`
+- `{Mountain Buster}`
+- `{Poison Nails}`
+- `{Predator Claws}`
+- `{Punch}`
+- `{Rock Buster}`
+- `{Rock Throw}`
+- `{Rolling Thunder}`
+- `{Rush}`
+- `{Shining Ruby}`
+- `{Shock Strike}`
+- `{Sleepga}`
+- `{Slowga}`
+- `{Spinning Dive}`
+- `{Spring Water}`
+- `{Tail Whip}`
+- `{Thunderspark}`
+- `{Whispering Wind}`
+- `{Searing Light}`
+- `{Inferno}`
+- `{Earthen Fury}`
+- `{Tidal Wave}`
+- `{Aerial Blast}`
+- `{Diamond Dust}`
+- `{Judgment Bolt}`
+- `{Dismiss}`
+- `{Moonlit Charge}`
+- `{Crescent Fang}`
+- `{Lunar Cry}`
+- `{Lunar Roar}`
+- `{Ecliptic Growl}`
+- `{Ecliptic Howl}`
+- `{Eclipse Bite}`
+- `{Howling Moon}`
+- `{Camisado}`
+- `{Somnolence}`
+- `{Nightmare}`
+- `{Ultimate Terror}`
+- `{Noctoshield}`
+- `{Dream Shroud}`
+- `{Nether Blast}`
+- `{Ruinous Omen}`
+- `{Deactivate}`
+- `{Deploy}`
+- `{Retrieve}`
+- `{Fire Maneuver}`
+- `{Ice Maneuver}`
+- `{Wind Maneuver}`
+- `{Earth Maneuver}`
+- `{Thunder Maneuver}`
+- `{Water Maneuver}`
+- `{Light Maneuver}`
+- `{Dark Maneuver}`
+- `{Meteor Strike}`
+- `{Geocrush}`
+- `{Grand Fall}`
+- `{Wind Blade}`
+- `{Heavenly Strike}`
+- `{Heavenly Strike (Pet Commands)}`
+- `{Thunderstorm (Pet Commands)}`
+- `{Blood Pact: Ward}`
+- `{Snarl}`
+- `{Avatar's Favor}`
+- `{Ready}`
+- `{Clarsach Call}`
+- `{Welt}`
+- `{Katabatic Blades}`
+- `{Lunatic Voice}`
+- `{Roundhouse}`
+- `{Chinook}`
+- `{Bitter Elegy}`
+- `{Sonic Buffet}`
+- `{Wind's Blessing}`
+- `{Hysteric Assault}`
+
+## Equipment Area (16)
+
+- `{main}`
+- `{sub}`
+- `{range}`
+- `{ammo}`
+- `{head}`
+- `{neck}`
+- `{L.ear}`
+- `{R.ear}`
+- `{body}`
+- `{hands}`
+- `{L.ring}`
+- `{R.ring}`
+- `{back}`
+- `{waist}`
+- `{legs}`
+- `{feet}`
+
+## Blue Magic (119)
+
+- `{Venom Shell}`
+- `{Maelstrom}`
+- `{Metallic Body}`
+- `{Screwdriver}`
+- `{Screwdriver (Blue Magic)}`
+- `{MP Drainkiss}`
+- `{MP Drainkiss (Blue Magic)}`
+- `{Death Ray}`
+- `{Sandspin}`
+- `{Smite of Rage}`
+- `{Bludgeon}`
+- `{Refueling}`
+- `{Ice Break}`
+- `{Blitzstrahl}`
+- `{Blitzstrahl (Blue Magic)}`
+- `{Self-Destruct}`
+- `{Mysterious Light}`
+- `{Cold Wave}`
+- `{Poison Breath}`
+- `{Stinking Gas}`
+- `{Memento Mori}`
+- `{Terror Touch}`
+- `{Spinal Cleave}`
+- `{Blood Saber}`
+- `{Digest}`
+- `{Mandibular Bite}`
+- `{Mandibular Bite (Blue Magic)}`
+- `{Cursed Sphere}`
+- `{Sickle Slash}`
+- `{Cocoon}`
+- `{Filamented Hold}`
+- `{Filamented Hold (Blue Magic)}`
+- `{Pollen}`
+- `{Power Attack}`
+- `{Death Scissors}`
+- `{Magnetite Cloud}`
+- `{Eyes On Me}`
+- `{Frenetic Rip}`
+- `{Frenetic Rip (Blue Magic)}`
+- `{Frightful Roar}`
+- `{Hecatomb Wave}`
+- `{Body Slam}`
+- `{Radiant Breath}`
+- `{Radiant Breath (Blue Magic)}`
+- `{Helldive}`
+- `{Jet Stream}`
+- `{Blood Drain}`
+- `{Sound Blast}`
+- `{Feather Tickle}`
+- `{Feather Barrier}`
+- `{Jettatura}`
+- `{Yawn}`
+- `{Foot Kick}`
+- `{Voracious Trunk}`
+- `{Healing Breeze}`
+- `{Chaotic Eye}`
+- `{Sheep Song}`
+- `{Ram Charge}`
+- `{Claw Cyclone}`
+- `{Lowing}`
+- `{Dimensional Death}`
+- `{Heat Breath}`
+- `{Magic Fruit}`
+- `{Uppercut}`
+- `{1000 Needles}`
+- `{Pinecone Bomb}`
+- `{Sprout Smack}`
+- `{Soporific}`
+- `{Queasyshroom}`
+- `{Wild Oats}`
+- `{Bad Breath}`
+- `{Geist Wall}`
+- `{Awful Eye}`
+- `{Frost Breath}`
+- `{Infrasonics}`
+- `{Disseverment}`
+- `{Actinic Burst}`
+- `{Actinic Burst (Blue Magic)}`
+- `{Actinic Burst (Blue Magic 2)}`
+- `{Reactor Cool}`
+- `{Saline Coat}`
+- `{Plasma Charge}`
+- `{Temporal Shift}`
+- `{Vertical Cleave}`
+- `{Vertical Cleave (Blue Magic)}`
+- `{Blastbomb}`
+- `{Battle Dance}`
+- `{Sandspray}`
+- `{Grand Slam}`
+- `{Head Butt}`
+- `{Bomb Toss}`
+- `{Frypan}`
+- `{Flying Hip Press}`
+- `{Flying Hip Press (Blue Magic)}`
+- `{Hydro Shot}`
+- `{Diamondhide}`
+- `{Enervation}`
+- `{Light of Penance}`
+- `{Warm-Up}`
+- `{Firespit}`
+- `{Feather Storm}`
+- `{Tail Slap}`
+- `{Hysteric Barrage}`
+- `{Hysteric Barrage (Blue Magic)}`
+- `{Amplification}`
+- `{Cannonball}`
+- `{Wild Carrot}`
+- `{Blank Gaze}`
+- `{Mind Blast}`
+- `{Exuviation}`
+- `{Magic Hammer}`
+- `{Zephyr Mantle}`
+- `{Regurgitation}`
+- `{Seedspray}`
+- `{Corrosive Ooze}`
+- `{Spiral Spin}`
+- `{Asuran Claws}`
+- `{Sub-zero Smash}`
+- `{Triumphant Roar}`
+
+## Place Names 2 (75)
+
+- `{Rossweisse's Chamber}`
+- `{Rossweisse's Chamber (Place Names 2)}`
+- `{Grimgerde's Chamber}`
+- `{Siegrune's Chamber}`
+- `{Helmwige's Chamber}`
+- `{Helmwige's Chamber (Place Names 2)}`
+- `{Schwertleite's Chamber}`
+- `{Schwertleite's Chamber (Place Names 2)}`
+- `{Waltraute's Chamber}`
+- `{Waltraute's Chamber (Place Names 2)}`
+- `{Ortlinde's Chamber}`
+- `{Gerhilde's Chamber}`
+- `{Brunhilde's Chamber}`
+- `{Odin's Chamber}`
+- `{Chocobo Circuit}`
+- `{The Colosseum}`
+- `{Southern San d'Oria [S]}`
+- `{Outer Ra'Kaznar}`
+- `{East Ronfaure [S]}`
+- `{Ra'Kaznar Inner Court}`
+- `{Jugner Forest [S]}`
+- `{Ra'Kaznar Turris}`
+- `{Batallia Downs [S]}`
+- `{Escha - Zi'Tah}`
+- `{Everbloom Hollow}`
+- `{The Eldieme Necropolis [S]}`
+- `{Escha - Ru'Aun}`
+- `{Bastok Markets [S]}`
+- `{Reisenjima}`
+- `{North Gustaberg [S]}`
+- `{Grauberg [S]}`
+- `{Ruhotz Silvermines}`
+- `{Vunkerl Inlet [S]}`
+- `{Pashhow Marshlands [S]}`
+- `{Rolanberry Fields [S]}`
+- `{Crawlers' Nest [S]}`
+- `{Windurst Waters [S]}`
+- `{West Sarutabaruta [S]}`
+- `{Fort Karugo-Narugo [S]}`
+- `{Ghoyu's Reverie}`
+- `{Meriphataud Mountains [S]}`
+- `{Sauromugue Champaign [S]}`
+- `{Garlaige Citadel [S]}`
+- `{The Ronfaure Front}`
+- `{The Norvallen Front}`
+- `{The Gustaberg Front}`
+- `{The Derfland Front}`
+- `{The Sarutabaruta Front}`
+- `{The Aragoneu Front}`
+- `{La Vaule [S]}`
+- `{La Vaule [S] (Place Names 2)}`
+- `{Beadeaux [S]}`
+- `{Castle Oztroja [S]}`
+- `{Beaucedine Glacier [S]}`
+- `{Xarcabard [S]}`
+- `{The Fauregandi Front}`
+- `{The Valdeaunia Front}`
+- `{Western Adoulin}`
+- `{Eastern Adoulin}`
+- `{Rala Waterways}`
+- `{Yahse Hunting Grounds}`
+- `{Ceizak Battlegrounds}`
+- `{Foret de Hennetiel}`
+- `{Morimar Basalt Fields}`
+- `{Sih Gates}`
+- `{Moh Gates}`
+- `{Cirdas Caverns}`
+- `{Yorcia Weald}`
+- `{Marjami Ravine}`
+- `{Dho Gates}`
+- `{Celennia Memorial Library}`
+- `{Mog Garden}`
+- `{Feretory}`
+- `{Kamihr Drifts}`
+- `{Woh Gates}`
+
+## Game Terms 2 (64)
+
+- `{Delve}`
+- `{Monstrosity}`
+- `{Domain Invasion}`
+- `{Geas Fete}`
+- `{Vagary}`
+- `{Wanted}`
+- `{Alluvion Skirmish}`
+- `{Coalition assignment}`
+- `{Incursion}`
+- `{Meeble Burrows}`
+- `{Endowed Walk}`
+- `{Surge Walk}`
+- `{Black magic}`
+- `{White magic}`
+- `{Blue magic}`
+- `{Omen}`
+- `{Odyssey}`
+- `{Mastery Rank}`
+- `{Mentor}`
+- `{Assist Channel}`
+- `{Sortie}`
+- `{Master Level}`
+- `{Exemplar Points}`
+- `{Maze Monger}`
+- `{Moblin Marble}`
+- `{Job Points}`
+- `{Merit points}`
+- `{Limit points}`
+- `{Fields of Valor}`
+- `{Fields of Valor (Game Terms 2)}`
+- `{Learning (blue magic)}`
+- `{Capacity Points}`
+- `{Mog Satchel}`
+- `{Augmented Item}`
+- `{Recycle Bin}`
+- `{Siren's Favor}`
+- `{Carbuncle's Favor}`
+- `{Ifrit's Favor}`
+- `{Shiva's Favor}`
+- `{Shiva's Favor (Game Terms 2)}`
+- `{Garuda's Favor}`
+- `{Titan's Favor}`
+- `{Ramuh's Favor}`
+- `{Leviathan's Favor}`
+- `{Leviathan's Favor (Game Terms 2)}`
+- `{Fenrir's Favor}`
+- `{Diabolos's Favor}`
+- `{Coalition}`
+- `{Colonization Reive}`
+- `{Waypoint}`
+- `{Skirmish}`
+- `{Ionis}`
+- `{Lair Reive}`
+- `{Wildskeeper Reive}`
+- `{Naakual}`
+- `{Bayld}`
+- `{Simulacrum Segment}`
+- `{Records of Eminence}`
+- `{Trust}`
+- `{Alter Ego}`
+- `{Unity Concord}`
+- `{Ambuscade}`
+- `{Mount}`
+- `{Term Filter}`
+
+## Expansions (13)
+
+- `{Rise of the Zilart}`
+- `{Chains of Promathia}`
+- `{Treasures of Aht Urhgan}`
+- `{Wings of the Goddess}`
+- `{A Crystalline Prophecy}`
+- `{A Moogle Kupo d'Etat}`
+- `{A Shantotto Ascension}`
+- `{Vision of Abyssea}`
+- `{Scars of Abyssea}`
+- `{Heroes of Abyssea}`
+- `{Seekers of Adoulin}`
+- `{Rhapsodies of Vana'diel}`
+- `{Rhapsodies of Vana'diel (Expansions)}`
+
+## Job Abilities2 (53)
+
+- `{Libra}`
+- `{Perpetuance}`
+- `{Immanence}`
+- `{Caper Emissarius}`
+- `{Blood Rage}`
+- `{Brazen Rush}`
+- `{Perfect Counter}`
+- `{Impetus}`
+- `{Despoil}`
+- `{Conspirator}`
+- `{Bully}`
+- `{Saboteur}`
+- `{Spontaneity}`
+- `{Mana Wall}`
+- `{Enmity Douse}`
+- `{Manawell}`
+- `{Subtle Sorcery}`
+- `{Divine Caress}`
+- `{Sacrosanctity}`
+- `{Asylum}`
+- `{Presto}`
+- `{Grand Pas}`
+- `{Climactic Flourish}`
+- `{Climactic Flourish (Job Abilities2)}`
+- `{Striking Flourish}`
+- `{Striking Flourish (Job Abilities2)}`
+- `{Ternary Flourish}`
+- `{Ternary Flourish (Job Abilities2)}`
+- `{Restraint}`
+- `{Inner Strength}`
+- `{Cascade}`
+- `{Larceny}`
+- `{Feather Step}`
+- `{Contradance}`
+- `{Enlightenment (Job Abilities2)}`
+- `{Stymie}`
+- `{Intervene}`
+- `{Intervene (Job Abilities2)}`
+- `{Soul Enslavement}`
+- `{Soul Enslavement (Job Abilities2)}`
+- `{Unleash}`
+- `{Clarion Call}`
+- `{Overkill}`
+- `{Yaegasumi}`
+- `{Mikage}`
+- `{Fly High}`
+- `{Astral Conduit}`
+- `{Unbridled Wisdom}`
+- `{Unbridled Wisdom (Job Abilities2)}`
+- `{Cutting Cards}`
+- `{Heady Artifice}`
+- `{Widened Compass}`
+- `{Odyllic Subterfuge}`
+

@@ -25,6 +25,8 @@ local ed = {
     imp_data    = nil,     -- its contents
     imp_book    = nil,     -- picked book in it
     imp_replace = { true },
+    at_search   = { '' },  -- auto-translate phrase search
+    at_cat      = nil,     -- category filter (nil = all)
     confirm_del_exp = false,   -- delete the picked export file
     confirm_del_all = false,   -- delete every export file
     clip      = nil,   -- copied macro
@@ -524,6 +526,47 @@ function editor.draw()
             end
             imgui.SameLine();
             if (imgui.Button('Undo changes')) then reload_slot(); end
+
+            -- Auto-translate phrase finder --------------------------------
+            if (imgui.CollapsingHeader('Auto-translate phrases')) then
+                imgui.SetNextItemWidth(220);
+                imgui.InputText('Search##xm_at_search', ed.at_search, 64);
+                imgui.SameLine();
+                imgui.SetNextItemWidth(200);
+                local cat_label = 'All categories';
+                local cat_list = ctx.at.categories();
+                for _, c in ipairs(cat_list) do
+                    if (c[1] == ed.at_cat) then cat_label = c[2]; end
+                end
+                if (imgui.BeginCombo('##xm_at_cat', cat_label)) then
+                    if (imgui.Selectable('All categories', ed.at_cat == nil)) then ed.at_cat = nil; end
+                    for i, c in ipairs(cat_list) do
+                        imgui.PushID(('xm_at_cat_%d'):format(i));
+                        if (imgui.Selectable(c[2], c[1] == ed.at_cat)) then ed.at_cat = c[1]; end
+                        imgui.PopID();
+                    end
+                    imgui.EndCombo();
+                end
+                imgui.TextDisabled('Click a phrase to copy its {tag}, then press Ctrl+V in the lines box.');
+                local found = ctx.at.search(ed.at_search[1], ed.at_cat, 200);
+                imgui.BeginChild('xm_at_list', { 0, 160 }, true);
+                for i, e in ipairs(found) do
+                    imgui.PushID(('xm_at_%d'):format(i));
+                    if (imgui.Selectable(e[1], false)) then
+                        local tag = '{' .. e[1] .. '}';
+                        local ok = pcall(imgui.SetClipboardText, tag);
+                        if (ok) then
+                            ctx.msg(('Copied %s. Press Ctrl+V in the lines box to paste it.'):format(tag));
+                        else
+                            -- No clipboard: add it to the end of the lines instead.
+                            ed.lines[1] = ed.lines[1] .. tag;
+                        end
+                    end
+                    imgui.PopID();
+                end
+                if (#found == 0) then imgui.TextDisabled('No phrases match.'); end
+                imgui.EndChild();
+            end
         end
 
         imgui.Separator();
