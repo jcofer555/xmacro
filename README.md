@@ -33,6 +33,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - The game's own macro popup is hidden, and its old macros can't fire. `/xm palette` brings the game's popup back.
 - Lines run in order. `/wait N` on its own line, or `<wait N>` at the end of a line, pauses like the game does.
 - Pressing another macro while one is still waiting cancels the first, like the game.
+- Chat lines (say, party, linkshell, tell, shout, yell, emote, or a line with no `/`) are sent at least 1.2 seconds apart, so the game doesn't drop the second one. Other lines aren't slowed down. Change the gap with `/xm chatdelay 1.5` (0 turns it off). It's saved per character.
 - Books are named groups (one per job works well), each with sets 1-10. Your last book and set are remembered.
 - With `jobs = { WHM = 'whm' }` in your file, changing job switches book for you.
 
@@ -94,6 +95,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
 | `/xm next` / `/xm prev` | Next / previous set |
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
+| `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm list` | Print the macros in the current set |
 | `/xm stop` | Stop a running macro |
 | `/xm reload` | Reload your macro file |

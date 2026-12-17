@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '3.4';
+addon.version = '3.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -295,6 +295,28 @@ local function run_lines(name, lines)
     xm.next_time = 0;
 end
 
+-- Chat lines (say, party, tell...) sent too close together get dropped by
+-- the game, so they are spaced out by chat_delay seconds (default 1.2).
+local CHAT_CMDS = {
+    ['/s'] = true, ['/say'] = true, ['/p'] = true, ['/party'] = true,
+    ['/l'] = true, ['/linkshell'] = true, ['/l2'] = true, ['/linkshell2'] = true,
+    ['/t'] = true, ['/tell'] = true, ['/sh'] = true, ['/shout'] = true,
+    ['/y'] = true, ['/yell'] = true, ['/em'] = true, ['/emote'] = true,
+    ['/ls'] = true,
+};
+
+local function is_chat(cmd)
+    if (cmd:sub(1, 1) ~= '/') then return true; end   -- a plain line is said out loud
+    local w = cmd:match('^(%S+)'):lower();
+    return CHAT_CMDS[w] == true;
+end
+
+local function chat_delay()
+    local d = xm.data and tonumber(xm.data.chat_delay);
+    if (d == nil or d < 0) then d = 1.2; end
+    return d;
+end
+
 -- Called every frame: send lines whose time has come.
 local function process_queue()
     if (#xm.queue == 0) then return; end
@@ -307,7 +329,16 @@ local function process_queue()
         if (step.wait ~= nil) then
             xm.next_time = now + step.wait;
         else
+            local chat_line = is_chat(step.cmd);
+            local ready = xm.last_chat and (xm.last_chat + chat_delay()) or 0;
+            if (chat_line and now < ready) then
+                -- Too soon after the last chat line: wait, then send it.
+                table.insert(xm.queue, 1, step);
+                xm.next_time = ready;
+                break;
+            end
             cm:QueueCommand(1, step.cmd);
+            if (chat_line) then xm.last_chat = now; end
             if (gap > 0) then
                 xm.next_time = now + gap;
             end
@@ -1377,6 +1408,21 @@ ashita.events.register('command', 'xmacro_command', function (e)
         local n = themes.set(table.concat(args, ' ', 3));
         if (n == nil) then err('No theme called ' .. table.concat(args, ' ', 3) .. '. Themes: ' .. table.concat(themes.names, ', ')); return; end
         msg('Theme: ' .. n);
+        return;
+    end
+
+    -- /xm chatdelay 1.5   seconds between chat lines in a macro
+    if (sub == 'chatdelay') then
+        local n = tonumber(args[3]);
+        if (n == nil or n < 0 or n > 10) then
+            msg(('Chat delay is %.1f seconds. Use /xm chatdelay <0-10> to change it.'):fmt(chat_delay()));
+            return;
+        end
+        if (xm.data ~= nil) then
+            xm.data.chat_delay = n;
+            save_macros();
+        end
+        msg(('Chat lines in a macro are now sent %.1f seconds apart.'):fmt(n));
         return;
     end
 
