@@ -103,24 +103,6 @@ local function current_macro()
     return t and ctx.normalize(t[ed.slot]) or nil;
 end
 
--- Loads the selected slot into the text boxes when the selection changes.
-local function sync()
-    local key = ('%s|%d|%s|%d'):format(tostring(ed.book), ed.set, ed.row, ed.slot);
-    if (key == ed.loaded) then return; end
-    ed.loaded = key;
-    local m = current_macro();
-    -- Auto-translate phrases are shown as {Phrase} tags.
-    ed.name[1]  = m and ctx.at.to_tags(m.name) or '';
-    local shown = {};
-    for i, l in ipairs(m and m.lines or {}) do shown[i] = ctx.at.to_tags(l); end
-    ed.lines[1] = table.concat(shown, '\n');
-end
-
-local function reload_slot()
-    ed.loaded = nil;
-    sync();
-end
-
 -- The lines in the box, with {Phrase} tags turned back into auto-translate.
 -- Tags xmacro doesn't know are left as typed and named in `unknown`.
 local function buffer_lines(unknown)
@@ -133,24 +115,83 @@ local function buffer_lines(unknown)
     return out;
 end
 
-local function save_slot()
+-- Autosave. Typing in the Name or lines box marks the macro changed; it is
+-- written a moment after you stop typing, when you pick another slot, or
+-- when the editor closes. The target slot is remembered when you type, so
+-- the save always goes to the macro you were editing.
+local AUTOSAVE_DELAY = 0.6;
+
+local function mark_dirty()
+    if (ed.book == nil or D() == nil) then return; end
+    ed.dirty = { at = os.clock(), data = D(), view = ed.view,
+                 book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
+end
+
+local function flush(warn)
+    local d = ed.dirty;
+    if (d == nil) then return; end
+    ed.dirty = nil;
     local unknown = {};
     local lines = buffer_lines(unknown);
     local name  = ctx.at.from_tags((ed.name[1]:gsub('^%s+', ''):gsub('%s+$', '')), unknown);
-    if (#unknown > 0) then
+    if (warn and #unknown > 0) then
         ctx.err(('Not a known auto-translate phrase: {%s}. It was saved as plain text. Type /xm at, then Tab to pick the phrase, to teach it.'):format(table.concat(unknown, '}, {')));
     end
+    local book = d.data.books and d.data.books[d.book];
+    if (book == nil) then return; end   -- the book was deleted meanwhile
     if (#lines == 0 and name == '') then
-        local t = slot_table(false);
-        if (t ~= nil) then t[ed.slot] = nil; end
+        local t = book[d.set] and book[d.set][d.row];
+        if (t ~= nil) then t[d.slot] = nil; end
     else
-        slot_table(true)[ed.slot] = { name = name, lines = lines };
+        book[d.set] = book[d.set] or {};
+        book[d.set][d.row] = book[d.set][d.row] or {};
+        book[d.set][d.row][d.slot] = { name = name, lines = lines };
     end
-    SAVE();
-    reload_slot();
+    if (d.view == nil) then ctx.save(); else ctx.save_char(d.view, d.data); end
+end
+
+function editor.flush()
+    flush(false);
+end
+
+-- Loads the selected slot into the text boxes when the selection changes.
+local function sync()
+    local key = ('%s|%s|%d|%s|%d'):format(tostring(ed.view), tostring(ed.book), ed.set, ed.row, ed.slot);
+    if (key == ed.loaded) then return; end
+    flush(true);   -- save the macro being left first
+    ed.loaded = key;
+    local m = current_macro();
+    -- Auto-translate phrases are shown as {Phrase} tags.
+    ed.name[1]  = m and ctx.at.to_tags(m.name) or '';
+    local shown = {};
+    for i, l in ipairs(m and m.lines or {}) do shown[i] = ctx.at.to_tags(l); end
+    ed.lines[1] = table.concat(shown, '\n');
+    -- What "Undo changes" goes back to: the macro as it was when picked.
+    ed.orig = { name = ed.name[1], lines = ed.lines[1] };
+end
+
+local function reload_slot()
+    ed.loaded = nil;
+    sync();
+end
+
+-- Save now (also happens by itself as you type).
+local function save_slot()
+    mark_dirty();
+    flush(true);
+end
+
+-- Put the macro back the way it was when you picked it, and save that.
+local function undo_slot()
+    if (ed.orig == nil) then return; end
+    ed.name[1]  = ed.orig.name;
+    ed.lines[1] = ed.orig.lines;
+    mark_dirty();
+    flush(false);
 end
 
 local function clear_set()
+    ed.dirty = nil;
     local book = D().books[ed.book];
     if (book ~= nil) then book[ed.set] = nil; end
     SAVE();
@@ -158,6 +199,7 @@ local function clear_set()
 end
 
 local function clear_slot()
+    ed.dirty = nil;
     local t = slot_table(false);
     if (t ~= nil) then t[ed.slot] = nil; end
     SAVE();
@@ -378,9 +420,10 @@ local function pad_press()
             if (ed.clip == nil) then ctx.msg('Nothing copied yet.'); return; end
             ed.name[1]  = ed.clip.name;
             ed.lines[1] = ed.clip.lines;
-            ctx.msg('Pasted. Pick Save to keep it.');
+            mark_dirty();
+            ctx.msg('Pasted.');
         elseif (a == 'Undo') then
-            reload_slot();
+            undo_slot();
             ctx.msg('Changes undone.');
         end
     end
@@ -454,6 +497,8 @@ local function begin_child(id, height)
 end
 
 function editor.draw()
+    -- Autosave a moment after typing stops (or right away once closed).
+    if (ed.dirty ~= nil and (not ed.open[1] or os.clock() - ed.dirty.at >= AUTOSAVE_DELAY)) then flush(false); end
     if (not ed.open[1] or D() == nil) then return; end
     local data = D();
     if (ed.book ~= nil and data.books[ed.book] == nil) then ed.book = nil; end
@@ -735,8 +780,8 @@ function editor.draw()
             -- Macro text -----------------------------------------------------
             imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
             imgui.SetNextItemWidth(160);
-            imgui.InputText('Name', ed.name, 16);
-            imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 });
+            if (imgui.InputText('Name', ed.name, 16)) then mark_dirty(); end
+            if (imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 })) then mark_dirty(); end
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
             if (pad_btn('Save macro', 'act', 1)) then save_slot(); end
@@ -748,9 +793,12 @@ function editor.draw()
             if (pad_btn('Paste', 'act', 4) and ed.clip ~= nil) then
                 ed.name[1]  = ed.clip.name;
                 ed.lines[1] = ed.clip.lines;
+                mark_dirty();
             end
             imgui.SameLine();
-            if (pad_btn('Undo changes', 'act', 5)) then reload_slot(); end
+            if (pad_btn('Undo changes', 'act', 5)) then undo_slot(); end
+            imgui.SameLine();
+            imgui.TextDisabled(ed.dirty and 'Saving...' or 'Saved automatically as you type');
             imgui.Checkbox('Use the controller here##xm_pad_on', ed.pad_on);
             imgui.SameLine();
             imgui.TextDisabled(ed.pad_on[1] and PAD_HELP or 'Off: the controller works the game and the macro bar');

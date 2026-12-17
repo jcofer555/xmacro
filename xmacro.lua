@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '4.6';
+addon.version = '4.7';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -466,6 +466,7 @@ local function poll_player()
 
     local name = AshitaCore:GetMemoryManager():GetParty():GetMemberName(0) or '';
     if (name ~= '' and name ~= xm.char) then
+        pcall(editor.flush);   -- finish saving the last character's edit
         xm.char = name;
         xm.job  = 0;
         load_macros(false);
@@ -1421,6 +1422,7 @@ ashita.events.register('load', 'xmacro_load', function ()
 end);
 
 ashita.events.register('unload', 'xmacro_unload', function ()
+    pcall(editor.flush);
     save_state();
 end);
 
@@ -1561,7 +1563,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     if (sub == 'stop') then stop_macro(false); return; end
-    if (sub == 'reload') then load_macros(false); editor.refresh(); return; end
+    if (sub == 'reload') then pcall(editor.flush); load_macros(false); editor.refresh(); return; end
     if (sub == 'on') then xm.enabled = true; msg('xmacro is handling Ctrl/Alt + 1-0.'); return; end
     if (sub == 'off') then xm.enabled = false; close_palette(); stop_macro(true); msg('xmacro is off; the game macros work again.'); return; end
 

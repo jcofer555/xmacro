@@ -44,7 +44,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - The bar and the editor are hidden at the character select screen.
 
 - Pick a book, the Ctrl or Alt bar, and a pair of sets (1-2, 3-4, ...). Like the in-game bar, the first set of the pair is the top row and the second the bottom row. Click a slot to edit it.
-- Type a name and as many lines as you want, then press **Save macro**.
+- Type a name and as many lines as you want. Changes save by themselves a moment after you stop typing (and when you pick another slot or close the editor); **Save macro** saves right away. **Undo changes** puts the macro back the way it was when you picked it.
 - The delete buttons sit right under the slots: **Delete selected macro** empties the slot you picked, and **Delete all macros in set N** empties that whole set (Ctrl and Alt) after you confirm.
 - **New book** and **Rename book** use the box next to the book list. **Delete selected book** and **Delete all books** sit next to the book list and ask you to confirm first. Books stay in the order they were made or imported. `/xm book 3` picks the 3rd book in that order.
 - Tick "Switch to this book when I change to JOB" to link a book to your current job.
