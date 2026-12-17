@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '3.6';
+addon.version = '3.7';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -246,7 +246,7 @@ end
 -- (only if your own /wait or <wait> between them is shorter).
 -- Spells and ranged attacks are not included: their time depends on the spell
 -- or your gear, so keep your own waits for those.
-local AUTO_WAIT_DEFAULTS = { item = 2.0, ja = 1.2, pet = 1.2, ws = 2.0 };
+local AUTO_WAIT_DEFAULTS = { item = 2.0, ja = 1.5, pet = 1.2, ws = 2.0 };
 
 local ACTION_KIND = {
     ['/item'] = 'item', ['/i'] = 'item',
