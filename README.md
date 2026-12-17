@@ -115,3 +115,12 @@ To switch sets with keys like the game, bind them yourself, for example `/bind ^
 ## Themes
 
 Pick a colour theme from the **Theme** list at the top of the editor, or type `/xm theme <name>`. The theme colours both the macro bar and the editor window. Themes: Classic (the game's blue, with the editor in Ashita's normal style), Midnight, Crimson, Forest, Royal, Desert, Ocean and Slate. Your choice is saved in `addons\xmacro\settings.txt` and used for every character.
+
+## Layout
+
+In the editor, **Layout** sets how the macro bar and the editor show your macros:
+
+- **Macros per row** (1-10): 10 shows each set on one row, 5 shows each set as two rows of 5, and so on.
+- **Sets shown** (1-4): how many sets are on screen at once. The set list in the editor pages by the same number (for example 1-3, 4-6...).
+
+While the bar is open, Up/Down moves one row, first inside the set and then to the next set on the page. Holding Ctrl/Alt or a bumper and pressing Up/Down moves a whole page. The layout is saved in `addons\xmacro\settings.txt` and used for every character.

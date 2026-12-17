@@ -407,9 +407,25 @@ function editor.draw()
         else
             imgui.Separator();
 
+            -- Layout ---------------------------------------------------------
+            -- Macros per row and sets shown at once, for the bar and this editor.
+            local th = ctx.themes;
+            local cols, per = th.cols or 10, th.sets_shown or 2;
+            imgui.Text('Layout:');
+            imgui.SameLine();
+            imgui.SetNextItemWidth(110);
+            local c_buf = { cols };
+            if (imgui.InputInt('Macros per row##xm_cols', c_buf)) then th.set_layout(c_buf[1], nil); end
+            imgui.SameLine();
+            imgui.SetNextItemWidth(110);
+            local s_buf = { per };
+            if (imgui.InputInt('Sets shown##xm_sets', s_buf)) then th.set_layout(nil, s_buf[1]); end
+            imgui.SameLine();
+            imgui.TextDisabled('(1-10 per row, 1-4 sets)');
+            cols, per = th.cols or 10, th.sets_shown or 2;
+
             -- Set and bar ---------------------------------------------------
-            -- Same layout as the bar: pick Ctrl or Alt, then a pair of sets.
-            -- The first set of the pair is the top row, the second the bottom row.
+            -- Same layout as the bar: pick Ctrl or Alt, then a page of sets.
             imgui.Text('Bar:');
             imgui.SameLine();
             if (imgui.RadioButton('Ctrl##xm_bar_ctrl', ed.row == 'ctrl')) then ed.row = 'ctrl'; reload_slot(); end
@@ -417,13 +433,15 @@ function editor.draw()
             if (imgui.RadioButton('Alt##xm_bar_alt', ed.row == 'alt')) then ed.row = 'alt'; reload_slot(); end
             imgui.SameLine();
             imgui.Text('   Sets:');
-            local base = ed.set - ((ed.set - 1) % 2);
-            for b = 1, ctx.max_sets(), 2 do
+            local base = ed.set - ((ed.set - 1) % per);
+            for b = 1, ctx.max_sets(), per do
                 imgui.SameLine();
                 imgui.PushID(('xm_page_%d'):format(b));
-                local label = (b + 1 <= ctx.max_sets()) and ('%d-%d'):format(b, b + 1) or tostring(b);
+                local top = math.min(b + per - 1, ctx.max_sets());
+                local label = (top > b) and ('%d-%d'):format(b, top) or tostring(b);
                 if (imgui.RadioButton(label, base == b)) then
-                    ed.set = (ed.set == base + 1 and b + 1 <= ctx.max_sets()) and b + 1 or b;
+                    -- Keep the same position within the page.
+                    ed.set = math.min(b + (ed.set - base), ctx.max_sets());
                     ed.confirm_all = false;
                     reload_slot();
                 end
@@ -432,12 +450,15 @@ function editor.draw()
 
             local book = D().books[ed.book];
             local bar_prefix = (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
-            for r = 1, 2 do
+            for r = 1, per do
                 local set_no = base + r - 1;
                 if (set_no > ctx.max_sets()) then break; end
                 local t = book and book[set_no] and book[set_no][ed.row] or nil;
-                imgui.Text(('Set %2d'):format(set_no));
                 for i = 1, 10 do
+                    if ((i - 1) % cols == 0) then
+                        -- Start of a row: the set's label, or blank space to line up.
+                        imgui.Text((i == 1) and ('Set %2d'):format(set_no) or '      ');
+                    end
                     imgui.SameLine();
                     local m = t and ctx.normalize(t[i]) or nil;
                     local label = m and (m.name ~= '' and m.name or '(no name)') or '';

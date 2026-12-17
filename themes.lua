@@ -78,6 +78,10 @@ themes.list = {
 
 themes.current = 'Classic';
 
+-- Bar and editor layout: macros per row (1-10) and sets shown at once (1-4).
+themes.cols = 10;
+themes.sets_shown = 2;
+
 local function settings_path()
     return ('%s\\settings.txt'):format(addon.path);
 end
@@ -101,6 +105,10 @@ function themes.load()
     for line in f:lines() do
         local v = line:match('^theme=(.+)$');
         if (v ~= nil and themes.find(v) ~= nil) then themes.current = themes.find(v); end
+        local c = tonumber(line:match('^cols=(%d+)$') or '');
+        if (c ~= nil and c >= 1 and c <= 10) then themes.cols = c; end
+        local n = tonumber(line:match('^sets=(%d+)$') or '');
+        if (n ~= nil and n >= 1 and n <= 4) then themes.sets_shown = n; end
     end
     f:close();
 end
@@ -108,7 +116,7 @@ end
 function themes.save()
     local f = io.open(settings_path(), 'w');
     if (f == nil) then return; end
-    f:write(('theme=%s\n'):format(themes.current));
+    f:write(('theme=%s\ncols=%d\nsets=%d\n'):format(themes.current, themes.cols, themes.sets_shown));
     f:close();
 end
 
@@ -119,6 +127,13 @@ function themes.set(name)
     themes.current = n;
     themes.save();
     return n;
+end
+
+-- Sets the layout: macros per row (1-10) and sets shown (1-4). Saved.
+function themes.set_layout(cols, sets)
+    if (cols ~= nil) then themes.cols = math.max(1, math.min(10, math.floor(cols))); end
+    if (sets ~= nil) then themes.sets_shown = math.max(1, math.min(4, math.floor(sets))); end
+    themes.save();
 end
 
 -- Colour as a packed U32 for draw lists.

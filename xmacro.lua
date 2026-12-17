@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '3.8';
+addon.version = '3.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -508,34 +508,60 @@ end
 
 -- The bar shows two sets at a time (1-2, 3-4, ... 9-10): the first set of
 -- the pair on the top row, the second on the bottom row.
-local function page_base(set_no)
-    set_no = set_no or xm.set;
-    return set_no - ((set_no - 1) % 2);
+-- Layout (from /xmacro): macros per row and sets shown at once.
+local function layout()
+    return themes.cols or 10, themes.sets_shown or 2;
 end
 
--- Left/right moves along the row, up/down moves between the two sets shown.
+-- First set of the page the set is on (pages are sets_shown sets).
+local function page_base(set_no)
+    set_no = set_no or xm.set;
+    local _, per = layout();
+    return set_no - ((set_no - 1) % per);
+end
+
+-- Left/right moves along the macros (1-0). Up/down moves a row: within the
+-- set when it is split into more than one row, then on to the set above or
+-- below on the same page (wrapping around the page).
 local function move_sel(dir)
     if (dir == 'left')  then palette.sel = (palette.sel + 8) % 10 + 1; end
     if (dir == 'right') then palette.sel = palette.sel % 10 + 1; end
     if (dir == 'up' or dir == 'down') then
+        local cols, per = layout();
+        local rows = math.ceil(10 / cols);
+        local col  = (palette.sel - 1) % cols;
+        local r    = math.floor((palette.sel - 1) / cols);
         local base = page_base();
-        local other = (xm.set == base) and base + 1 or base;
-        if (other <= max_sets()) then
-            xm.set = other;
-            save_state();
+        local last = math.min(base + per - 1, max_sets());
+        local step = (dir == 'down') and 1 or -1;
+        r = r + step;
+        if (r < 0 or r >= rows) then
+            -- Leave this set: go to the next/previous set on the page.
+            local n = xm.set + step;
+            if (n > last) then n = base; end
+            if (n < base) then n = last; end
+            if (n ~= xm.set) then
+                xm.set = n;
+                save_state();
+            end
+            r = (step > 0) and 0 or rows - 1;
         end
+        palette.sel = math.min(10, r * cols + col + 1);
     end
     remember(palette.row, palette.sel);
 end
 
--- Moves two sets at a time (one page), staying on the same row of the pair.
+-- Moves one page (sets_shown sets) at a time, staying on the same row of the page.
 local function change_set(delta)
     local max = max_sets();
-    local n = xm.set + delta * 2;
-    if (n > max) then n = n - max; end
-    if (n < 1) then n = n + max; end
-    if (n < 1 or n > max) then n = 1; end
-    xm.set = n;
+    local _, per = layout();
+    local base   = page_base();
+    local offset = xm.set - base;
+    local last_base = page_base(max);
+    local nb = base + delta * per;
+    if (nb > max) then nb = 1; end
+    if (nb < 1) then nb = last_base; end
+    xm.set = math.min(nb + offset, max);
     save_state();
 end
 
@@ -584,14 +610,19 @@ local function draw_overlay()
     if (active == nil) then return; end
     local sel_slot = palette.open and palette.sel or (xm.last[active] or 1);
 
-    -- Two sets of the held bar (Ctrl or Alt): first set of the pair on top,
-    -- second set below. The set you're on is bright, the other is dimmed.
+    -- The page of sets for the held bar (Ctrl or Alt), each set split into
+    -- rows of `cols` macros. The set you're on is bright, the others dimmed.
     local base   = page_base();
+    local cols, per = layout();
+    local rows   = math.ceil(10 / cols);
     local prefix = (active == 'ctrl') and 'Ctrl' or 'Alt';
     local slot_w, slot_h, gap = 112, 42, 4;
     local name_w, head_h      = 150, 30;
-    local total_w             = slot_w * 10 + gap * 9;
-    local total_h             = head_h + gap + (slot_h + gap) * 2 - gap;
+    local grid_w              = slot_w * cols + gap * (cols - 1);
+    local total_w             = math.max(grid_w, 560);
+    local shown               = math.min(per, max_sets() - base + 1);
+    local set_gap             = (rows > 1) and 8 or 0;
+    local total_h             = head_h + gap + shown * (rows * (slot_h + gap)) + (shown - 1) * set_gap - gap;
 
     imgui.SetNextWindowPos({ 20, 20 }, ImGuiCond_FirstUseEver);
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
@@ -610,17 +641,19 @@ local function draw_overlay()
         draw_box(dl, x0, y0, x0 + name_w, y0 + head_h, false);
         dl:AddText({ x0 + 8, y0 + (head_h - th) / 2 }, white, fit(sel_m and sel_m.name or '', name_w - 16));
         draw_box(dl, x0 + name_w + gap, y0, x0 + total_w, y0 + head_h, false);
-        local title = ('%s  Macro Set %s (#%d)   [sets %d-%d]'):fmt(prefix, tostring(xm.book or '-'), xm.set, base, math.min(base + 1, max_sets()));
+        local top = math.min(base + per - 1, max_sets());
+        local title = (top > base) and ('%s  Macro Set %s (#%d)   [sets %d-%d]'):fmt(prefix, tostring(xm.book or '-'), xm.set, base, top)
+                                   or ('%s  Macro Set %s (#%d)'):fmt(prefix, tostring(xm.book or '-'), xm.set);
         if (xm.running ~= nil) then title = title .. ('     Running: %s'):fmt(xm.running); end
         dl:AddText({ x0 + name_w + gap + 10, y0 + (head_h - th) / 2 }, white, fit(title, total_w - name_w - gap - 20));
 
-        for r = 1, 2 do
+        for r = 1, shown do
             local set_no = base + r - 1;
-            if (set_no > max_sets()) then break; end
             local is_active = (set_no == xm.set);
-            local sy = y0 + head_h + gap + (r - 1) * (slot_h + gap);
+            local set_y = y0 + head_h + gap + (r - 1) * (rows * (slot_h + gap) + set_gap);
             for i = 1, 10 do
-                local sx = x0 + (i - 1) * (slot_w + gap);
+                local sx = x0 + ((i - 1) % cols) * (slot_w + gap);
+                local sy = set_y + math.floor((i - 1) / cols) * (slot_h + gap);
                 local m  = get_macro(active, i, set_no);
                 local selected = is_active and i == sel_slot;
                 draw_box(dl, sx, sy, sx + slot_w, sy + slot_h, selected);
