@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '3.7';
+addon.version = '3.8';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -256,7 +256,7 @@ local ACTION_KIND = {
     ['/ma'] = 'action', ['/magic'] = 'action', ['/song'] = 'action', ['/so'] = 'action',
     ['/ninjutsu'] = 'action', ['/nin'] = 'action',
     ['/ra'] = 'action', ['/range'] = 'action', ['/shoot'] = 'action', ['/throw'] = 'action',
-    ['/heal'] = 'action',
+    ['/heal'] = 'action', ['/attack'] = 'action', ['/engage'] = 'action',
 };
 
 local function action_kind(cmd)
