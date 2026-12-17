@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.0';
+addon.version = '5.1';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -41,6 +41,7 @@ local editor  = require 'editor';
 local gamefiles = require 'gamefiles';
 local themes    = require 'themes';
 local at        = require 'at';
+local sc        = require 'sc';
 
 ffi.cdef[[
     short __stdcall GetAsyncKeyState(int vKey);
@@ -661,6 +662,69 @@ local function draw_box(dl, x1, y1, x2, y2, selected)
     dl:AddRect({ x1 + 1, y1 + 1 }, { x2 - 1, y2 - 1 }, themes.u32(t.inner), 3.0, ImDrawFlags_None, 1.0);
 end
 
+-- Skillchain / magic burst markers ------------------------------------------
+
+-- Server id of your current target, or nil.
+local function target_id()
+    local ok, id = pcall(function ()
+        local mm  = AshitaCore:GetMemoryManager();
+        local idx = mm:GetTarget():GetTargetIndex(0);
+        if (idx == nil or idx == 0) then return nil; end
+        return mm:GetEntity():GetServerId(idx);
+    end);
+    if (ok and id ~= nil and id ~= 0) then return id; end
+    return nil;
+end
+
+-- The first weapon skill (or blood pact) or spell a macro uses.
+-- Returns 'ws' or 'ma', and its name.
+local function macro_action(m)
+    for _, l in ipairs(m.lines or {}) do
+        local cmd, rest = l:match('^%s*(/%S+)%s+(.*)$');
+        if (cmd ~= nil) then
+            cmd = cmd:lower();
+            local name = rest:match('^"([^"]+)"') or rest:match('^(.-)%s*<') or rest:match('^(%S+)');
+            if (name ~= nil) then
+                name = name:gsub('%s+$', '');
+                if ((cmd == '/ws' or cmd == '/weaponskill' or cmd == '/pet') and sc.ws_props(name) ~= nil) then
+                    return 'ws', name;
+                elseif ((cmd == '/ma' or cmd == '/magic' or cmd == '/nin' or cmd == '/ninjutsu') and sc.spell_element(name) ~= nil) then
+                    return 'ma', name;
+                end
+            end
+        end
+    end
+    return nil;
+end
+
+-- Colours: the stronger the skillchain, the warmer the dot.
+local SC_COLORS = {
+    [1] = { 200, 205, 215 },   -- level 1: grey-white
+    [2] = { 90, 220, 110 },    -- level 2: green
+    [3] = { 255, 200, 40 },    -- level 3 (Light / Darkness): gold
+    [4] = { 255, 120, 40 },    -- Light II / Darkness II: orange
+};
+local MB_COLOR = { 70, 200, 255 }; -- magic burst: blue diamond
+
+local function draw_marker(dl, x, y, kind, level)
+    local ok = pcall(function ()
+        local black = rgba(0, 0, 0, 0.9);
+        if (kind == 'ws') then
+            local c = SC_COLORS[level] or SC_COLORS[1];
+            dl:AddCircleFilled({ x, y }, 6, rgba(c[1], c[2], c[3], 1.0));
+            dl:AddCircle({ x, y }, 6, black);
+        else
+            local c = MB_COLOR;
+            dl:AddQuadFilled({ x, y - 7 }, { x + 7, y }, { x, y + 7 }, { x - 7, y }, rgba(c[1], c[2], c[3], 1.0));
+            dl:AddQuad({ x, y - 7 }, { x + 7, y }, { x, y + 7 }, { x - 7, y }, black);
+        end
+    end);
+    if (not ok) then
+        local c = (kind == 'ws') and (SC_COLORS[level] or SC_COLORS[1]) or MB_COLOR;
+        dl:AddRectFilled({ x - 5, y - 5 }, { x + 5, y + 5 }, rgba(c[1], c[2], c[3], 1.0), 2.0);
+    end
+end
+
 local function draw_overlay()
     if (not xm.overlay[1] or xm.data == nil or not xm.enabled) then return; end
     if (xm.data.overlay == false) then return; end
@@ -704,6 +768,12 @@ local function draw_overlay()
         local title = (top > base) and ('%s  Macro Set %s (#%d)   [sets %d-%d]'):fmt(prefix, tostring(xm.book or '-'), xm.set, base, top)
                                    or ('%s  Macro Set %s (#%d)'):fmt(prefix, tostring(xm.book or '-'), xm.set);
         if (xm.running ~= nil) then title = title .. ('     Running: %s'):fmt(xm.running); end
+        local markers = (xm.data.sc_markers ~= false);
+        local tid = markers and target_id() or nil;
+        if (tid ~= nil) then
+            local st = sc.status(tid);
+            if (st ~= nil) then title = title .. '     ' .. st; end
+        end
         dl:AddText({ x0 + name_w + gap + 10, y0 + (head_h - th) / 2 }, white, fit(title, total_w - name_w - gap - 20));
 
         for r = 1, shown do
@@ -721,6 +791,15 @@ local function draw_overlay()
                 end
                 if (m ~= nil) then
                     dl:AddText({ sx + 7, sy + 4 }, is_active and white or dim, fit(at.to_tags(m.name), slot_w - 16));
+                    if (tid ~= nil) then
+                        local kind, aname = macro_action(m);
+                        if (kind == 'ws') then
+                            local chain, lvl = sc.ws_marker(tid, aname);
+                            if (chain ~= nil) then draw_marker(dl, sx + slot_w - 10, sy + 10, 'ws', lvl); end
+                        elseif (kind == 'ma') then
+                            if (sc.mb_marker(tid, aname) ~= nil) then draw_marker(dl, sx + slot_w - 10, sy + 10, 'ma'); end
+                        end
+                    end
                 end
                 local h = ('%s%s'):fmt(prefix, KEYS[i]);
                 if (i == 1) then h = ('Set %d  %s'):fmt(set_no, h); end
@@ -1419,6 +1498,11 @@ ashita.events.register('load', 'xmacro_load', function ()
     at.load();
 end);
 
+-- Weapon skills and skillchains, for the bar's markers.
+ashita.events.register('packet_in', 'xmacro_packet_in', function (e)
+    if (e.id == 0x028) then pcall(sc.on_action, e.data_raw); end
+end);
+
 ashita.events.register('unload', 'xmacro_unload', function ()
     pcall(editor.flush);
     save_state();
@@ -1607,6 +1691,18 @@ ashita.events.register('command', 'xmacro_command', function (e)
         msg(('Automatic waits %s: after /item %.1fs, /ja %.1fs, /pet %.1fs, /ws %.1fs.'):fmt(
             (xm.data.auto_wait == false) and 'OFF' or 'on',
             auto_wait_for('item', true), auto_wait_for('ja', true), auto_wait_for('pet', true), auto_wait_for('ws', true)));
+        return;
+    end
+
+    -- /xm markers [on|off]   skillchain / magic burst dots on the bar
+    if (sub == 'markers') then
+        if (xm.data == nil) then return; end
+        local v = args[3] and args[3]:lower() or nil;
+        if (v == 'on' or v == 'off') then
+            xm.data.sc_markers = (v == 'on');
+            save_macros();
+        end
+        msg(('Skillchain / magic burst markers are %s.'):fmt((xm.data.sc_markers == false) and 'OFF' or 'on'));
         return;
     end
 

@@ -112,7 +112,7 @@ function storage.serialize(data)
     w('-- xmacro macro file. Saved by the in-game editor (/xmacro).\n');
     w('-- You can still edit it by hand; type /xm reload after saving.\n');
     w('return {\n');
-    for _, k in ipairs({ 'default_book', 'line_delay', 'chat_delay', 'auto_wait', 'sets', 'controller', 'overlay', 'bar_scale' }) do
+    for _, k in ipairs({ 'default_book', 'line_delay', 'chat_delay', 'auto_wait', 'sets', 'controller', 'overlay', 'bar_scale', 'sc_markers' }) do
         if (data[k] ~= nil) then
             w(('    %s = %s,\n'):format(k, val_str(data[k])));
         end

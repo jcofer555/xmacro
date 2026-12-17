@@ -1,0 +1,216 @@
+--[[
+* xmacro - skillchain and magic burst tracking.
+*
+* Watches action packets (0x028) for weapon skills that land on a mob, and
+* remembers what each mob is "resonating" with and for how long. The macro
+* bar asks it whether a weapon skill macro would close a skillchain on your
+* current target (and how strong), or whether a spell macro would magic burst.
+*
+* Rules from the HorizonXI wiki (Category:Skillchains, Magic Burst):
+*   - A weapon skill that lands makes the target resonate with its
+*     attributes. The next weapon skill must land in a window of about
+*     5 seconds that starts about 1 second later.
+*   - A skillchain leaves the target resonating with the skillchain itself,
+*     so it can be continued, and opens a magic burst window: about 3 seconds
+*     after the closing weapon skill, for about 5 seconds.
+*   - A weapon skill with no attributes (Spirits Within, Starlight...) or
+*     one that misses doesn't change the resonance.
+--]]
+
+local data = require('scdata');
+
+local sc = {
+    SC_WINDOW = 6,     -- seconds after a weapon skill that a chain can be closed
+    MB_WINDOW = 8,     -- seconds after a skillchain that a burst can land
+    targets   = {},    -- [mob server id] = { props = {..}, time = t, chain = name|nil, level = n }
+};
+
+-- Skillchain level of each attribute.
+local LEVEL = {
+    Light = 3, Darkness = 3,
+    Fusion = 2, Fragmentation = 2, Gravitation = 2, Distortion = 2,
+    Transfixion = 1, Liquefaction = 1, Impaction = 1, Detonation = 1,
+    Compression = 1, Scission = 1, Reverberation = 1, Induration = 1,
+};
+
+-- [resonating][closing] = skillchain (HorizonXI wiki tables).
+local COMBO = {
+    Impaction     = { Liquefaction = 'Liquefaction', Detonation = 'Detonation' },
+    Scission      = { Liquefaction = 'Liquefaction', Detonation = 'Detonation', Reverberation = 'Reverberation' },
+    Reverberation = { Impaction = 'Impaction', Induration = 'Induration' },
+    Induration    = { Impaction = 'Impaction', Compression = 'Compression', Reverberation = 'Fragmentation' },
+    Compression   = { Detonation = 'Detonation', Transfixion = 'Transfixion' },
+    Liquefaction  = { Scission = 'Scission', Impaction = 'Fusion' },
+    Detonation    = { Scission = 'Scission', Compression = 'Gravitation' },
+    Transfixion   = { Reverberation = 'Reverberation', Compression = 'Compression', Scission = 'Distortion' },
+    Distortion    = { Fusion = 'Fusion', Gravitation = 'Darkness' },
+    Gravitation   = { Fragmentation = 'Fragmentation', Distortion = 'Darkness' },
+    Fusion        = { Gravitation = 'Gravitation', Fragmentation = 'Light' },
+    Fragmentation = { Distortion = 'Distortion', Fusion = 'Light' },
+    Light         = { Light = 'Light' },        -- Light II (level 4)
+    Darkness      = { Darkness = 'Darkness' },  -- Darkness II (level 4)
+};
+
+-- Elements a skillchain can be magic burst with (0 Fire ... 7 Dark).
+local BURST = {
+    Liquefaction = { [0] = true },
+    Induration   = { [1] = true },
+    Detonation   = { [2] = true },
+    Scission     = { [3] = true },
+    Impaction    = { [4] = true },
+    Reverberation = { [5] = true },
+    Transfixion  = { [6] = true },
+    Compression  = { [7] = true },
+    Fusion        = { [0] = true, [6] = true },
+    Fragmentation = { [2] = true, [4] = true },
+    Gravitation   = { [3] = true, [7] = true },
+    Distortion    = { [1] = true, [5] = true },
+    Light    = { [0] = true, [2] = true, [4] = true, [6] = true },
+    Darkness = { [1] = true, [3] = true, [5] = true, [7] = true },
+};
+
+local ELEMENT_NAMES = { [0] = 'Fire', 'Ice', 'Wind', 'Earth', 'Thunder', 'Water', 'Light', 'Dark' };
+
+-- Skillchain messages in the action packet's additional effect.
+local CHAIN_MSG = {
+    [288] = 'Light', [289] = 'Darkness', [290] = 'Gravitation', [291] = 'Fragmentation',
+    [292] = 'Distortion', [293] = 'Fusion', [294] = 'Compression', [295] = 'Liquefaction',
+    [296] = 'Induration', [297] = 'Reverberation', [298] = 'Transfixion', [299] = 'Scission',
+    [300] = 'Detonation', [301] = 'Impaction',
+    [385] = 'Light', [386] = 'Darkness', [387] = 'Gravitation', [388] = 'Fragmentation',
+    [389] = 'Distortion', [390] = 'Fusion', [391] = 'Compression', [392] = 'Liquefaction',
+    [393] = 'Induration', [394] = 'Reverberation', [395] = 'Transfixion', [396] = 'Scission',
+    [397] = 'Detonation', [398] = 'Impaction',
+};
+
+-- Messages for a weapon skill that missed or did nothing.
+local MISS_MSG = { [188] = true, [189] = true, [31] = true };
+
+local function now() return os.clock(); end
+
+function sc.ws_props(name)
+    if (name == nil) then return nil; end
+    return data.ws[name:lower()];
+end
+
+function sc.spell_element(name)
+    if (name == nil) then return nil; end
+    return data.spells[name:lower()];
+end
+
+function sc.element_name(el) return ELEMENT_NAMES[el]; end
+function sc.level_of(name) return LEVEL[name] or 1; end
+
+-- The best skillchain closing `props` onto a target resonating with `res`.
+-- Returns the skillchain name and its level (4 for Light II / Darkness II).
+function sc.best(res, props)
+    local best, lvl = nil, 0;
+    for _, a in ipairs(res or {}) do
+        for _, b in ipairs(props or {}) do
+            local c = COMBO[a] and COMBO[a][b];
+            if (c ~= nil) then
+                local l = LEVEL[c] or 1;
+                if (a == b) then l = 4; end   -- Light -> Light, Darkness -> Darkness
+                if (l > lvl) then best, lvl = c, l; end
+            end
+        end
+    end
+    return best, lvl;
+end
+
+----------------------------------------------------------------------------
+-- Action packets
+----------------------------------------------------------------------------
+
+-- `raw` is e.data_raw. Layout (bits, from the start of the packet):
+--   40 actor (32), 72 target count (6), 82 category (4), 86 action id (32),
+--   150 targets: id (32), result count (4), then each result:
+--     +5 animation (12), +27 param (17), +44 message (10), +85 add. effect
+--     flag (1) [+ kind 6, info 4, param 17, message 10], spikes flag (1)
+--     [+ kind 6, info 4, param 14, message 10].
+function sc.on_action(raw)
+    local function u(pos, len) return ashita.bits.unpack_be(raw, 0, pos, len); end
+    local category = u(82, 4);
+    if (category ~= 3) then return; end          -- 3 = weapon skill finished
+    local ws = data.ws_by_id[u(86, 32)];
+    local props = ws and data.ws[ws];
+
+    local pos = 150;
+    for _ = 1, u(72, 6) do
+        local tid, count = u(pos, 32), u(pos + 32, 4);
+        pos = pos + 36;
+        for _ = 1, count do
+            local message = u(pos + 44, 10);
+            pos = pos + 85;
+            local add_msg = nil;
+            if (u(pos, 1) == 1) then
+                add_msg = u(pos + 28, 10);
+                pos = pos + 37;
+            end
+            pos = pos + 1;
+            if (u(pos, 1) == 1) then pos = pos + 34; end
+            pos = pos + 1;
+
+            local chain = add_msg and CHAIN_MSG[add_msg];
+            if (chain ~= nil) then
+                -- A skillchain: the target now resonates with it and a burst window opens.
+                local prev = sc.targets[tid];
+                local level = LEVEL[chain] or 1;
+                if (prev and prev.chain == chain and (chain == 'Light' or chain == 'Darkness')) then level = 4; end
+                sc.targets[tid] = { props = { chain }, time = now(), chain = chain, level = level };
+            elseif (props ~= nil and not MISS_MSG[message]) then
+                sc.targets[tid] = { props = props, time = now(), chain = nil, level = 0 };
+            end
+        end
+    end
+end
+
+----------------------------------------------------------------------------
+-- Questions from the macro bar
+----------------------------------------------------------------------------
+
+-- The resonance on a mob, or nil once it has worn off.
+function sc.state(tid)
+    local s = tid and sc.targets[tid];
+    if (s == nil) then return nil; end
+    local age = now() - s.time;
+    if (age > math.max(sc.SC_WINDOW, sc.MB_WINDOW)) then
+        sc.targets[tid] = nil;
+        return nil;
+    end
+    return s, age;
+end
+
+-- Would weapon skill `name` close a skillchain on `tid`? Returns chain, level.
+function sc.ws_marker(tid, name)
+    local s, age = sc.state(tid);
+    if (s == nil or age > sc.SC_WINDOW) then return nil; end
+    if (s.level >= 4) then return nil; end   -- nothing follows Light II / Darkness II
+    return sc.best(s.props, sc.ws_props(name));
+end
+
+-- Would spell `name` magic burst on `tid`? Returns the skillchain name.
+function sc.mb_marker(tid, name)
+    local s, age = sc.state(tid);
+    if (s == nil or s.chain == nil or age > sc.MB_WINDOW) then return nil; end
+    local el = sc.spell_element(name);
+    if (el ~= nil and BURST[s.chain] and BURST[s.chain][el]) then return s.chain; end
+    return nil;
+end
+
+-- A short line for the bar's header, or nil.
+function sc.status(tid)
+    local s, age = sc.state(tid);
+    if (s == nil) then return nil; end
+    if (s.chain ~= nil and age <= sc.MB_WINDOW) then
+        local els = {};
+        for el = 0, 7 do if (BURST[s.chain][el]) then els[#els + 1] = ELEMENT_NAMES[el]; end end
+        return ('%s%s! Burst: %s (%ds)'):format(s.chain, (s.level >= 4) and ' II' or '', table.concat(els, '/'), math.max(0, math.ceil(sc.MB_WINDOW - age)));
+    end
+    if (age <= sc.SC_WINDOW) then
+        return ('Resonating: %s (%ds)'):format(table.concat(s.props, '/'), math.max(0, math.ceil(sc.SC_WINDOW - age)));
+    end
+    return nil;
+end
+
+return sc;

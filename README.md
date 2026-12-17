@@ -67,6 +67,20 @@ While the editor is open, the controller drives it (the macro bar stays closed).
 
 "Delete all" asks first: press A again to confirm, or B to cancel. Untick **Use the controller here** to give the controller back to the game while the editor stays open.
 
+## Skillchain and magic burst markers
+
+While the bar is open, xmacro watches the weapon skills that land on your current target and marks the macros that would do something with them:
+
+- **Round dot on a weapon skill macro** (`/ws`, or a blood pact in a `/pet` macro): using it now would close a skillchain. The colour says how strong it is:
+  - grey-white: level 1 (one element)
+  - green: level 2 (Fusion, Fragmentation, Gravitation, Distortion)
+  - gold: level 3 (Light, Darkness)
+  - orange: Light II / Darkness II (Light on Light, Darkness on Darkness)
+- **Blue diamond on a spell macro** (`/ma`, elemental ninjutsu): a skillchain just happened and this spell's element would magic burst it.
+- The header shows what the target is resonating with, or which elements can burst, and how many seconds are left.
+
+The macro's first `/ws` or `/ma` line is the one that counts. Timings follow the HorizonXI wiki: a chain can be closed for about 6 seconds after a weapon skill, and a burst lands for about 8 seconds after a skillchain. Weapon skill attributes come from the HorizonXI wiki's skillchain list. Only weapon skills that you or other players use are tracked, not blood pacts used as the opener. Turn the markers off or on with `/xm markers off|on`.
+
 ## Exporting
 
 **Export all books** or **Export this book** in the editor (or `/xm export`, `/xm export WHM`) writes two files to `addons\xmacro\exports\`: a readable `.txt` listing every macro, and a `.lua` copy in xmacro's own format that you can keep as a backup or copy into `macros\<CharacterName>.lua` to load it.
@@ -116,6 +130,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
+| `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws) |
 | `/xm list` | Print the macros in the current set |
 | `/xm stop` | Stop a running macro |
