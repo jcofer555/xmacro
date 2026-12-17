@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.5';
+addon.version = '5.6';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -672,6 +672,10 @@ local function draw_box(dl, x1, y1, x2, y2, selected, color)
     local g   = selected and t.sel or t.box;
     local top = themes.u32(g[1]);
     local bot = themes.u32(g[2]);
+    if (selected and themes.sel_color ~= nil) then
+        -- Your chosen colour for the selected box wins over everything.
+        color = themes.sel_color;
+    end
     if (color ~= nil) then
         -- The macro's own colour; a little brighter when selected.
         local k = selected and 1.15 or 1.0;

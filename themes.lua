@@ -81,6 +81,7 @@ themes.current = 'Classic';
 -- Bar and editor layout: macros per row (1-10) and sets shown at once (1-4).
 themes.cols = 10;
 themes.sets_shown = 2;
+themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()
     return ('%s\\settings.txt'):format(addon.path);
@@ -109,6 +110,8 @@ function themes.load()
         if (c ~= nil and c >= 1 and c <= 10) then themes.cols = c; end
         local n = tonumber(line:match('^sets=(%d+)$') or '');
         if (n ~= nil and n >= 1 and n <= 4) then themes.sets_shown = n; end
+        local r, g, b = line:match('^selcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
+        if (r ~= nil) then themes.sel_color = { tonumber(r), tonumber(g), tonumber(b) }; end
     end
     f:close();
 end
@@ -117,6 +120,9 @@ function themes.save()
     local f = io.open(settings_path(), 'w');
     if (f == nil) then return; end
     f:write(('theme=%s\ncols=%d\nsets=%d\n'):format(themes.current, themes.cols, themes.sets_shown));
+    if (themes.sel_color ~= nil) then
+        f:write(('selcolor=%.3f,%.3f,%.3f\n'):format(themes.sel_color[1], themes.sel_color[2], themes.sel_color[3]));
+    end
     f:close();
 end
 

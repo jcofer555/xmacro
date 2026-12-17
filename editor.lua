@@ -30,7 +30,10 @@ local ed = {
     confirm_del_exp = false,   -- delete the picked export file
     confirm_del_all = false,   -- delete every export file
     clip      = nil,   -- copied macro
-    use_color = { false },          -- this macro has its own box colour
+    use_color = { false },
+    sel_use   = { false },          -- custom colour for the selected bar box
+    sel_col   = { 1.0, 0.85, 0.2 },
+    sel_dirty = nil,          -- this macro has its own box colour
     color     = { 0.8, 0.2, 0.2 },  -- the colour (r, g, b, 0-1)
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
@@ -571,6 +574,24 @@ function editor.draw()
             end
             imgui.EndCombo();
         end
+        -- Colour of the selected (hovered) macro box on the bar.
+        imgui.SameLine();
+        ed.sel_use[1] = (th.sel_color ~= nil);
+        if (imgui.Checkbox('Selected box colour##xm_sel_use', ed.sel_use)) then
+            th.sel_color = ed.sel_use[1] and { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] } or nil;
+            th.save();
+        end
+        if (th.sel_color ~= nil) then
+            ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] = th.sel_color[1], th.sel_color[2], th.sel_color[3];
+            imgui.SameLine();
+            imgui.SetNextItemWidth(200);
+            if (imgui.ColorEdit3('##xm_sel_col', ed.sel_col)) then
+                th.sel_color = { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] };
+                ed.sel_dirty = os.clock();
+            end
+        end
+        -- Save the colour once you stop dragging it.
+        if (ed.sel_dirty ~= nil and os.clock() - ed.sel_dirty > 0.6) then ed.sel_dirty = nil; th.save(); end
         if (not is_current()) then
             imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, 'Editing another character. Changes save to their file.');
         end
@@ -751,8 +772,14 @@ function editor.draw()
                         imgui.PushStyleColor(ImGuiCol_Button, CUR);
                         imgui.PushStyleColor(ImGuiCol_ButtonHovered, CUR_H);
                     elseif (sel) then
-                        imgui.PushStyleColor(ImGuiCol_Button, { 0.60, 0.38, 0.15, 1.0 });
-                        imgui.PushStyleColor(ImGuiCol_ButtonHovered, { 0.70, 0.45, 0.20, 1.0 });
+                        local sc_ = ctx.themes.sel_color;
+                        if (sc_ ~= nil) then
+                            imgui.PushStyleColor(ImGuiCol_Button, { sc_[1] * 0.8, sc_[2] * 0.8, sc_[3] * 0.8, 1.0 });
+                            imgui.PushStyleColor(ImGuiCol_ButtonHovered, { sc_[1], sc_[2], sc_[3], 1.0 });
+                        else
+                            imgui.PushStyleColor(ImGuiCol_Button, { 0.60, 0.38, 0.15, 1.0 });
+                            imgui.PushStyleColor(ImGuiCol_ButtonHovered, { 0.70, 0.45, 0.20, 1.0 });
+                        end
                     elseif (m ~= nil and m.color ~= nil) then
                         local c = m.color;
                         imgui.PushStyleColor(ImGuiCol_Button, { c[1] * 0.75, c[2] * 0.75, c[3] * 0.75, 1.0 });

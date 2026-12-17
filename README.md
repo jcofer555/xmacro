@@ -48,6 +48,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - The delete buttons sit right under the slots: **Delete selected macro** empties the slot you picked, and **Delete all macros in set N** empties that whole set (Ctrl and Alt) after you confirm.
 - **New book** and **Rename book** use the box next to the book list. **Delete selected book** and **Delete all books** sit next to the book list and ask you to confirm first. Books stay in the order they were made or imported. `/xm book 3` picks the 3rd book in that order.
 - Tick "Switch to this book when I change to JOB" to link a book to your current job.
+- **Selected box colour** (next to Theme): tick it and pick a colour for the box you're on in the bar (and the picked slot in the editor). It applies to every character and is saved in settings.txt. Untick it to use the theme's colour.
 - **Box colour**: tick it next to the Name box and pick a colour to give that macro's box its own colour on the bar and in the editor. Untick it to go back to the theme's colour. Copy/Paste carries the colour too.
 - **Run Now** runs what is in the box. **Copy** and **Paste** copy a macro from one slot to another.
 - The editor saves to `macros\<CharacterName>.lua`. If you had written that file by hand, the first save keeps a `.bak` copy of it.
