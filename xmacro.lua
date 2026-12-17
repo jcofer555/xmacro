@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.1';
+addon.version = '5.2';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -865,6 +865,15 @@ local function typing()
     return open or now < typing_until or now - loaded_at < 1.0;
 end
 
+-- Keys xmacro itself uses with Ctrl/Alt; anything else pressed with
+-- Ctrl/Alt is a game shortcut and is passed through.
+local XM_KEYS = {};
+for _, k in ipairs(MOD_KEYS) do XM_KEYS[k] = true; end
+for k = DIK_1, DIK_0 do XM_KEYS[k] = true; end
+for _, k in ipairs(NAV_KEYS) do XM_KEYS[k] = true; end
+XM_KEYS[0x2A] = true; XM_KEYS[0x36] = true;   -- Shift (Ctrl+Shift is left alone)
+local pass_mods = false;
+
 ashita.events.register('key_data', 'xmacro_key_data', function (e)
     if (not xm.enabled) then return; end
     if (typing()) then
@@ -892,9 +901,11 @@ ashita.events.register('key_data', 'xmacro_key_data', function (e)
         return;
     end
 
-    -- Any other key while Ctrl/Alt is held means it wasn't a tap.
-    if (e.down and palette.tap_mod ~= nil) then
+    -- Any other key while Ctrl/Alt is held means it wasn't a tap. A key
+    -- xmacro doesn't use (Ctrl+R...) lets the game see Ctrl/Alt (key_state).
+    if (e.down and (palette.tap_mod ~= nil or held_row() ~= nil)) then
         palette.tap_used = true;
+        if (not XM_KEYS[e.key] and not palette.open) then pass_mods = true; end
     end
 
     -- 1..0 with Ctrl/Alt held, or with the palette open.
@@ -949,10 +960,30 @@ end);
 -- Ctrl/Alt held, and the keys the palette is using.
 ashita.events.register('key_state', 'xmacro_key_state', function (e)
     if (not xm.enabled) then return; end
-    if (typing()) then return; end
     local ptr = ffi.cast('uint8_t*', e.data_raw);
+    if (pass_mods and ptr[DIK_LCONTROL] == 0 and ptr[DIK_RCONTROL] == 0 and ptr[DIK_LMENU] == 0 and ptr[DIK_RMENU] == 0) then
+        pass_mods = false;
+    end
+    if (typing()) then return; end
     if (xm.hide_palette) then
-        for _, k in ipairs(MOD_KEYS) do ptr[k] = 0; end
+        -- Ctrl/Alt + another key (Ctrl+R to reply to a tell, Alt+Tab...):
+        -- let the game see Ctrl/Alt until they're let go, so the shortcut
+        -- works on the first try. Only Ctrl/Alt alone, or with 1-0 and the
+        -- arrows/Enter that xmacro uses, stay hidden.
+        local mod_held = false;
+        for _, k in ipairs(MOD_KEYS) do if (ptr[k] ~= 0) then mod_held = true; end end
+        if (not mod_held) then
+            pass_mods = false;
+        elseif (not pass_mods and not palette.open) then
+            for k = 0, 255 do
+                if (ptr[k] ~= 0 and not XM_KEYS[k]) then pass_mods = true; break; end
+            end
+        end
+        if (pass_mods) then
+            palette.tap_used = true;   -- not a tap: don't open the bar on release
+        else
+            for _, k in ipairs(MOD_KEYS) do ptr[k] = 0; end
+        end
     end
     if (palette.open or held_row() ~= nil) then
         for k = DIK_1, DIK_0 do ptr[k] = 0; end

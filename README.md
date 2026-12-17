@@ -30,7 +30,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - Both XInput and DirectInput controller modes work. To leave the controller alone, put `controller = false` in your macro file.
 
 **Everything else**
-- The game's own macro popup is hidden, and its old macros can't fire. `/xm palette` brings the game's popup back.
+- The game's own macro popup is hidden, and its old macros can't fire. `/xm palette` brings the game's popup back. Ctrl/Alt with any other key (Ctrl+R to reply to a tell, and so on) still reaches the game; only Ctrl/Alt alone, with 1-0, or with the arrows/Enter is kept for xmacro.
 - Lines run in order. `/wait N` on its own line, or `<wait N>` at the end of a line, pauses like the game does.
 - Pressing another macro while one is still waiting cancels the first, like the game.
 - Chat lines (say, party, linkshell, tell, shout, yell, emote, or a line with no `/`) are sent at least 1.2 seconds apart, so the game doesn't drop the second one. Other lines aren't slowed down. Change the gap with `/xm chatdelay 1.5` (0 turns it off). It's saved per character.
