@@ -24,7 +24,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 
 **Xbox controller**
 - LB opens the Ctrl bar and RB opens the Alt bar. Pressing the same bumper again closes it.
-- D-pad left/right moves along the row, up/down moves between the two sets shown. A runs the macro and B closes.
+- D-pad left/right moves along the row (hold it to keep moving quickly, like the game), up/down moves between the two sets shown. A runs the macro and B closes.
 - Hold LB or RB and press D-pad Up/Down to move two sets at a time (Up = back, Down = forward). D-pad Left/Right moves along the row while holding. X and Y also move two sets back or forward while the bar is open.
 - The bar remembers the last macro you were on for each row, even after a reload.
 - Both XInput and DirectInput controller modes work. To leave the controller alone, put `controller = false` in your macro file.

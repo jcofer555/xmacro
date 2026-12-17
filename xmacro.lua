@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '4.3';
+addon.version = '4.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -886,8 +886,25 @@ end);
 -- Controller
 ----------------------------------------------------------------------------
 
+-- Holding Left/Right on the D-pad keeps moving, like the game's palette:
+-- one step at once, then after a short pause it repeats quickly.
+local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
+local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
+local pad_repeat = nil;          -- { name = 'Left'|'Right', next = time }
+
+local function pad_repeat_tick()
+    if (pad_repeat == nil) then return; end
+    if (not palette.open) then pad_repeat = nil; return; end
+    local now = os.clock();
+    if (now >= pad_repeat.next) then
+        move_sel(pad_repeat.name == 'Left' and 'left' or 'right');
+        pad_repeat.next = now + PAD_REPEAT_RATE;
+    end
+end
+
 -- Handles a controller button by name. Returns true if the game shouldn't see it.
 local function pad_button(name, down)
+    if (not down and pad_repeat ~= nil and pad_repeat.name == name) then pad_repeat = nil; end
     if (not xm.enabled or xm.data == nil or xm.data.controller == false) then return false; end
     if (not logged_in()) then return false; end
 
@@ -929,8 +946,10 @@ local function pad_button(name, down)
         elseif (name == 'B')     then close_palette(); handled = true;
         elseif (name == 'Up')    then move_sel('up'); handled = true;
         elseif (name == 'Down')  then move_sel('down'); handled = true;
-        elseif (name == 'Left')  then move_sel('left'); handled = true;
-        elseif (name == 'Right') then move_sel('right'); handled = true;
+        elseif (name == 'Left' or name == 'Right') then
+            move_sel(name == 'Left' and 'left' or 'right');
+            pad_repeat = { name = name, next = os.clock() + PAD_REPEAT_DELAY };
+            handled = true;
         elseif (name == 'X')     then change_set(-1); handled = true;
         elseif (name == 'Y')     then change_set(1); handled = true;
         end
@@ -1389,6 +1408,7 @@ end);
 ashita.events.register('d3d_present', 'xmacro_present', function ()
     poll_player();
     process_queue();
+    pad_repeat_tick();
     -- Nothing is shown at the character select screen.
     if (not logged_in()) then
         close_palette();
