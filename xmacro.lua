@@ -1,0 +1,1402 @@
+--[[
+* xmacro - Extended macros for Ashita v4 (HorizonXI)
+*
+* Replaces the in-game Ctrl/Alt macro bars with macros that can have as many
+* lines as you want. Macros live in plain Lua files under the addon's
+* macros\ folder, one file per character (falls back to default.lua).
+*
+* Commands (/xm or /xmacro):
+*   /xmacro or /xm           - open the macro editor (make, edit, delete macros and books)
+*   /xm import [folder]      - copy your game macros into xmacro
+*   /xm export [book]        - export all books (or one) to the exports folder
+*   /xm gameexport [folder]  - back up the game's macros, then write xmacro's books into them
+*   /xm gamerestore [folder] - put the last backup of the game's macros back
+*   /xm status               - show current book and set
+*   /xm book <name|number>   - switch book
+*   /xm set <1-10>           - switch set
+*   /xm set <book> [1-10]    - switch book (and set)
+*   /xm next | /xm prev      - next / previous set
+*   /xm run <ctrl|alt> <1-10>- run a macro by hand
+*   /xm stop                 - stop a running macro
+*   /xm reload               - reload your macro file
+*   /xm off | /xm on         - give Ctrl/Alt + 1..0 back to the game / take them again
+*   /xm palette              - toggle hiding the game's own Ctrl/Alt macro popup
+*   /xm overlay              - toggle the on-screen bar shown while Ctrl/Alt is held
+*   /xm list                 - print the current set to chat
+--]]
+
+addon.name    = 'xmacro';
+addon.author  = 'Jonathan';
+addon.version = '3.4';
+addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
+addon.link    = '';
+
+require 'common';
+
+local chat  = require 'chat';
+local imgui = require 'imgui';
+local ffi   = require 'ffi';
+local storage = require 'storage';
+local editor  = require 'editor';
+local gamefiles = require 'gamefiles';
+local themes    = require 'themes';
+
+ffi.cdef[[
+    short __stdcall GetAsyncKeyState(int vKey);
+]]
+
+local VK_SHIFT   = 0x10;
+local VK_CONTROL = 0x11;
+local VK_MENU    = 0x12; -- Alt
+
+-- Keys 1..0 map to slots 1..10.
+local KEYS = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0' };
+
+-- DirectInput key codes.
+local DIK_1        = 0x02; -- 1..0 are 0x02..0x0B in order
+local DIK_0        = 0x0B;
+local DIK_LCONTROL = 0x1D;
+local DIK_RCONTROL = 0x9D;
+local DIK_LMENU    = 0x38; -- left Alt
+local DIK_RMENU    = 0xB8; -- right Alt
+local MOD_KEYS     = { DIK_LCONTROL, DIK_RCONTROL, DIK_LMENU, DIK_RMENU };
+
+local xm = {
+    data         = nil,   -- loaded macro file table
+    file         = nil,   -- path of the loaded macro file
+    char         = '',    -- character name the file was loaded for
+    job          = 0,     -- last seen main job id
+    book         = nil,   -- current book key
+    set          = 1,     -- current set number
+    queue        = {},    -- pending lines of the running macro
+    next_time    = 0,     -- os.clock() time when the next line may run
+    running      = nil,   -- label of the running macro
+    enabled      = true,  -- handle Ctrl/Alt + 1..0
+    hide_palette = true,  -- keep Ctrl/Alt away from the game so its macro popup never opens
+    overlay      = { true },
+    last_poll    = 0,
+    last         = { ctrl = 1, alt = 1 }, -- last highlighted macro on each row
+};
+
+----------------------------------------------------------------------------
+-- Helpers
+----------------------------------------------------------------------------
+
+local function msg(text)
+    print(chat.header(addon.name):append(chat.message(text)));
+end
+
+local function err(text)
+    print(chat.header(addon.name):append(chat.error(text)));
+end
+
+local function macro_dir()
+    return ('%s\\macros\\'):fmt(addon.path);
+end
+
+local function state_path()
+    return ('%s%s.state'):fmt(macro_dir(), xm.char ~= '' and xm.char or 'default');
+end
+
+local function save_state()
+    local f = io.open(state_path(), 'w');
+    if (f == nil) then return; end
+    f:write(('book=%s\nset=%d\npalette=%s\nsel_ctrl=%d\nsel_alt=%d\n'):fmt(tostring(xm.book), xm.set,
+        xm.hide_palette and 'hide' or 'show', xm.last.ctrl or 1, xm.last.alt or 1));
+    f:close();
+end
+
+local function load_state()
+    local f = io.open(state_path(), 'r');
+    if (f == nil) then return nil, nil; end
+    local book, set;
+    for line in f:lines() do
+        local k, v = line:match('^(%w+)=(.*)$');
+        if (k == 'book') then book = v; end
+        if (k == 'set') then set = tonumber(v); end
+        if (k == 'palette') then xm.hide_palette = (v ~= 'show'); end
+        local n = tonumber(v);
+        if (k == 'sel_ctrl' and n ~= nil and n >= 1 and n <= 10) then xm.last.ctrl = n; end
+        if (k == 'sel_alt' and n ~= nil and n >= 1 and n <= 10) then xm.last.alt = n; end
+    end
+    f:close();
+    return book, set;
+end
+
+-- Book keys can be strings ('whm') or numbers (1). Accept either from chat.
+local function find_book(name)
+    if (xm.data == nil or name == nil) then return nil; end
+    local books = xm.data.books or {};
+    if (books[name] ~= nil) then return name; end
+    local n = tonumber(name);
+    if (n ~= nil and books[n] ~= nil) then return n; end
+    -- A number picks the Nth book in your list, like the game's book numbers.
+    if (n ~= nil) then
+        local list = storage.book_list(xm.data);
+        if (list[n] ~= nil) then return list[n]; end
+    end
+    for k, _ in pairs(books) do
+        if (tostring(k):lower() == tostring(name):lower()) then return k; end
+    end
+    return nil;
+end
+
+local function max_sets()
+    return (xm.data and tonumber(xm.data.sets)) or 10;
+end
+
+-- Returns the macro entry as { name = string, lines = { ... } } or nil.
+local function get_macro(row, slot, set_no)
+    if (xm.data == nil or xm.book == nil) then return nil; end
+    local book = xm.data.books[xm.book];
+    if (book == nil) then return nil; end
+    local set = book[set_no or xm.set];
+    if (set == nil or set[row] == nil) then return nil; end
+    local m = set[row][slot];
+    if (m == nil) then return nil; end
+
+    m = storage.normalize(m);
+    if (m == nil or (m.name == '' and #m.lines == 0)) then return nil; end
+    if (m.name == '' and m.lines[1] ~= nil) then
+        m.name = m.lines[1]:gsub('^/%S+%s*', ''):gsub('"', ''):sub(1, 8);
+    end
+    return m;
+end
+
+local function job_abbr(id)
+    if (id == nil or id == 0) then return nil; end
+    local s = AshitaCore:GetResourceManager():GetString('jobs.names_abbr', id);
+    return s;
+end
+
+----------------------------------------------------------------------------
+-- Loading macro files
+----------------------------------------------------------------------------
+
+local function load_macros(quiet)
+    local candidates = {};
+    if (xm.char ~= '') then
+        table.insert(candidates, ('%s%s.lua'):fmt(macro_dir(), xm.char));
+    end
+    table.insert(candidates, ('%sdefault.lua'):fmt(macro_dir()));
+
+    for _, path in ipairs(candidates) do
+        if (ashita.fs.exists(path)) then
+            local chunk, e = loadfile(path);
+            if (chunk == nil) then
+                err(('Could not read %s: %s'):fmt(path, tostring(e)));
+                return false;
+            end
+            setfenv(chunk, {});
+            local ok, result = pcall(chunk);
+            if (not ok or type(result) ~= 'table') then
+                err(('Error in %s: %s'):fmt(path, tostring(result)));
+                return false;
+            end
+            result.books = result.books or {};
+            xm.data = result;
+            xm.file = path;
+
+            -- Older imports made "WHM (game)" copies; keep one book per name.
+            local merged = storage.merge_game_copies(result);
+            if (merged > 0) then
+                storage.save(result, path);
+                msg(('Removed %d "(game)" book copies; each job has one book now.'):fmt(merged));
+            end
+
+            -- Tidy macros left with leftover zero bytes by older imports.
+            local fixed = storage.clean(result);
+            if (fixed > 0) then
+                storage.save(result, path);
+                msg(('Cleaned up %d macro(s) in your file.'):fmt(fixed));
+            end
+
+            -- Restore last book/set, otherwise use the file's default.
+            local book, set = load_state();
+            xm.book = find_book(book) or find_book(result.default_book) or storage.book_list(result)[1];
+            xm.set  = (set ~= nil and set >= 1 and set <= max_sets()) and set or 1;
+
+            if (not quiet) then
+                msg(('Loaded %s (book %s, set %d)'):fmt(path:match('[^\\/]+$'), tostring(xm.book), xm.set));
+            end
+            return true;
+        end
+    end
+
+    -- Nothing yet: start empty so macros can be made in the editor (/xmacro).
+    xm.data = { books = {} };
+    xm.file = nil;
+    xm.book = nil;
+    xm.set  = 1;
+    if (not quiet) then
+        msg('No macro file yet. Type /xmacro to make macros, or /xm import to copy your game macros.');
+    end
+    return false;
+end
+
+----------------------------------------------------------------------------
+-- Running macros
+----------------------------------------------------------------------------
+
+-- Turns the macro lines into a queue of { cmd = '...' } and { wait = n } steps.
+-- Supports a line that is just "/wait N" and a trailing "<wait N>" on any line,
+-- the same as the in-game macro editor.
+local function build_queue(lines)
+    local q = {};
+    for _, raw in ipairs(lines) do
+        if (type(raw) == 'string') then
+            local line = raw:gsub('^%s+', ''):gsub('%s+$', '');
+            if (line ~= '') then
+                local w = line:match('^/wait%s+([%d%.]+)$');
+                if (w ~= nil) then
+                    table.insert(q, { wait = tonumber(w) });
+                else
+                    local trailing = line:match('<wait%s+([%d%.]+)>%s*$');
+                    if (trailing ~= nil) then
+                        line = line:gsub('%s*<wait%s+[%d%.]+>%s*$', '');
+                    end
+                    if (line ~= '') then
+                        table.insert(q, { cmd = line });
+                    end
+                    if (trailing ~= nil) then
+                        table.insert(q, { wait = tonumber(trailing) });
+                    end
+                end
+            end
+        end
+    end
+    return q;
+end
+
+local function stop_macro(quiet)
+    if (#xm.queue > 0 and not quiet) then
+        msg(('Stopped %s'):fmt(tostring(xm.running)));
+    end
+    xm.queue   = {};
+    xm.running = nil;
+end
+
+local function run_macro(row, slot)
+    local m = get_macro(row, slot);
+    if (m == nil) then return; end
+
+    -- Like the game, pressing a new macro replaces one that is still waiting.
+    stop_macro(true);
+    xm.queue     = build_queue(m.lines);
+    xm.running   = ('%s %d (%s)'):fmt(row, slot, m.name);
+    xm.next_time = 0;
+end
+
+-- Runs lines straight from the editor's Test button.
+local function run_lines(name, lines)
+    stop_macro(true);
+    xm.queue     = build_queue(lines);
+    xm.running   = ('test (%s)'):fmt(name or '');
+    xm.next_time = 0;
+end
+
+-- Called every frame: send lines whose time has come.
+local function process_queue()
+    if (#xm.queue == 0) then return; end
+    local now = os.clock();
+    local gap = (xm.data and tonumber(xm.data.line_delay)) or 0;
+    local cm  = AshitaCore:GetChatManager();
+
+    while (#xm.queue > 0 and now >= xm.next_time) do
+        local step = table.remove(xm.queue, 1);
+        if (step.wait ~= nil) then
+            xm.next_time = now + step.wait;
+        else
+            cm:QueueCommand(1, step.cmd);
+            if (gap > 0) then
+                xm.next_time = now + gap;
+            end
+        end
+    end
+
+    if (#xm.queue == 0) then
+        xm.running = nil;
+    end
+end
+
+----------------------------------------------------------------------------
+-- Character / job tracking
+----------------------------------------------------------------------------
+
+local function poll_player()
+    local now = os.clock();
+    if (now - xm.last_poll < 1) then return; end
+    xm.last_poll = now;
+
+    local name = AshitaCore:GetMemoryManager():GetParty():GetMemberName(0) or '';
+    if (name ~= '' and name ~= xm.char) then
+        xm.char = name;
+        xm.job  = 0;
+        load_macros(false);
+        editor.refresh();
+    end
+
+    local job = AshitaCore:GetMemoryManager():GetPlayer():GetMainJob() or 0;
+    if (job ~= 0 and job ~= xm.job) then
+        xm.job = job;
+        -- Optional: switch book on job change using the file's jobs = { WHM = 'whm' } map.
+        if (xm.data ~= nil and xm.data.jobs ~= nil) then
+            local abbr = job_abbr(job);
+            local target = abbr and find_book(xm.data.jobs[abbr]);
+            if (target ~= nil and target ~= xm.book) then
+                xm.book = target;
+                xm.set  = 1;
+                save_state();
+                msg(('Job is %s, switched to book %s'):fmt(abbr, tostring(target)));
+            end
+        end
+    end
+end
+
+----------------------------------------------------------------------------
+-- Palette (the on-screen macro bar)
+--
+-- Works like the game does with a controller: once it's open it stays open
+-- until you pick a macro or cancel.
+--   Keyboard: tap Ctrl or Alt to open. 1-0 runs a macro, arrows + Enter pick
+--             one, Esc closes. Holding Ctrl/Alt and pressing 1-0 also works.
+--   Controller: LB opens the Ctrl bar, RB the Alt bar. D-pad moves, A runs,
+--               B closes, X/Y change set. Pressing the same bumper closes it.
+----------------------------------------------------------------------------
+
+-- DirectInput keys used while the palette is open.
+local DIK_ESCAPE = 0x01;
+local DIK_RETURN = 0x1C;
+local DIK_NUMPADENTER = 0x9C;
+local DIK_UP     = 0xC8;
+local DIK_DOWN   = 0xD0;
+local DIK_LEFT   = 0xCB;
+local DIK_RIGHT  = 0xCD;
+local NAV_KEYS   = { DIK_ESCAPE, DIK_RETURN, DIK_NUMPADENTER, DIK_UP, DIK_DOWN, DIK_LEFT, DIK_RIGHT };
+
+local palette = {
+    open     = false,  -- sticky palette showing
+    row      = 'ctrl', -- 'ctrl' or 'alt'
+    sel      = 1,      -- highlighted slot 1..10
+    tap_mod  = nil,    -- modifier currently held that may become a tap
+    tap_used = false,  -- another key was pressed while it was held
+    blocked  = {},     -- controller buttons whose press we blocked (block the release too)
+    held     = {},     -- bumpers being held: { was_open, was_row, used }
+};
+
+local function key_down(vk)
+    return bit.band(ffi.C.GetAsyncKeyState(vk), 0x8000) ~= 0;
+end
+
+local function held_row()
+    local ctrl = key_down(VK_CONTROL);
+    local alt  = key_down(VK_MENU);
+    if (ctrl == alt or key_down(VK_SHIFT)) then return nil; end
+    return ctrl and 'ctrl' or 'alt';
+end
+
+-- Opens a bar on the macro you were last on for that row.
+local function open_palette(row)
+    palette.open = true;
+    palette.row  = row;
+    palette.sel  = xm.last[row] or 1;
+end
+
+local function remember(row, slot)
+    if (xm.last[row] ~= slot) then
+        xm.last[row] = slot;
+        save_state();
+    end
+end
+
+local function close_palette()
+    palette.open = false;
+end
+
+-- Same bar again closes it, the other bar switches to it.
+local function toggle_palette(row)
+    if (palette.open and palette.row == row) then
+        close_palette();
+    else
+        open_palette(row);
+    end
+end
+
+local function fire(row, slot)
+    remember(row, slot);
+    close_palette();
+    run_macro(row, slot);
+end
+
+-- The bar shows two sets at a time (1-2, 3-4, ... 9-10): the first set of
+-- the pair on the top row, the second on the bottom row.
+local function page_base(set_no)
+    set_no = set_no or xm.set;
+    return set_no - ((set_no - 1) % 2);
+end
+
+-- Left/right moves along the row, up/down moves between the two sets shown.
+local function move_sel(dir)
+    if (dir == 'left')  then palette.sel = (palette.sel + 8) % 10 + 1; end
+    if (dir == 'right') then palette.sel = palette.sel % 10 + 1; end
+    if (dir == 'up' or dir == 'down') then
+        local base = page_base();
+        local other = (xm.set == base) and base + 1 or base;
+        if (other <= max_sets()) then
+            xm.set = other;
+            save_state();
+        end
+    end
+    remember(palette.row, palette.sel);
+end
+
+-- Moves two sets at a time (one page), staying on the same row of the pair.
+local function change_set(delta)
+    local max = max_sets();
+    local n = xm.set + delta * 2;
+    if (n > max) then n = n - max; end
+    if (n < 1) then n = n + max; end
+    if (n < 1 or n > max) then n = 1; end
+    xm.set = n;
+    save_state();
+end
+
+local function is_mod(key)
+    for _, k in ipairs(MOD_KEYS) do
+        if (key == k) then return true; end
+    end
+    return false;
+end
+
+local function mod_row(key)
+    if (key == DIK_LCONTROL or key == DIK_RCONTROL) then return 'ctrl'; end
+    return 'alt';
+end
+
+-- Colours for the bar, close to the game's own macro palette.
+local function rgba(r, g, b, a)
+    return imgui.GetColorU32({ r / 255, g / 255, b / 255, a or 1.0 });
+end
+
+-- Cuts text so it fits in the given width.
+local function fit(text, width)
+    if (text == nil or text == '') then return ''; end
+    while (#text > 0 and imgui.CalcTextSize(text) > width) do
+        text = text:sub(1, -2);
+    end
+    return text;
+end
+
+-- Draws one framed box in the theme's colours (Classic = the game's blue).
+local function draw_box(dl, x1, y1, x2, y2, selected)
+    local t   = themes.get();
+    local g   = selected and t.sel or t.box;
+    local top = themes.u32(g[1]);
+    local bot = themes.u32(g[2]);
+    dl:AddRectFilledMultiColor({ x1, y1 }, { x2, y2 }, top, top, bot, bot);
+    dl:AddRect({ x1, y1 }, { x2, y2 }, themes.u32(t.edge), 3.0, ImDrawFlags_None, 3.0);
+    dl:AddRect({ x1 + 1, y1 + 1 }, { x2 - 1, y2 - 1 }, themes.u32(t.inner), 3.0, ImDrawFlags_None, 1.0);
+end
+
+local function draw_overlay()
+    if (not xm.overlay[1] or xm.data == nil or not xm.enabled) then return; end
+    if (xm.data.overlay == false) then return; end
+
+    local active = palette.open and palette.row or held_row();
+    if (active == nil) then return; end
+    local sel_slot = palette.open and palette.sel or (xm.last[active] or 1);
+
+    -- Two sets of the held bar (Ctrl or Alt): first set of the pair on top,
+    -- second set below. The set you're on is bright, the other is dimmed.
+    local base   = page_base();
+    local prefix = (active == 'ctrl') and 'Ctrl' or 'Alt';
+    local slot_w, slot_h, gap = 112, 42, 4;
+    local name_w, head_h      = 150, 30;
+    local total_w             = slot_w * 10 + gap * 9;
+    local total_h             = head_h + gap + (slot_h + gap) * 2 - gap;
+
+    imgui.SetNextWindowPos({ 20, 20 }, ImGuiCond_FirstUseEver);
+    local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
+                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav);
+    if (imgui.Begin('xmacro_bar', xm.overlay, flags)) then
+        local dl = imgui.GetWindowDrawList();
+        local x0, y0 = imgui.GetCursorScreenPos();
+        local t     = themes.get();
+        local white = themes.u32(t.text);
+        local dim   = themes.u32(t.dim);
+        local hint  = themes.u32(t.hint);
+        local _, th = imgui.CalcTextSize('A');
+
+        -- Header: selected macro name, then "Macro Set <book> (#set)".
+        local sel_m = get_macro(active, sel_slot);
+        draw_box(dl, x0, y0, x0 + name_w, y0 + head_h, false);
+        dl:AddText({ x0 + 8, y0 + (head_h - th) / 2 }, white, fit(sel_m and sel_m.name or '', name_w - 16));
+        draw_box(dl, x0 + name_w + gap, y0, x0 + total_w, y0 + head_h, false);
+        local title = ('%s  Macro Set %s (#%d)   [sets %d-%d]'):fmt(prefix, tostring(xm.book or '-'), xm.set, base, math.min(base + 1, max_sets()));
+        if (xm.running ~= nil) then title = title .. ('     Running: %s'):fmt(xm.running); end
+        dl:AddText({ x0 + name_w + gap + 10, y0 + (head_h - th) / 2 }, white, fit(title, total_w - name_w - gap - 20));
+
+        for r = 1, 2 do
+            local set_no = base + r - 1;
+            if (set_no > max_sets()) then break; end
+            local is_active = (set_no == xm.set);
+            local sy = y0 + head_h + gap + (r - 1) * (slot_h + gap);
+            for i = 1, 10 do
+                local sx = x0 + (i - 1) * (slot_w + gap);
+                local m  = get_macro(active, i, set_no);
+                local selected = is_active and i == sel_slot;
+                draw_box(dl, sx, sy, sx + slot_w, sy + slot_h, selected);
+                if (not is_active) then
+                    dl:AddRectFilled({ sx + 2, sy + 2 }, { sx + slot_w - 2, sy + slot_h - 2 }, rgba(0, 0, 0, 0.35), 3.0);
+                end
+                if (m ~= nil) then
+                    dl:AddText({ sx + 7, sy + 4 }, is_active and white or dim, fit(m.name, slot_w - 16));
+                end
+                local h = ('%s%s'):fmt(prefix, KEYS[i]);
+                if (i == 1) then h = ('Set %d  %s'):fmt(set_no, h); end
+                local hw = imgui.CalcTextSize(h);
+                dl:AddText({ sx + slot_w - hw - 6, sy + slot_h - th - 3 }, hint, h);
+                if (selected) then
+                    local cx, cy = sx - 1, sy + 10;
+                    dl:AddTriangleFilled({ cx, cy }, { cx, cy + 12 }, { cx + 8, cy + 6 }, rgba(255, 255, 255, 1.0));
+                end
+
+                -- Clicking a box runs it.
+                imgui.SetCursorScreenPos({ sx, sy });
+                imgui.PushID(('xm_bar_%d_%d'):fmt(r, i));
+                if (imgui.InvisibleButton('slot', { slot_w, slot_h }) and m ~= nil) then
+                    xm.set = set_no;
+                    fire(active, i);
+                end
+                imgui.PopID();
+            end
+        end
+
+        imgui.SetCursorScreenPos({ x0, y0 });
+        imgui.Dummy({ total_w, total_h });
+    end
+    imgui.End();
+end
+
+----------------------------------------------------------------------------
+-- Keyboard
+----------------------------------------------------------------------------
+
+-- Initial key presses (DirectInput GetDeviceData). This is where the game
+-- reads a fresh press, so it's where macros fire and where keys get hidden.
+-- False at the character select screen (no player in the world yet).
+local function logged_in()
+    local ok, ent = pcall(GetPlayerEntity);
+    if (not ok or ent == nil) then return false; end
+    local name = AshitaCore:GetMemoryManager():GetParty():GetMemberName(0);
+    return name ~= nil and name ~= '';
+end
+
+-- True while you're typing: the chat line (or another game text box) is
+-- open, the editor has a text box selected, or it was open a moment ago
+-- (the Enter that sends a chat line can arrive after the line closes).
+local typing_until = 0;
+local loaded_at = os.clock();
+local function typing()
+    local now = os.clock();
+    local open = false;
+    local ok, v = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
+    if (ok and v ~= nil and v ~= false and v ~= 0) then open = true; end
+    if (not open) then
+        local ok2, io_ = pcall(imgui.GetIO);
+        if (ok2 and io_ ~= nil) then
+            local ok3, want = pcall(function () return io_.WantTextInput; end);
+            if (ok3 and want == true) then open = true; end
+        end
+    end
+    if (open) then typing_until = now + 0.4; end
+    if (not logged_in()) then return true; end
+    -- Ignore keys for a moment after loading, so the Enter used to type
+    -- "/addon reload xmacro" can't fire a macro.
+    return open or now < typing_until or now - loaded_at < 1.0;
+end
+
+ashita.events.register('key_data', 'xmacro_key_data', function (e)
+    if (not xm.enabled) then return; end
+    if (typing()) then
+        palette.tap_mod = nil;
+        return;
+    end
+
+    -- Ctrl / Alt: hide from the game and work out if it was a tap.
+    if (is_mod(e.key)) then
+        if (xm.hide_palette) then e.blocked = true; end
+        local row = mod_row(e.key);
+        if (e.down) then
+            if (palette.tap_mod == nil) then
+                palette.tap_mod  = row;
+                palette.tap_used = false;
+            elseif (palette.tap_mod ~= row) then
+                palette.tap_used = true; -- Ctrl+Alt together is not a tap
+            end
+        elseif (palette.tap_mod == row) then
+            if (not palette.tap_used and not key_down(VK_SHIFT)) then
+                toggle_palette(row);
+            end
+            palette.tap_mod = nil;
+        end
+        return;
+    end
+
+    -- Any other key while Ctrl/Alt is held means it wasn't a tap.
+    if (e.down and palette.tap_mod ~= nil) then
+        palette.tap_used = true;
+    end
+
+    -- 1..0 with Ctrl/Alt held, or with the palette open.
+    if (e.key >= DIK_1 and e.key <= DIK_0) then
+        local row = held_row() or (palette.open and palette.row) or nil;
+        if (row == nil) then return; end
+        e.blocked = true;
+        if (e.down) then fire(row, e.key - DIK_1 + 1); end
+        return;
+    end
+
+    -- Holding Ctrl or Alt: Up/Down changes macro set (staying on the same
+    -- macro position), Left/Right moves along the row, Enter runs it.
+    local hrow = held_row();
+    if (hrow ~= nil and (e.key == DIK_UP or e.key == DIK_DOWN or e.key == DIK_LEFT or e.key == DIK_RIGHT
+            or e.key == DIK_RETURN or e.key == DIK_NUMPADENTER)) then
+        e.blocked = true;
+        if (not e.down) then return; end
+        if (not palette.open or palette.row ~= hrow) then open_palette(hrow); end
+        if (e.key == DIK_UP or e.key == DIK_DOWN) then
+            change_set(e.key == DIK_UP and -1 or 1);
+        elseif (e.key == DIK_LEFT) then
+            move_sel('left');
+        elseif (e.key == DIK_RIGHT) then
+            move_sel('right');
+        else
+            fire(palette.row, palette.sel);
+        end
+        return;
+    end
+
+    -- Arrows / Enter / Esc only while the palette is open.
+    if (not palette.open) then return; end
+    for _, k in ipairs(NAV_KEYS) do
+        if (e.key == k) then
+            e.blocked = true;
+            if (e.down) then
+                if (k == DIK_ESCAPE) then close_palette();
+                elseif (k == DIK_RETURN or k == DIK_NUMPADENTER) then fire(palette.row, palette.sel);
+                elseif (k == DIK_UP) then move_sel('up');
+                elseif (k == DIK_DOWN) then move_sel('down');
+                elseif (k == DIK_LEFT) then move_sel('left');
+                elseif (k == DIK_RIGHT) then move_sel('right');
+                end
+            end
+            return;
+        end
+    end
+end);
+
+-- Held key state (DirectInput GetDeviceState). Keep the game from seeing
+-- Ctrl/Alt held, and the keys the palette is using.
+ashita.events.register('key_state', 'xmacro_key_state', function (e)
+    if (not xm.enabled) then return; end
+    if (typing()) then return; end
+    local ptr = ffi.cast('uint8_t*', e.data_raw);
+    if (xm.hide_palette) then
+        for _, k in ipairs(MOD_KEYS) do ptr[k] = 0; end
+    end
+    if (palette.open or held_row() ~= nil) then
+        for k = DIK_1, DIK_0 do ptr[k] = 0; end
+    end
+    if (palette.open) then
+        for _, k in ipairs(NAV_KEYS) do ptr[k] = 0; end
+    end
+end);
+
+----------------------------------------------------------------------------
+-- Controller
+----------------------------------------------------------------------------
+
+-- Handles a controller button by name. Returns true if the game shouldn't see it.
+local function pad_button(name, down)
+    if (not xm.enabled or xm.data == nil or xm.data.controller == false) then return false; end
+    if (not logged_in()) then return false; end
+
+    local bumper_row = (name == 'LB' and 'ctrl') or (name == 'RB' and 'alt') or nil;
+
+    if (not down) then
+        -- Bumper released: pressing the open bar's bumper again closes it,
+        -- unless it was held to change sets.
+        if (bumper_row ~= nil) then
+            local h = palette.held[name];
+            palette.held[name] = nil;
+            if (h ~= nil and h.was_open and h.was_row == bumper_row and not h.used) then
+                close_palette();
+            end
+        end
+        -- Always swallow the release of a press we swallowed.
+        local was = palette.blocked[name];
+        palette.blocked[name] = nil;
+        return was == true;
+    end
+
+    local handled = false;
+    local holding = palette.held.LB or palette.held.RB;
+    if (bumper_row ~= nil) then
+        palette.held[name] = { was_open = palette.open, was_row = palette.row, used = false };
+        if (not palette.open or palette.row ~= bumper_row) then
+            open_palette(bumper_row);
+        end
+        handled = true;
+    elseif (holding ~= nil and (name == 'Up' or name == 'Down')) then
+        -- Holding a bumper + D-pad up/down changes macro set, like the game.
+        change_set(name == 'Up' and -1 or 1);
+        holding.used = true;
+        handled = true;
+    elseif (palette.open) then
+        -- Moving while a bumper is held shouldn't close the bar on release.
+        if (holding ~= nil) then holding.used = true; end
+        if     (name == 'A')     then fire(palette.row, palette.sel); handled = true;
+        elseif (name == 'B')     then close_palette(); handled = true;
+        elseif (name == 'Up')    then move_sel('up'); handled = true;
+        elseif (name == 'Down')  then move_sel('down'); handled = true;
+        elseif (name == 'Left')  then move_sel('left'); handled = true;
+        elseif (name == 'Right') then move_sel('right'); handled = true;
+        elseif (name == 'X')     then change_set(-1); handled = true;
+        elseif (name == 'Y')     then change_set(1); handled = true;
+        end
+    end
+
+    if (handled) then palette.blocked[name] = true; end
+    return handled;
+end
+
+-- XInput (Xbox controllers when the game's gamepad setting uses XInput).
+local XINPUT_BUTTONS = {
+    [0] = 'Up', [1] = 'Down', [2] = 'Left', [3] = 'Right',
+    [8] = 'LB', [9] = 'RB', [12] = 'A', [13] = 'B', [14] = 'X', [15] = 'Y',
+};
+
+ashita.events.register('xinput_button', 'xmacro_xinput_button', function (e)
+    local name = XINPUT_BUTTONS[e.button];
+    if (name == nil) then return; end
+    if (pad_button(name, e.state == 1)) then
+        e.blocked = true;
+    end
+end);
+
+-- DirectInput (Xbox controllers when the game's gamepad setting uses DirectInput).
+-- Buttons start at 48 and read 128 when pressed. The d-pad is at 32 as an angle.
+local DINPUT_BUTTONS = {
+    [48] = 'A', [49] = 'B', [50] = 'X', [51] = 'Y', [52] = 'LB', [53] = 'RB',
+};
+local DPAD_ANGLES = { [0] = 'Up', [9000] = 'Right', [18000] = 'Down', [27000] = 'Left' };
+local dpad_state = nil;
+
+ashita.events.register('dinput_button', 'xmacro_dinput_button', function (e)
+    if (e.button == 32) then
+        local dir = DPAD_ANGLES[e.state];
+        local block = false;
+        if (dpad_state ~= nil and dpad_state ~= dir) then
+            block = pad_button(dpad_state, false) or block;
+        end
+        if (dir ~= nil and dir ~= dpad_state) then
+            block = pad_button(dir, true) or block;
+        end
+        dpad_state = dir;
+        if (block) then e.blocked = true; end
+        return;
+    end
+    local name = DINPUT_BUTTONS[e.button];
+    if (name == nil) then return; end
+    if (pad_button(name, e.state == 128)) then
+        e.blocked = true;
+    end
+end);
+
+----------------------------------------------------------------------------
+-- Saving, importing and the editor
+----------------------------------------------------------------------------
+
+-- Saves to macros\<CharacterName>.lua (default.lua is left as a template).
+local function save_macros()
+    if (xm.data == nil) then return; end
+    local path = (xm.char ~= '') and ('%s%s.lua'):fmt(macro_dir(), xm.char) or ('%sdefault.lua'):fmt(macro_dir());
+    local ok, e = storage.save(xm.data, path);
+    if (not ok) then
+        err(('Could not save %s: %s'):fmt(path, tostring(e)));
+        return;
+    end
+    if (xm.file ~= path) then
+        msg(('Saved your macros to %s'):fmt(path:match('[^\\/]+$')));
+    end
+    xm.file = path;
+    if (xm.book == nil or xm.data.books[xm.book] == nil) then
+        xm.book = storage.book_list(xm.data)[1];
+    end
+    save_state();
+end
+
+local pending_replace = false;
+
+-- replace = true overwrites books with the same name and puts the
+-- game's books first, in the game's order.
+local function import_game_macros(dir, replace)
+    -- A game book always replaces the xmacro book with the same name, so
+    -- there is only ever one book per name (never "WHM (game)").
+    replace = true;
+    if (xm.data == nil) then xm.data = { books = {} }; end
+    if (dir == nil) then
+        local sid = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0);
+        local found, all = storage.find_char_dir(sid);
+        if (found == nil) then
+            if (#all == 0) then
+                err('Could not find the game\'s USER folder. Use: /xm import "<path to FINAL FANTASY XI\\USER\\your folder>"');
+                return;
+            end
+            -- Several characters: list them so the right one can be picked.
+            for _, c in ipairs(all) do
+                local names = {};
+                for _, b in ipairs(storage.read_game_macros(c.path)) do
+                    if (#names < 6) then names[#names + 1] = b.title; end
+                end
+                c.titles = table.concat(names, ', ');
+                msg(('%s: %s'):fmt(c.name, c.titles));
+            end
+            msg('Pick your folder in the editor, or type /xm import <folder>.');
+            editor.set_choices(all);
+            return;
+        end
+        dir = found;
+    end
+
+    local books = storage.read_game_macros(dir);
+    if (#books == 0) then
+        err('No game macros found in ' .. dir);
+        return;
+    end
+    local count = 0;
+    for _, b in ipairs(books) do
+        local name = b.title;
+        xm.data.books[name] = b.sets;
+        xm.data.game_books = xm.data.game_books or {};
+        xm.data.game_books[name] = true;
+        xm.data.book_order = storage.book_list(xm.data);
+        -- book_list put the new book in by name; move it to the end so the game's order is kept.
+        for i, k in ipairs(xm.data.book_order) do
+            if (k == name) then table.remove(xm.data.book_order, i); break; end
+        end
+        table.insert(xm.data.book_order, name);
+        count = count + 1;
+    end
+    if (replace) then
+        -- Game books first in the game's order, then any other books after.
+        local order, seen = {}, {};
+        for _, b in ipairs(books) do
+            if (not seen[b.title]) then order[#order + 1] = b.title; seen[b.title] = true; end
+        end
+        for _, k in ipairs(storage.book_list(xm.data)) do
+            if (not seen[k]) then order[#order + 1] = k; seen[k] = true; end
+        end
+        xm.data.book_order = order;
+    end
+    pending_replace = false;
+    save_macros();
+    editor.refresh();
+    msg(('Imported %d book(s) from your game macros, replacing books with the same name.'):fmt(count));
+end
+
+-- Exports all books, or one book, to exports\<name>_<date>.txt and .lua.
+-- data/who: another character's macros and name (editor's character list);
+-- defaults to the logged-in character.
+local function export_macros(only, data, who)
+    data = data or xm.data;
+    if (data == nil) then err('Nothing to export.'); return; end
+    if (only ~= nil and data.books[only] == nil) then err('No such book.'); return; end
+    local dir = ('%s\\exports\\'):fmt(addon.path);
+    ashita.fs.create_dir(dir);
+    who = who or ((xm.char ~= '') and xm.char or 'macros');
+    -- Books imported from the game next to a book with the same name are
+    -- called "Name (game)"; exports use the plain name.
+    local function plain(k)
+        if (type(k) ~= 'string') then return k; end
+        return (k:gsub(' %(game%)$', ''):gsub(' %(game %d+%)$', ''));
+    end
+    local what = only and (tostring(plain(only)):gsub('[^%w_%-]', '_')) or 'all';
+    local base = ('%s%s_%s_%s'):fmt(dir, who, what, os.date('%Y%m%d_%H%M%S'));
+
+    -- The .lua copy has the same layout as your macro file, so it can be
+    -- copied into macros\ (named <CharacterName>.lua) to load it.
+    -- Books imported from the game next to a book with the same name are
+    -- called "Name (game)" here. Exports use the plain book name, so that
+    -- importing the file replaces the matching book.
+    local copy = { books = {}, book_order = {} };
+    local renamed = {};
+    for _, k in ipairs(storage.book_list(data)) do
+        if (only == nil or k == only) then
+            local n = plain(k);
+            -- If both "WHM" and "WHM (game)" exist, only "WHM" is exported.
+            local dup = (n ~= k and data.books[n] ~= nil);
+            if (not dup and copy.books[n] == nil) then
+                copy.books[n] = data.books[k];
+                copy.book_order[#copy.book_order + 1] = n;
+            end
+            renamed[k] = n;
+        end
+    end
+    if (only == nil) then
+        if (type(data.jobs) == 'table') then
+            copy.jobs = {};
+            for j, b in pairs(data.jobs) do
+                if (renamed[b] ~= nil) then copy.jobs[j] = renamed[b]; end
+            end
+        end
+        copy.default_book = renamed[data.default_book];
+    end
+
+    local ok1, e1 = storage.write_text(base .. '.txt', storage.export_text(copy, nil));
+    local ok2, e2 = storage.write_text(base .. '.lua', storage.serialize(copy));
+    if (not ok1 or not ok2) then
+        err(('Export failed: %s'):fmt(tostring(e1 or e2)));
+        return;
+    end
+    msg(('Exported %s to exports\\%s.txt and .lua'):fmt(only and ('book ' .. tostring(only)) or 'all books', base:match('[^\\/]+$')));
+end
+
+-- Finds the game's macro folder for this character (or the one named).
+local function game_dir(name)
+    if (name ~= nil and name:find('[\\/]')) then return name; end
+    local sid = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0);
+    local found, all = storage.find_char_dir(sid);
+    if (name ~= nil) then
+        for _, c in ipairs(all) do
+            if (c.name:lower() == name:lower()) then return c.path; end
+        end
+        err('No game macro folder called ' .. name);
+        return nil;
+    end
+    if (found == nil) then
+        local names = {};
+        for _, c in ipairs(all) do names[#names + 1] = c.name; end
+        err('Could not tell which game macro folder is yours. Type /xm gameexport <folder>. Folders: ' .. table.concat(names, ', '));
+    end
+    return found;
+end
+
+local function backup_root()
+    return ('%s\\backups\\'):fmt(addon.path);
+end
+
+-- Backs up the game's macro files, then writes xmacro's books into them.
+local function export_to_game(folder)
+    if (xm.data == nil) then err('Nothing to export.'); return; end
+    local dir = game_dir(folder);
+    if (dir == nil) then return; end
+    local id = dir:match('([^\\/]+)$');
+
+    ashita.fs.create_dir(backup_root());
+    local bdir = ('%s%s_%s'):fmt(backup_root(), id, os.date('%Y%m%d_%H%M%S'));
+    local n, e = gamefiles.backup(dir, bdir);
+    if (n == nil or n == 0) then
+        err(('Backup failed (%s), so nothing was changed.'):fmt(tostring(e or 'no macro files found')));
+        return;
+    end
+    -- Remember the newest backup for /xm gamerestore.
+    storage.write_text(('%s%s_latest.txt'):fmt(backup_root(), id), bdir);
+    msg(('Backed up %d game macro file(s) to backups\\%s'):fmt(n, bdir:match('([^\\/]+)$')));
+
+    local books = {};
+    for _, k in ipairs(storage.book_list(xm.data)) do
+        books[#books + 1] = { title = k, sets = xm.data.books[k] };
+    end
+    local st, e2 = gamefiles.export(dir, books, storage.normalize);
+    if (st == nil) then
+        err(('Writing the game macros failed: %s. Type /xm gamerestore to put the backup back.'):fmt(tostring(e2)));
+        return;
+    end
+    msg(('Wrote %d book(s), %d macro(s) to the game\'s macro list.'):fmt(st.books, st.macros));
+    if (#books > 40) then msg('The game only holds 40 books; books after the 40th were left out.'); end
+
+    -- Log what was skipped or shortened.
+    if (#st.skipped > 0 or #st.shortened > 0) then
+        local ldir = ('%s\\logs\\'):fmt(addon.path);
+        ashita.fs.create_dir(ldir);
+        local lpath = ('%sgameexport_%s.log'):fmt(ldir, os.date('%Y%m%d_%H%M%S'));
+        local o = { ('xmacro export to in-game macros - %s\r\nGame folder: %s\r\nBackup: %s\r\n'):fmt(os.date('%Y-%m-%d %H:%M:%S'), dir, bdir) };
+        local function key(w) return ('%s set %d %s%d'):fmt(tostring(w.book), w.set, w.row == 'ctrl' and 'Ctrl' or 'Alt', w.slot % 10); end
+        if (#st.skipped > 0) then
+            o[#o + 1] = ('\r\nNOT EXPORTED (too long for the game; the game kept what it already had in that slot): %d\r\n'):fmt(#st.skipped);
+            for _, w in ipairs(st.skipped) do
+                o[#o + 1] = ('\r\n%s  "%s"  - %s\r\n'):fmt(key(w), w.name or '', w.reason);
+                for i, l in ipairs(w.lines) do
+                    o[#o + 1] = ('    %d (%d chars): %s\r\n'):fmt(i, #l, l);
+                end
+            end
+        end
+        if (#st.shortened > 0) then
+            o[#o + 1] = ('\r\nNAMES SHORTENED to 8 characters: %d\r\n'):fmt(#st.shortened);
+            for _, w in ipairs(st.shortened) do
+                o[#o + 1] = ('%s  "%s" -> "%s"\r\n'):fmt(key(w), w.from, w.to);
+            end
+        end
+        storage.write_text(lpath, table.concat(o));
+        if (#st.skipped > 0) then
+            msg(('%d macro(s) were too long for the game and were not exported (6 lines, 60 characters a line).'):fmt(#st.skipped));
+        end
+        if (#st.shortened > 0) then
+            msg(('%d name(s) were shortened to 8 characters.'):fmt(#st.shortened));
+        end
+        msg(('Details are in logs\\%s'):fmt(lpath:match('([^\\/]+)$')));
+    end
+    msg('Log out to the character screen and back in for the game to load them. Don\'t edit macros in the game\'s own editor before that.');
+end
+
+local function restore_game(folder)
+    local dir = game_dir(folder);
+    if (dir == nil) then return; end
+    local id = dir:match('([^\\/]+)$');
+    local f = io.open(('%s%s_latest.txt'):fmt(backup_root(), id), 'r');
+    if (f == nil) then err('No backup found for ' .. id .. '.'); return; end
+    local bdir = f:read('*l');
+    f:close();
+    local n, e = gamefiles.restore(bdir, dir);
+    if (n == nil) then err('Restore failed: ' .. tostring(e)); return; end
+    msg(('Restored %d game macro file(s) from backups\\%s. Log out and back in to see them.'):fmt(n, bdir:match('([^\\/]+)$')));
+end
+
+-- Other characters' macro files, for the editor's character list.
+local function list_chars()
+    local names, seen = {}, {};
+    local ok, files = pcall(ashita.fs.get_directory, macro_dir(), '.*\\.lua$', false);
+    if (ok and type(files) == 'table') then
+        for _, f in pairs(files) do
+            local n = tostring(f):match('([^\\/]+)%.lua$');
+            if (n ~= nil and n:lower() ~= 'default' and not seen[n]) then
+                seen[n] = true;
+                names[#names + 1] = n;
+            end
+        end
+    end
+    if (xm.char ~= '' and not seen[xm.char]) then names[#names + 1] = xm.char; end
+    table.sort(names, function (a, b) return a:lower() < b:lower(); end);
+    return names;
+end
+
+local function load_char(name)
+    local path = ('%s%s.lua'):fmt(macro_dir(), name);
+    local chunk, e = loadfile(path);
+    if (chunk == nil) then err(('Could not read %s: %s'):fmt(name, tostring(e))); return nil; end
+    setfenv(chunk, {});
+    local ok, result = pcall(chunk);
+    if (not ok or type(result) ~= 'table') then err(('Error in %s.lua: %s'):fmt(name, tostring(result))); return nil; end
+    result.books = result.books or {};
+    storage.clean(result);
+    return result;
+end
+
+local function save_char(name, data)
+    local ok, e = storage.save(data, ('%s%s.lua'):fmt(macro_dir(), name));
+    if (not ok) then err(('Could not save %s: %s'):fmt(name, tostring(e))); end
+end
+
+-- Shared macro files: everything in the exports folder ending in .lua
+-- (your own exports, or files other people sent you), newest first.
+local function list_exports()
+    local dir = ('%s\\exports\\'):fmt(addon.path);
+    ashita.fs.create_dir(dir);
+    local out = {};
+    local ok, files = pcall(ashita.fs.get_directory, dir, '.*\\.lua$', false);
+    if (ok and type(files) == 'table') then
+        for _, f in pairs(files) do
+            local n = tostring(f):match('([^\\/]+%.lua)$');
+            if (n ~= nil) then out[#out + 1] = n; end
+        end
+    end
+    -- Names end in _YYYYMMDD_HHMMSS, so newest first is reverse order of that.
+    table.sort(out, function (a, b)
+        local da = a:match('(%d+_%d+)%.lua$') or '';
+        local db = b:match('(%d+_%d+)%.lua$') or '';
+        if (da ~= db) then return da > db; end
+        return a:lower() < b:lower();
+    end);
+    return out;
+end
+
+local function load_export(name)
+    local path = ('%s\\exports\\%s'):fmt(addon.path, name);
+    local chunk, e = loadfile(path);
+    if (chunk == nil) then err(('Could not read %s: %s'):fmt(name, tostring(e))); return nil; end
+    setfenv(chunk, {});   -- a shared file can't run any code, only hold data
+    local ok, result = pcall(chunk);
+    if (not ok or type(result) ~= 'table' or type(result.books) ~= 'table') then
+        err(('%s is not an xmacro export file.'):fmt(name));
+        return nil;
+    end
+    storage.clean(result);
+    return result;
+end
+
+-- Deletes an export: the picked .lua and the .txt made with it.
+-- With no name, deletes every .lua and .txt file in the exports folder.
+local function delete_export(name)
+    local dir = ('%s\\exports\\'):fmt(addon.path);
+    local targets = {};
+    if (name ~= nil) then
+        if (name:find('[\\/]') or name:find('%.%.') or not name:match('%.lua$')) then
+            err('Not an export file: ' .. tostring(name));
+            return 0;
+        end
+        targets[#targets + 1] = name;
+        local txt = name:gsub('%.lua$', '.txt');
+        if (ashita.fs.exists(dir .. txt)) then targets[#targets + 1] = txt; end
+    else
+        for _, pat in ipairs({ '.*\\.lua$', '.*\\.txt$' }) do
+            local ok, files = pcall(ashita.fs.get_directory, dir, pat, false);
+            if (ok and type(files) == 'table') then
+                for _, f in pairs(files) do
+                    local n = tostring(f):match('([^\\/]+)$');
+                    if (n ~= nil) then targets[#targets + 1] = n; end
+                end
+            end
+        end
+    end
+    local gone, failed = 0, 0;
+    for _, n in ipairs(targets) do
+        if (os.remove(dir .. n)) then gone = gone + 1; else failed = failed + 1; end
+    end
+    if (failed > 0) then
+        err(('Deleted %d file(s), %d could not be deleted.'):fmt(gone, failed));
+    elseif (gone == 0) then
+        msg('No export files to delete.');
+    else
+        msg(('Deleted %d export file(s).'):fmt(gone));
+    end
+    return gone;
+end
+
+editor.init({
+    list_exports = list_exports,
+    load_export  = load_export,
+    delete_export = delete_export,
+    char_name    = function () return xm.char; end,
+    list_chars   = list_chars,
+    load_char    = load_char,
+    save_char    = save_char,
+    book_list_of = function (d) return storage.book_list(d); end,
+    xm         = xm,
+    normalize  = storage.normalize,
+    save       = save_macros,
+    save_state = function () save_state(); end,
+    msg        = msg,
+    err        = err,
+    max_sets   = max_sets,
+    book_list  = function () return storage.book_list(xm.data); end,
+    run_lines  = run_lines,
+    import     = import_game_macros,
+    export     = export_macros,
+    game_export  = export_to_game,
+    game_restore = restore_game,
+    job_abbr   = function () return job_abbr(xm.job); end,
+    themes     = themes,
+});
+
+----------------------------------------------------------------------------
+-- Events
+----------------------------------------------------------------------------
+
+ashita.events.register('load', 'xmacro_load', function ()
+    ashita.fs.create_dir(macro_dir());
+    themes.load();
+end);
+
+ashita.events.register('unload', 'xmacro_unload', function ()
+    save_state();
+end);
+
+ashita.events.register('d3d_present', 'xmacro_present', function ()
+    poll_player();
+    process_queue();
+    -- Nothing is shown at the character select screen.
+    if (not logged_in()) then
+        close_palette();
+        return;
+    end
+    draw_overlay();
+    themes.push();
+    local ok, e = pcall(editor.draw);
+    themes.pop();
+    -- Report an editor error once, not every frame.
+    if (not ok and tostring(e) ~= xm.last_editor_err) then
+        xm.last_editor_err = tostring(e);
+        err('Editor error: ' .. tostring(e));
+    end
+end);
+
+ashita.events.register('command', 'xmacro_command', function (e)
+    local args = e.command:args();
+    if (#args == 0 or not args[1]:any('/xm', '/xmacro')) then
+        return;
+    end
+    e.blocked = true;
+
+    local sub = (args[2] or ''):lower();
+
+    if (sub == '' or sub == 'edit' or sub == 'editor') then
+        editor.toggle();
+        return;
+    end
+
+    if (sub == 'import') then
+        local replace = false;
+        if (args[3] ~= nil and args[3]:lower() == 'replace') then
+            replace = true;
+            table.remove(args, 3);
+        end
+        local dir = args[3] and table.concat(args, ' ', 3) or nil;
+        if (dir ~= nil and not dir:find('[\\/]')) then
+            -- A bare folder name from the list: look it up.
+            local _, all = storage.find_char_dir(nil);
+            for _, c in ipairs(all) do
+                if (c.name:lower() == dir:lower()) then dir = c.path; end
+            end
+        end
+        import_game_macros(dir, replace);
+        return;
+    end
+
+    if (sub == 'gameexport') then
+        export_to_game(args[3] and table.concat(args, ' ', 3) or nil);
+        return;
+    end
+
+    if (sub == 'gamerestore') then
+        restore_game(args[3] and table.concat(args, ' ', 3) or nil);
+        return;
+    end
+
+    if (sub == 'delexport' or sub == 'deleteexport') then
+        local name = args[3] and table.concat(args, ' ', 3) or nil;
+        if (name == nil) then
+            err('Usage: /xm delexport <file.lua>   or   /xm delexport all');
+        elseif (name:lower() == 'all') then
+            delete_export(nil);
+        else
+            if (not name:match('%.lua$')) then name = name .. '.lua'; end
+            delete_export(name);
+        end
+        return;
+    end
+
+    if (sub == 'export') then
+        local name = args[3] and table.concat(args, ' ', 3) or nil;
+        export_macros(name and find_book(name) or nil);
+        return;
+    end
+
+    if (sub == 'status') then
+        if (xm.data == nil) then err('No macro file loaded.'); return; end
+        msg(('Book %s, set %d (%s)'):fmt(tostring(xm.book), xm.set, tostring(xm.file and xm.file:match('[^\\/]+$'))));
+        return;
+    end
+
+    if (sub == 'run' and #args >= 4) then
+        local row  = args[3]:lower();
+        local slot = tonumber(args[4]);
+        if ((row == 'ctrl' or row == 'alt') and slot ~= nil) then
+            run_macro(row, slot);
+        end
+        return;
+    end
+
+    if (sub == 'book' and #args >= 3) then
+        local b = find_book(table.concat(args, ' ', 3));
+        if (b == nil) then err('No such book.'); return; end
+        xm.book = b;
+        xm.set  = 1;
+        save_state();
+        msg(('Book %s, set 1'):fmt(tostring(b)));
+        return;
+    end
+
+    -- /xm set 3          set 3 of the current book
+    -- /xm set WHM        the WHM book, set 1
+    -- /xm set WHM 3      the WHM book, set 3
+    if (sub == 'set' and #args >= 3) then
+        local b, n = nil, nil;
+        if (#args == 3 and tonumber(args[3]) ~= nil) then
+            n = tonumber(args[3]);
+        else
+            local last = tonumber(args[#args]);
+            if (#args >= 4 and last ~= nil) then
+                b = find_book(table.concat(args, ' ', 3, #args - 1));
+                n = last;
+            end
+            if (b == nil) then
+                b = find_book(table.concat(args, ' ', 3));
+                n = 1;
+            end
+            if (b == nil) then err('No book called ' .. table.concat(args, ' ', 3) .. '.'); return; end
+        end
+        if (n < 1 or n > max_sets()) then err('Set must be a number from 1 to ' .. max_sets() .. '.'); return; end
+        if (b ~= nil) then xm.book = b; end
+        xm.set = n;
+        save_state();
+        msg(('Book %s, set %d'):fmt(tostring(xm.book), n));
+        return;
+    end
+
+    if (sub == 'next' or sub == 'prev') then
+        local n = xm.set + ((sub == 'next') and 1 or -1);
+        if (n > max_sets()) then n = 1; end
+        if (n < 1) then n = max_sets(); end
+        xm.set = n;
+        save_state();
+        msg(('Book %s, set %d'):fmt(tostring(xm.book), n));
+        return;
+    end
+
+    if (sub == 'stop') then stop_macro(false); return; end
+    if (sub == 'reload') then load_macros(false); editor.refresh(); return; end
+    if (sub == 'on') then xm.enabled = true; msg('xmacro is handling Ctrl/Alt + 1-0.'); return; end
+    if (sub == 'off') then xm.enabled = false; close_palette(); stop_macro(true); msg('xmacro is off; the game macros work again.'); return; end
+
+    if (sub == 'palette') then
+        xm.hide_palette = not xm.hide_palette;
+        save_state();
+        msg('Game macro popup ' .. (xm.hide_palette and 'hidden' or 'shown'));
+        return;
+    end
+
+    -- /xm theme          list the themes
+    -- /xm theme Ocean    switch theme
+    if (sub == 'theme' or sub == 'themes') then
+        if (args[3] == nil) then
+            msg(('Theme: %s.  Themes: %s'):fmt(themes.current, table.concat(themes.names, ', ')));
+            return;
+        end
+        local n = themes.set(table.concat(args, ' ', 3));
+        if (n == nil) then err('No theme called ' .. table.concat(args, ' ', 3) .. '. Themes: ' .. table.concat(themes.names, ', ')); return; end
+        msg('Theme: ' .. n);
+        return;
+    end
+
+    if (sub == 'overlay') then
+        xm.overlay[1] = not xm.overlay[1];
+        msg('Overlay ' .. (xm.overlay[1] and 'on' or 'off'));
+        return;
+    end
+
+    if (sub == 'list') then
+        for _, row in ipairs({ 'ctrl', 'alt' }) do
+            for i = 1, 10 do
+                local m = get_macro(row, i);
+                if (m ~= nil) then
+                    msg(('%s+%s  %s  (%d lines)'):fmt(row, KEYS[i], m.name, #m.lines));
+                end
+            end
+        end
+        return;
+    end
+
+    msg('Commands: /xmacro (editor) | /xm [status | import | book <name> | set <n> | next | prev | stop | reload | list | overlay | palette | on | off]');
+end);

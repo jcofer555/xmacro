@@ -1,0 +1,10 @@
+# Personal data the addon writes on each PC
+macros/*
+!macros/default.lua
+*.state
+*.bak
+settings.txt
+exports/
+backups/
+logs/
+addon_backups/

@@ -1,0 +1,634 @@
+--[[
+* xmacro - in-game macro editor (/xmacro).
+--]]
+
+local imgui = require 'imgui';
+
+local editor = {};
+
+local ed = {
+    open      = { false },
+    book      = nil,
+    set       = 1,
+    row       = 'ctrl',
+    slot      = 1,
+    name      = { '' },
+    lines     = { '' },
+    book_name = { '' },
+    loaded    = nil,   -- key of the slot loaded into the buffers
+    confirm   = false, -- delete book confirmation
+    confirm_all = false, -- delete all macros in the set confirmation
+    confirm_books = false, -- delete all books confirmation
+    confirm_game  = false, -- export to in-game macros confirmation
+    imp_files   = nil,     -- shared files found in exports\
+    imp_file    = nil,     -- picked file
+    imp_data    = nil,     -- its contents
+    imp_book    = nil,     -- picked book in it
+    imp_replace = { true },
+    confirm_del_exp = false,   -- delete the picked export file
+    confirm_del_all = false,   -- delete every export file
+    clip      = nil,   -- copied macro
+    choices   = nil,   -- game macro folders to pick from
+};
+
+local ctx = nil;
+
+-- The editor can show another character's macros (character dropdown).
+-- ed.view is nil for the logged-in character, or another character's name.
+local function D()
+    if (ed.view ~= nil and ed.other ~= nil) then return ed.other; end
+    return ctx.xm.data;
+end
+
+local function SAVE()
+    if (ed.view ~= nil and ed.other ~= nil) then
+        ctx.save_char(ed.view, ed.other);
+    else
+        ctx.save();
+    end
+end
+
+local function BL()
+    return ctx.book_list_of(D());
+end
+
+local function is_current()
+    return ed.view == nil;
+end
+
+local KEYS = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0' };
+
+-- Books in the user's order (the game's order after an import).
+local function sorted_books()
+    return BL();
+end
+
+local function move_book(delta)
+    local order = BL();
+    for i, k in ipairs(order) do
+        if (k == ed.book) then
+            local j = i + delta;
+            if (j >= 1 and j <= #order) then
+                order[i], order[j] = order[j], order[i];
+                SAVE();
+            end
+            return;
+        end
+    end
+end
+
+local function slot_table(create)
+    local books = D().books;
+    if (ed.book == nil or books[ed.book] == nil) then return nil; end
+    local book = books[ed.book];
+    if (book[ed.set] == nil) then
+        if (not create) then return nil; end
+        book[ed.set] = {};
+    end
+    local set = book[ed.set];
+    if (set[ed.row] == nil) then
+        if (not create) then return nil; end
+        set[ed.row] = {};
+    end
+    return set[ed.row];
+end
+
+local function current_macro()
+    local t = slot_table(false);
+    return t and ctx.normalize(t[ed.slot]) or nil;
+end
+
+-- Loads the selected slot into the text boxes when the selection changes.
+local function sync()
+    local key = ('%s|%d|%s|%d'):format(tostring(ed.book), ed.set, ed.row, ed.slot);
+    if (key == ed.loaded) then return; end
+    ed.loaded = key;
+    local m = current_macro();
+    ed.name[1]  = m and m.name or '';
+    ed.lines[1] = m and table.concat(m.lines, '\n') or '';
+end
+
+local function reload_slot()
+    ed.loaded = nil;
+    sync();
+end
+
+local function buffer_lines()
+    local out = {};
+    for raw in (ed.lines[1] .. '\n'):gmatch('([^\n]*)\n') do
+        local line = raw:gsub('\r', '');
+        out[#out + 1] = line;
+    end
+    while (#out > 0 and out[#out]:match('^%s*$')) do table.remove(out); end
+    return out;
+end
+
+local function save_slot()
+    local lines = buffer_lines();
+    local name  = ed.name[1]:gsub('^%s+', ''):gsub('%s+$', '');
+    if (#lines == 0 and name == '') then
+        local t = slot_table(false);
+        if (t ~= nil) then t[ed.slot] = nil; end
+    else
+        slot_table(true)[ed.slot] = { name = name, lines = lines };
+    end
+    SAVE();
+    reload_slot();
+end
+
+local function clear_set()
+    local book = D().books[ed.book];
+    if (book ~= nil) then book[ed.set] = nil; end
+    SAVE();
+    reload_slot();
+end
+
+local function clear_slot()
+    local t = slot_table(false);
+    if (t ~= nil) then t[ed.slot] = nil; end
+    SAVE();
+    reload_slot();
+end
+
+local function select_book(k)
+    ed.book = k;
+    ed.book_name[1] = '';
+    ed.confirm = false;
+    reload_slot();
+end
+
+-- Deep copy, so an imported book never shares tables with the file it came from.
+local function copy(t)
+    if (type(t) ~= 'table') then return t; end
+    local o = {};
+    for k, v in pairs(t) do o[k] = copy(v); end
+    return o;
+end
+
+-- Adds books from the picked file to the character being edited.
+local function import_books(only)
+    if (ed.imp_data == nil) then return; end
+    local data  = D();
+    local order = BL();
+    local added, replaced = 0, 0;
+    for _, k in ipairs(ctx.book_list_of(ed.imp_data)) do
+        if (only == nil or k == only) then
+            local name = k;
+            if (data.books[name] ~= nil) then
+                if (ed.imp_replace[1]) then
+                    replaced = replaced + 1;
+                else
+                    local n = 2;
+                    while (data.books[('%s (%d)'):format(tostring(k), n)] ~= nil) do n = n + 1; end
+                    name = ('%s (%d)'):format(tostring(k), n);
+                    added = added + 1;
+                end
+            else
+                added = added + 1;
+            end
+            if (data.books[name] == nil) then order[#order + 1] = name; end
+            data.books[name] = copy(ed.imp_data.books[k]);
+        end
+    end
+    SAVE();
+    reload_slot();
+    ctx.msg(('Imported %d new book(s)%s into %s.'):format(added,
+        replaced > 0 and (', replaced %d'):format(replaced) or '', ed.view or ctx.char_name()));
+end
+
+----------------------------------------------------------------------------
+
+function editor.init(c)
+    ctx = c;
+end
+
+function editor.toggle()
+    ed.open[1] = not ed.open[1];
+    if (ed.open[1]) then
+        ed.book = ctx.xm.book;
+        ed.set  = ctx.xm.set;
+        reload_slot();
+    end
+end
+
+function editor.is_open()
+    return ed.open[1];
+end
+
+function editor.set_choices(list)
+    ed.choices = list;
+    ed.open[1] = true;
+end
+
+function editor.refresh()
+    -- Logged in as the character being viewed: go back to the live data.
+    if (ed.view ~= nil and ed.view == ctx.char_name()) then ed.view, ed.other = nil, nil; end
+    if (ed.book ~= nil and D().books[ed.book] == nil) then ed.book = nil; end
+    if (ed.book == nil and is_current()) then ed.book = ctx.xm.book; end
+    reload_slot();
+end
+
+function editor.draw()
+    if (not ed.open[1] or D() == nil) then return; end
+    local data = D();
+    if (ed.book ~= nil and data.books[ed.book] == nil) then ed.book = nil; end
+    if (ed.book == nil) then
+        ed.book = is_current() and ctx.xm.book or nil;
+        if (ed.book == nil or D().books[ed.book] == nil) then ed.book = sorted_books()[1]; end
+    end
+    sync();
+
+    imgui.SetNextWindowSize({ 760, 0 }, ImGuiCond_FirstUseEver);
+    if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_AlwaysAutoResize)) then
+
+        -- Character -----------------------------------------------------
+        local me = ctx.char_name();
+        imgui.SetNextItemWidth(220);
+        if (imgui.BeginCombo('Character', ed.view or ((me ~= '' and me or 'you') .. ' (logged in)'))) then
+            for i, name in ipairs(ctx.list_chars()) do
+                imgui.PushID(('xm_char_%d'):format(i));
+                local mine = (name == me);
+                if (imgui.Selectable(mine and (name .. ' (logged in)') or name, (mine and ed.view == nil) or ed.view == name)) then
+                    local was = ed.book;
+                    if (mine) then
+                        ed.view, ed.other = nil, nil;
+                    else
+                        local other = ctx.load_char(name);
+                        if (other ~= nil) then ed.view, ed.other = name, other; end
+                    end
+                    -- Stay on the same job book (and set) if this character has it.
+                    local same = nil;
+                    if (was ~= nil and D() ~= nil) then
+                        if (D().books[was] ~= nil) then
+                            same = was;
+                        else
+                            for _, k in ipairs(sorted_books()) do
+                                if (tostring(k):lower() == tostring(was):lower()) then same = k; break; end
+                            end
+                        end
+                    end
+                    ed.book = same;
+                    if (same == nil) then ed.set, ed.slot = 1, 1; end
+                    ed.confirm, ed.confirm_all, ed.confirm_books, ed.confirm_game = false, false, false, false;
+                    reload_slot();
+                end
+                imgui.PopID();
+            end
+            imgui.EndCombo();
+        end
+        -- Theme ----------------------------------------------------------
+        imgui.SameLine();
+        imgui.SetNextItemWidth(130);
+        local th = ctx.themes;
+        if (imgui.BeginCombo('Theme', th.current)) then
+            for i, n in ipairs(th.names) do
+                imgui.PushID(('xm_theme_%d'):format(i));
+                if (imgui.Selectable(n, n == th.current)) then th.set(n); end
+                imgui.PopID();
+            end
+            imgui.EndCombo();
+        end
+        if (not is_current()) then
+            imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, 'Editing another character. Changes save to their file.');
+        end
+        imgui.Separator();
+
+        -- Books ---------------------------------------------------------
+        imgui.SetNextItemWidth(220);
+        if (imgui.BeginCombo('Book', ed.book ~= nil and tostring(ed.book) or '(no books yet)')) then
+            for i, k in ipairs(sorted_books()) do
+                imgui.PushID(('xm_book_%d'):format(i));
+                if (imgui.Selectable(('%d. %s'):format(i, tostring(k)), k == ed.book)) then select_book(k); end
+                imgui.PopID();
+            end
+            imgui.EndCombo();
+        end
+        if (ed.book ~= nil) then
+            imgui.SameLine();
+            if (is_current()) then
+                if (imgui.Button('Use this book now')) then
+                    ctx.xm.book = ed.book;
+                    ctx.xm.set  = ed.set;
+                    ctx.save_state();
+                end
+                imgui.SameLine();
+            end
+            if (ed.confirm_books) then
+                if (imgui.Button('Really delete ALL books?')) then
+                    data.books = {};
+                    data.book_order = {};
+                    data.jobs = {};
+                    if (is_current()) then ctx.xm.book = nil; end
+                    SAVE();
+                    ed.confirm_books = false;
+                    select_book(nil);
+                end
+                imgui.SameLine();
+                if (imgui.Button('Cancel##xm_cancel_books')) then ed.confirm_books = false; end
+            elseif (not ed.confirm) then
+                if (imgui.Button('Delete selected book')) then ed.confirm = true; end
+                imgui.SameLine();
+                if (imgui.Button('Delete all books')) then ed.confirm_books = true; end
+            else
+                if (imgui.Button('Really delete ' .. tostring(ed.book) .. '?')) then
+                    data.books[ed.book] = nil;
+                    for j, b in pairs(data.jobs or {}) do
+                        if (b == ed.book) then data.jobs[j] = nil; end
+                    end
+                    if (is_current() and ctx.xm.book == ed.book) then ctx.xm.book = BL()[1]; end
+                    SAVE();
+                    select_book(sorted_books()[1]);
+                end
+                imgui.SameLine();
+                if (imgui.Button('Cancel##xm_cancel_book')) then ed.confirm = false; end
+            end
+        end
+
+        imgui.SetNextItemWidth(220);
+        imgui.InputText('##bookname', ed.book_name, 32);
+        imgui.SameLine();
+        if (imgui.Button('New book')) then
+            local n = ed.book_name[1]:gsub('^%s+', ''):gsub('%s+$', '');
+            if (n == '') then
+                ctx.err('Type a name for the new book first.');
+            elseif (data.books[n] ~= nil) then
+                ctx.err('There is already a book called ' .. n .. '.');
+            else
+                data.books[n] = {};
+                local order = BL();
+                for i, k in ipairs(order) do
+                    if (k == n) then table.remove(order, i); break; end
+                end
+                table.insert(order, n);
+                SAVE();
+                select_book(n);
+            end
+        end
+        if (ed.book ~= nil) then
+            imgui.SameLine();
+            if (imgui.Button('Rename book')) then
+                local n = ed.book_name[1]:gsub('^%s+', ''):gsub('%s+$', '');
+                if (n ~= '' and data.books[n] == nil) then
+                    local order = BL();
+                    for i, k in ipairs(order) do
+                        if (k == ed.book) then order[i] = n; end
+                    end
+                    data.books[n] = data.books[ed.book];
+                    data.books[ed.book] = nil;
+                    if (data.game_books ~= nil and data.game_books[ed.book]) then
+                        data.game_books[n] = true;
+                        data.game_books[ed.book] = nil;
+                    end
+                    for j, b in pairs(data.jobs or {}) do
+                        if (b == ed.book) then data.jobs[j] = n; end
+                    end
+                    if (data.default_book == ed.book) then data.default_book = n; end
+                    if (is_current() and ctx.xm.book == ed.book) then ctx.xm.book = n; end
+                    SAVE();
+                    select_book(n);
+                else
+                    ctx.err('Type a new, unused name in the box first.');
+                end
+            end
+            -- Job link
+            local job = is_current() and ctx.job_abbr() or nil;
+            if (job ~= nil) then
+                data.jobs = data.jobs or {};
+                local linked = { data.jobs[job] == ed.book };
+                if (imgui.Checkbox(('Switch to this book when I change to %s'):format(job), linked)) then
+                    data.jobs[job] = linked[1] and ed.book or nil;
+                    SAVE();
+                end
+            end
+        end
+
+        if (ed.book == nil) then
+            imgui.Text('Make a book to start, or import your game macros below.');
+        else
+            imgui.Separator();
+
+            -- Set and bar ---------------------------------------------------
+            -- Same layout as the bar: pick Ctrl or Alt, then a pair of sets.
+            -- The first set of the pair is the top row, the second the bottom row.
+            imgui.Text('Bar:');
+            imgui.SameLine();
+            if (imgui.RadioButton('Ctrl##xm_bar_ctrl', ed.row == 'ctrl')) then ed.row = 'ctrl'; reload_slot(); end
+            imgui.SameLine();
+            if (imgui.RadioButton('Alt##xm_bar_alt', ed.row == 'alt')) then ed.row = 'alt'; reload_slot(); end
+            imgui.SameLine();
+            imgui.Text('   Sets:');
+            local base = ed.set - ((ed.set - 1) % 2);
+            for b = 1, ctx.max_sets(), 2 do
+                imgui.SameLine();
+                imgui.PushID(('xm_page_%d'):format(b));
+                local label = (b + 1 <= ctx.max_sets()) and ('%d-%d'):format(b, b + 1) or tostring(b);
+                if (imgui.RadioButton(label, base == b)) then
+                    ed.set = (ed.set == base + 1 and b + 1 <= ctx.max_sets()) and b + 1 or b;
+                    ed.confirm_all = false;
+                    reload_slot();
+                end
+                imgui.PopID();
+            end
+
+            local book = D().books[ed.book];
+            local bar_prefix = (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
+            for r = 1, 2 do
+                local set_no = base + r - 1;
+                if (set_no > ctx.max_sets()) then break; end
+                local t = book and book[set_no] and book[set_no][ed.row] or nil;
+                imgui.Text(('Set %2d'):format(set_no));
+                for i = 1, 10 do
+                    imgui.SameLine();
+                    local m = t and ctx.normalize(t[i]) or nil;
+                    local label = m and (m.name ~= '' and m.name or '(no name)') or '';
+                    local sel = (set_no == ed.set and i == ed.slot);
+                    if (sel) then
+                        imgui.PushStyleColor(ImGuiCol_Button, { 0.60, 0.38, 0.15, 1.0 });
+                        imgui.PushStyleColor(ImGuiCol_ButtonHovered, { 0.70, 0.45, 0.20, 1.0 });
+                    end
+                    imgui.PushID(('xm_edit_%d_%d'):format(r, i));
+                    if (imgui.Button(('%s\n%s%s'):format(label, bar_prefix, KEYS[i]), { 82, 40 })) then
+                        ed.set  = set_no;
+                        ed.slot = i;
+                        ed.confirm_all = false;
+                        reload_slot();
+                    end
+                    imgui.PopID();
+                    if (sel) then imgui.PopStyleColor(2); end
+                end
+            end
+            -- Delete buttons for the macros, right under the slots.
+            if (imgui.Button(('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]))) then clear_slot(); end
+            imgui.SameLine();
+            if (not ed.confirm_all) then
+                if (imgui.Button(('Delete all macros in set %d'):format(ed.set))) then ed.confirm_all = true; end
+            else
+                if (imgui.Button(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set))) then
+                    clear_set();
+                    ed.confirm_all = false;
+                end
+                imgui.SameLine();
+                if (imgui.Button('Cancel##xm_cancel_all')) then ed.confirm_all = false; end
+            end
+
+            local prefix = (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
+
+            imgui.Separator();
+
+            -- Macro text -----------------------------------------------------
+            imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
+            imgui.SetNextItemWidth(160);
+            imgui.InputText('Name', ed.name, 16);
+            imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 });
+            imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
+
+            if (imgui.Button('Save macro')) then save_slot(); end
+            imgui.SameLine();
+            if (imgui.Button('Test')) then ctx.run_lines(ed.name[1], buffer_lines()); end
+            imgui.SameLine();
+            if (imgui.Button('Copy')) then ed.clip = { name = ed.name[1], lines = ed.lines[1] }; end
+            imgui.SameLine();
+            if (imgui.Button('Paste') and ed.clip ~= nil) then
+                ed.name[1]  = ed.clip.name;
+                ed.lines[1] = ed.clip.lines;
+            end
+            imgui.SameLine();
+            if (imgui.Button('Undo changes')) then reload_slot(); end
+        end
+
+        imgui.Separator();
+
+        -- Import from a shared file -------------------------------------
+        if (ed.imp_files == nil) then ed.imp_files = ctx.list_exports(); end
+        imgui.Text('Import from a file in xmacro\\exports:');
+        imgui.SameLine();
+        if (imgui.Button('Refresh list')) then ed.imp_files = ctx.list_exports(); end
+        imgui.SetNextItemWidth(420);
+        if (imgui.BeginCombo('File', ed.imp_file or (#ed.imp_files > 0 and '(pick a file)' or '(no files yet)'))) then
+            for i, f in ipairs(ed.imp_files) do
+                imgui.PushID(('xm_impfile_%d'):format(i));
+                if (imgui.Selectable(f, f == ed.imp_file)) then
+                    ed.imp_file = f;
+                    ed.imp_data = ctx.load_export(f);
+                    ed.imp_book = ed.imp_data and ctx.book_list_of(ed.imp_data)[1] or nil;
+                end
+                imgui.PopID();
+            end
+            imgui.EndCombo();
+        end
+        if (ed.imp_data ~= nil) then
+            imgui.SetNextItemWidth(220);
+            if (imgui.BeginCombo('Book in file', ed.imp_book ~= nil and tostring(ed.imp_book) or '(empty)')) then
+                for i, k in ipairs(ctx.book_list_of(ed.imp_data)) do
+                    imgui.PushID(('xm_impbook_%d'):format(i));
+                    if (imgui.Selectable(tostring(k), k == ed.imp_book)) then ed.imp_book = k; end
+                    imgui.PopID();
+                end
+                imgui.EndCombo();
+            end
+            imgui.SameLine();
+            imgui.Checkbox('Replace books with the same name', ed.imp_replace);
+            if (imgui.Button('Import all books')) then import_books(nil); end
+            if (ed.imp_book ~= nil) then
+                imgui.SameLine();
+                if (imgui.Button('Import this book')) then import_books(ed.imp_book); end
+            end
+            imgui.SameLine();
+            imgui.TextDisabled(('into %s'):format(ed.view or ((ctx.char_name() ~= '' and ctx.char_name() or 'you'))));
+        end
+        -- Delete exports ------------------------------------------------------
+        if (ed.imp_file ~= nil) then
+            if (not ed.confirm_del_exp) then
+                if (imgui.Button('Delete this file')) then ed.confirm_del_exp, ed.confirm_del_all = true, false; end
+            else
+                if (imgui.Button(('Yes, delete %s##xm_del_exp_yes'):format(ed.imp_file))) then
+                    ctx.delete_export(ed.imp_file);
+                    ed.confirm_del_exp = false;
+                    ed.imp_file, ed.imp_data, ed.imp_book = nil, nil, nil;
+                    ed.imp_files = ctx.list_exports();
+                end
+                imgui.SameLine();
+                if (imgui.Button('Cancel##xm_del_exp_no')) then ed.confirm_del_exp = false; end
+            end
+            imgui.SameLine();
+        end
+        if (not ed.confirm_del_all) then
+            if (imgui.Button('Delete all exports')) then ed.confirm_del_all, ed.confirm_del_exp = true, false; end
+        else
+            if (imgui.Button('Yes, delete every file in exports##xm_del_all_yes')) then
+                ctx.delete_export(nil);
+                ed.confirm_del_all = false;
+                ed.imp_file, ed.imp_data, ed.imp_book = nil, nil, nil;
+                ed.imp_files = ctx.list_exports();
+            end
+            imgui.SameLine();
+            if (imgui.Button('Cancel##xm_del_all_no')) then ed.confirm_del_all = false; end
+        end
+        imgui.TextDisabled('To copy to another character or share: Export, then import the .lua file (put shared files in xmacro\\exports).');
+        imgui.Separator();
+
+        -- Export (works for whichever character is picked in the list) ------
+        if (imgui.Button('Export all books')) then
+            ctx.export(nil, D(), ed.view);
+            ed.imp_files = ctx.list_exports();
+        end
+        if (ed.book ~= nil) then
+            imgui.SameLine();
+            if (imgui.Button('Export this book')) then
+                ctx.export(ed.book, D(), ed.view);
+                ed.imp_files = ctx.list_exports();
+            end
+        end
+        imgui.SameLine();
+        local who = ed.view or ((ctx.char_name() ~= '') and ctx.char_name() or nil);
+        imgui.TextDisabled(('Saves %s books as a readable .txt and a .lua copy in the xmacro\\exports folder.'):format(who and (who .. '\'s') or 'your'));
+
+        if (is_current()) then
+
+            -- Write to the game's own macro list (backup first).
+            if (not ed.confirm_game) then
+                if (imgui.Button('Export to in-game macros')) then ed.confirm_game = true; end
+            else
+                if (imgui.Button('Yes, back up and overwrite my in-game macros')) then
+                    ed.confirm_game = false;
+                    ctx.game_export(nil);
+                end
+                imgui.SameLine();
+                if (imgui.Button('Cancel##xm_cancel_game')) then ed.confirm_game = false; end
+            end
+            imgui.SameLine();
+            if (imgui.Button('Restore in-game backup')) then ctx.game_restore(nil); end
+            imgui.TextDisabled('Macros over 6 lines or 60 characters a line are skipped and listed in xmacro\\logs. Names over 8 letters are shortened.');
+
+            imgui.Separator();
+
+            -- Import -----------------------------------------------------------
+            if (imgui.Button('Import my game macros')) then ctx.import(nil, true); end
+            imgui.TextDisabled('Replaces books with the same name and puts them in the game\'s order.');
+            imgui.TextDisabled('Your game macro files are only read, never changed.');
+            imgui.TextDisabled('In game macros are only updated after a logoff and log back in to a character.');
+            if (ed.choices ~= nil and #ed.choices > 0) then
+                imgui.Text('More than one character folder was found. Pick yours:');
+                for i, c in ipairs(ed.choices) do
+                    imgui.PushID(('xm_choice_%d'):format(i));
+                    local clicked = imgui.Button(c.name);
+                    imgui.PopID();
+                    if (clicked) then
+                        ed.choices = nil;
+                        ctx.import(c.path);
+                        break;
+                    end
+                    if (c.titles ~= nil and c.titles ~= '') then
+                        imgui.SameLine();
+                        imgui.TextDisabled(c.titles);
+                    end
+                end
+            end
+        else
+            imgui.TextDisabled('Exporting to or importing from your in-game macros works on the logged-in character. Pick it in the Character list to use them.');
+        end
+    end
+    imgui.End();
+end
+
+return editor;

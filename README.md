@@ -1,0 +1,113 @@
+# xmacro
+
+An Ashita v4 addon that takes over the Ctrl+1..0 and Alt+1..0 macro keys so each macro can have as many lines as you want.
+
+## Files
+
+Copy the whole `xmacro` folder: `xmacro.lua`, `editor.lua`, `storage.lua`, `gamefiles.lua` and the `macros` folder.
+
+## Install
+
+1. Copy the `xmacro` folder into your HorizonXI Ashita `addons` folder, so you have `...\HorizonXI\Game\addons\xmacro\xmacro.lua`.
+2. In game type `/addon load xmacro`. To load it every time, add `/addon load xmacro` to your Ashita startup script (`scripts\default.txt`).
+3. Type `/xm import` to copy your game macros over, then `/xmacro` to open the editor.
+
+## How it works
+
+Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first set of the pair on top and the second below (sets 1-2, 3-4, and so on). The macro bar works like it does on a controller: once it opens, it stays open until you pick a macro or cancel.
+
+**Keyboard**
+- Tap Ctrl or Alt to open that bar. Then press 1-0 to run a macro, or use the arrow keys and Enter. Esc closes it.
+- Tapping the same key again closes the bar, and tapping the other one switches to it.
+- Holding Ctrl or Alt and pressing 1-0 still runs the macro straight away, like before.
+- Hold Ctrl or Alt and press Up/Down to move two sets at a time (Up = back, Down = forward), Left/Right to move along the row, and Enter to run the highlighted macro. You stay on the same position when the set changes.
+
+**Xbox controller**
+- LB opens the Ctrl bar and RB opens the Alt bar. Pressing the same bumper again closes it.
+- D-pad left/right moves along the row, up/down moves between the two sets shown. A runs the macro and B closes.
+- Hold LB or RB and press D-pad Up/Down to move two sets at a time (Up = back, Down = forward). D-pad Left/Right moves along the row while holding. X and Y also move two sets back or forward while the bar is open.
+- The bar remembers the last macro you were on for each row, even after a reload.
+- Both XInput and DirectInput controller modes work. To leave the controller alone, put `controller = false` in your macro file.
+
+**Everything else**
+- The game's own macro popup is hidden, and its old macros can't fire. `/xm palette` brings the game's popup back.
+- Lines run in order. `/wait N` on its own line, or `<wait N>` at the end of a line, pauses like the game does.
+- Pressing another macro while one is still waiting cancels the first, like the game.
+- Books are named groups (one per job works well), each with sets 1-10. Your last book and set are remembered.
+- With `jobs = { WHM = 'whm' }` in your file, changing job switches book for you.
+
+## Editor (`/xmacro`)
+
+- The **Character** list at the top shows every character that has an xmacro file. Pick one to view or edit their macros (changes save to their file). If that character has a book with the same name as the one you were looking at (for example BST), the editor stays on that book and set. Export to a file and import from a file work on whichever character is picked. Importing or exporting your in-game macros only works for the character you're logged in as.
+- The bar and the editor are hidden at the character select screen.
+
+- Pick a book, the Ctrl or Alt bar, and a pair of sets (1-2, 3-4, ...). Like the in-game bar, the first set of the pair is the top row and the second the bottom row. Click a slot to edit it.
+- Type a name and as many lines as you want, then press **Save macro**.
+- The delete buttons sit right under the slots: **Delete selected macro** empties the slot you picked, and **Delete all macros in set N** empties that whole set (Ctrl and Alt) after you confirm.
+- **New book** and **Rename book** use the box next to the book list. **Delete selected book** and **Delete all books** sit next to the book list and ask you to confirm first. Books stay in the order they were made or imported. `/xm book 3` picks the 3rd book in that order.
+- Tick "Switch to this book when I change to JOB" to link a book to your current job.
+- **Test** runs what is in the box without saving. **Copy** and **Paste** copy a macro from one slot to another.
+- The editor saves to `macros\<CharacterName>.lua`. If you had written that file by hand, the first save keeps a `.bak` copy of it.
+
+## Exporting
+
+**Export all books** or **Export this book** in the editor (or `/xm export`, `/xm export WHM`) writes two files to `addons\xmacro\exports\`: a readable `.txt` listing every macro, and a `.lua` copy in xmacro's own format that you can keep as a backup or copy into `macros\<CharacterName>.lua` to load it.
+
+Exports use plain book names (one book per job name, such as "BST"), so when you import the file it replaces the matching book, because **Replace books with the same name** is ticked by default.
+
+To clean up, pick a file in the **File** list and press **Delete this file** (removes its .lua and matching .txt), or press **Delete all exports** to empty the exports folder. Both ask you to confirm first.
+
+## Copying books between characters and sharing them
+
+1. On the character that has the books, press **Export all books** or **Export this book**. That makes a `.lua` file in `addons\xmacro\exports\`.
+2. To share with someone, send them that `.lua` file. They put it in their own `addons\xmacro\exports\` folder.
+3. In the editor, under **Import from a file**, pick the file, then press **Import all books** or pick a book and press **Import this book**.
+
+Books go into the character picked in the **Character** list, so you can copy books to another character without logging in on it. If a book with the same name is already there, it is replaced, because **Replace books with the same name** is ticked by default. Untick it to add the import as "Name (2)" instead. Import files only hold data and can't run anything.
+
+## Sending xmacro's macros to the in-game list
+
+**Export to in-game macros** in the editor (or `/xm gameexport`) writes your xmacro books into the game's own macro list, in xmacro's book order.
+
+- First it copies every game macro file to `addons\xmacro\backups\<folder>_<date>\` and checks each copy. If the backup fails, nothing is changed.
+- **Restore in-game backup** (or `/xm gamerestore`) puts the newest backup back exactly as it was.
+- The game holds 6 lines per macro, 60 characters per line, 8-letter names and 40 books. Macros with more lines or longer lines are not exported: the game keeps what it already had in that slot, and each one is listed (with its full text) in `addons\xmacro\logs\gameexport_<date>.log`. Names over 8 letters are shortened and listed there too. Your xmacro macros are never changed.
+- Log out to the character screen and back in so the game loads them. Don't use the game's own macro editor before that.
+
+## Copying your game macros
+
+`/xm import` (or the **Import my game macros** button) reads the game's macro files in `FINAL FANTASY XI\USER\<your folder>` and copies in all of the game's books (empty ones too, so the list matches the game), using the book names from the game. The game files are only read, never changed. Books keep the game's order. A game book replaces the xmacro book with the same name, so there is only ever one book per name (no "BST (game)" copies). Older "(game)" copies are removed when the addon loads your file. If more than one character folder is found, the editor lists them so you can pick yours. Autotranslate phrases are copied as they are and should work, but check one or two.
+
+## Commands (`/xm` or `/xmacro`)
+
+| Command | What it does |
+|---|---|
+| `/xmacro` or `/xm` | Open the macro editor |
+| `/xm import` | Copy your game macros into xmacro |
+| `/xm export [book]` | Export all books, or one book, to the exports folder |
+| `/xm delexport <file>` / `/xm delexport all` | Delete one export (its .lua and .txt) or every file in the exports folder |
+| `/xm gameexport` | Back up the game's macros, then write xmacro's books into them |
+| `/xm gamerestore` | Put the newest backup of the game's macros back |
+| `/xm status` | Show book and set |
+| `/xm book whm` | Switch book |
+| `/xm set 3` | Switch to set 3 of the current book |
+| `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
+| `/xm next` / `/xm prev` | Next / previous set |
+| `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
+| `/xm list` | Print the macros in the current set |
+| `/xm stop` | Stop a running macro |
+| `/xm reload` | Reload your macro file |
+| `/xm overlay` | Turn the Ctrl/Alt bar on or off |
+| `/xm palette` | Hide or show the game's own Ctrl/Alt macro popup |
+| `/xm off` / `/xm on` | Give Ctrl/Alt + 1-0 back to the game / take them again |
+
+To switch sets with keys like the game, bind them yourself, for example `/bind ^up /xm prev` and `/bind ^down /xm next`.
+
+## Notes
+
+- While the popup is hidden, the game doesn't see Ctrl or Alt at all, so any other in-game Ctrl/Alt shortcut stops working too. Ashita's own `/bind` keys (like Ctrl+V paste) should still work, since Ashita reads those separately.
+- `/addon unload xmacro` gives everything back to the game.
+
+## Themes
+
+Pick a colour theme from the **Theme** list at the top of the editor, or type `/xm theme <name>`. The theme colours both the macro bar and the editor window. Themes: Classic (the game's blue, with the editor in Ashita's normal style), Midnight, Crimson, Forest, Royal, Desert, Ocean and Slate. Your choice is saved in `addons\xmacro\settings.txt` and used for every character.

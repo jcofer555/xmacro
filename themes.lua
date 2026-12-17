@@ -1,0 +1,174 @@
+--[[
+* xmacro - colour themes for the macro bar and the /xmacro editor.
+*
+* Each theme has bar colours (RGB 0-255, plus alpha 0-1) and, except
+* Classic, editor window colours. Classic looks like the game's own macro
+* palette and leaves the editor in Ashita's normal style.
+--]]
+
+require('common');
+local imgui = require('imgui');
+
+local themes = {};
+
+-- Order shown in the editor's Theme list.
+themes.names = { 'Classic', 'Midnight', 'Crimson', 'Forest', 'Royal', 'Desert', 'Ocean', 'Slate' };
+
+-- Bar: box = normal box gradient (top, bottom); sel = selected box gradient;
+-- edge = outer frame; inner = inner frame line; text/dim/hint = text colours.
+-- Editor: accent colours for windows, buttons and inputs (nil = Ashita's style).
+themes.list = {
+    Classic = {
+        box = { { 34, 48, 104, 0.92 }, { 10, 16, 44, 0.92 } },
+        sel = { { 150, 95, 40, 0.95 }, { 70, 40, 15, 0.95 } },
+        edge = { 20, 24, 40, 1.0 }, inner = { 125, 140, 180, 1.0 },
+        text = { 240, 240, 240, 1.0 }, dim = { 150, 155, 170, 1.0 }, hint = { 165, 170, 190, 1.0 },
+        editor = nil,
+    },
+    Midnight = {
+        box = { { 40, 40, 46, 0.94 }, { 14, 14, 18, 0.94 } },
+        sel = { { 90, 90, 110, 0.96 }, { 40, 40, 55, 0.96 } },
+        edge = { 0, 0, 0, 1.0 }, inner = { 95, 95, 110, 1.0 },
+        text = { 235, 235, 240, 1.0 }, dim = { 130, 130, 140, 1.0 }, hint = { 150, 150, 165, 1.0 },
+        editor = { bg = { 18, 18, 22 }, frame = { 38, 38, 46 }, button = { 55, 55, 68 }, accent = { 110, 110, 140 }, text = { 230, 230, 235 } },
+    },
+    Crimson = {
+        box = { { 110, 28, 34, 0.92 }, { 40, 8, 12, 0.92 } },
+        sel = { { 210, 160, 60, 0.95 }, { 110, 70, 20, 0.95 } },
+        edge = { 30, 8, 10, 1.0 }, inner = { 200, 120, 120, 1.0 },
+        text = { 250, 238, 235, 1.0 }, dim = { 175, 140, 140, 1.0 }, hint = { 200, 165, 160, 1.0 },
+        editor = { bg = { 30, 12, 14 }, frame = { 70, 22, 28 }, button = { 120, 32, 40 }, accent = { 190, 60, 70 }, text = { 245, 235, 232 } },
+    },
+    Forest = {
+        box = { { 36, 92, 52, 0.92 }, { 10, 34, 18, 0.92 } },
+        sel = { { 170, 150, 60, 0.95 }, { 85, 70, 20, 0.95 } },
+        edge = { 10, 26, 14, 1.0 }, inner = { 130, 180, 135, 1.0 },
+        text = { 236, 246, 236, 1.0 }, dim = { 140, 165, 145, 1.0 }, hint = { 160, 190, 165, 1.0 },
+        editor = { bg = { 14, 28, 18 }, frame = { 28, 62, 38 }, button = { 40, 96, 56 }, accent = { 70, 150, 90 }, text = { 232, 244, 232 } },
+    },
+    Royal = {
+        box = { { 78, 44, 120, 0.92 }, { 28, 12, 50, 0.92 } },
+        sel = { { 200, 165, 70, 0.95 }, { 105, 80, 25, 0.95 } },
+        edge = { 20, 8, 34, 1.0 }, inner = { 170, 145, 210, 1.0 },
+        text = { 245, 238, 252, 1.0 }, dim = { 160, 145, 180, 1.0 }, hint = { 185, 170, 210, 1.0 },
+        editor = { bg = { 24, 14, 36 }, frame = { 52, 30, 82 }, button = { 84, 48, 128 }, accent = { 135, 90, 195 }, text = { 242, 236, 250 } },
+    },
+    Desert = {
+        box = { { 150, 115, 60, 0.92 }, { 70, 48, 20, 0.92 } },
+        sel = { { 60, 120, 140, 0.95 }, { 20, 55, 70, 0.95 } },
+        edge = { 45, 30, 10, 1.0 }, inner = { 225, 195, 140, 1.0 },
+        text = { 255, 248, 232, 1.0 }, dim = { 200, 180, 145, 1.0 }, hint = { 225, 205, 165, 1.0 },
+        editor = { bg = { 44, 32, 18 }, frame = { 92, 68, 36 }, button = { 140, 104, 52 }, accent = { 200, 150, 75 }, text = { 252, 244, 228 } },
+    },
+    Ocean = {
+        box = { { 24, 100, 120, 0.92 }, { 6, 36, 50, 0.92 } },
+        sel = { { 230, 140, 80, 0.95 }, { 120, 60, 25, 0.95 } },
+        edge = { 4, 24, 32, 1.0 }, inner = { 120, 200, 215, 1.0 },
+        text = { 232, 250, 252, 1.0 }, dim = { 135, 175, 185, 1.0 }, hint = { 155, 200, 210, 1.0 },
+        editor = { bg = { 10, 30, 38 }, frame = { 20, 66, 80 }, button = { 26, 104, 124 }, accent = { 50, 165, 190 }, text = { 228, 248, 250 } },
+    },
+    Slate = {
+        box = { { 92, 100, 112, 0.92 }, { 44, 50, 60, 0.92 } },
+        sel = { { 70, 140, 210, 0.95 }, { 25, 70, 120, 0.95 } },
+        edge = { 22, 26, 32, 1.0 }, inner = { 175, 185, 200, 1.0 },
+        text = { 245, 247, 250, 1.0 }, dim = { 165, 172, 182, 1.0 }, hint = { 190, 196, 206, 1.0 },
+        editor = { bg = { 34, 38, 46 }, frame = { 60, 66, 78 }, button = { 80, 88, 104 }, accent = { 70, 130, 200 }, text = { 238, 241, 246 } },
+    },
+};
+
+themes.current = 'Classic';
+
+local function settings_path()
+    return ('%s\\settings.txt'):format(addon.path);
+end
+
+-- Finds a theme by name, ignoring upper/lower case.
+function themes.find(name)
+    if (name == nil) then return nil; end
+    for _, n in ipairs(themes.names) do
+        if (n:lower() == tostring(name):lower()) then return n; end
+    end
+    return nil;
+end
+
+function themes.get()
+    return themes.list[themes.current] or themes.list.Classic;
+end
+
+function themes.load()
+    local f = io.open(settings_path(), 'r');
+    if (f == nil) then return; end
+    for line in f:lines() do
+        local v = line:match('^theme=(.+)$');
+        if (v ~= nil and themes.find(v) ~= nil) then themes.current = themes.find(v); end
+    end
+    f:close();
+end
+
+function themes.save()
+    local f = io.open(settings_path(), 'w');
+    if (f == nil) then return; end
+    f:write(('theme=%s\n'):format(themes.current));
+    f:close();
+end
+
+-- Sets and saves a theme. Returns the theme's name, or nil if not found.
+function themes.set(name)
+    local n = themes.find(name);
+    if (n == nil) then return nil; end
+    themes.current = n;
+    themes.save();
+    return n;
+end
+
+-- Colour as a packed U32 for draw lists.
+function themes.u32(c, alpha_scale)
+    return imgui.GetColorU32({ c[1] / 255, c[2] / 255, c[3] / 255, (c[4] or 1.0) * (alpha_scale or 1.0) });
+end
+
+-- Editor colours: push before the editor's Begin, pop after its End.
+local pushed = 0;
+
+local function mix(c, k, a)
+    -- k > 1 lightens, k < 1 darkens.
+    local function ch(x) return math.max(0, math.min(255, x * k)) / 255; end
+    return { ch(c[1]), ch(c[2]), ch(c[3]), a or 1.0 };
+end
+
+function themes.push()
+    pushed = 0;
+    local e = themes.get().editor;
+    if (e == nil) then return; end
+    local function p(id, col)
+        if (id ~= nil) then
+            imgui.PushStyleColor(id, col);
+            pushed = pushed + 1;
+        end
+    end
+    p(ImGuiCol_WindowBg,         mix(e.bg, 1.0, 0.96));
+    p(ImGuiCol_PopupBg,          mix(e.bg, 1.1, 0.98));
+    p(ImGuiCol_TitleBg,          mix(e.button, 0.7));
+    p(ImGuiCol_TitleBgActive,    mix(e.button, 1.0));
+    p(ImGuiCol_TitleBgCollapsed, mix(e.button, 0.6));
+    p(ImGuiCol_FrameBg,          mix(e.frame, 1.0));
+    p(ImGuiCol_FrameBgHovered,   mix(e.frame, 1.3));
+    p(ImGuiCol_FrameBgActive,    mix(e.frame, 1.6));
+    p(ImGuiCol_Button,           mix(e.button, 1.0));
+    p(ImGuiCol_ButtonHovered,    mix(e.accent, 1.0));
+    p(ImGuiCol_ButtonActive,     mix(e.accent, 1.25));
+    p(ImGuiCol_Header,           mix(e.button, 1.0));
+    p(ImGuiCol_HeaderHovered,    mix(e.accent, 1.0));
+    p(ImGuiCol_HeaderActive,     mix(e.accent, 1.25));
+    p(ImGuiCol_CheckMark,        mix(e.accent, 1.5));
+    p(ImGuiCol_SliderGrab,       mix(e.accent, 1.2));
+    p(ImGuiCol_Separator,        mix(e.accent, 0.8));
+    p(ImGuiCol_Border,           mix(e.accent, 0.7));
+    p(ImGuiCol_Text,             mix(e.text, 1.0));
+end
+
+function themes.pop()
+    if (pushed > 0) then imgui.PopStyleColor(pushed); end
+    pushed = 0;
+end
+
+return themes;
