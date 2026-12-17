@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.2';
+addon.version = '5.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -697,31 +697,36 @@ local function macro_action(m)
     return nil;
 end
 
--- Colours: the stronger the skillchain, the warmer the dot.
+-- Colours: red = weakest chain, then yellow, green; a gold ring for
+-- Light II / Darkness II. The level number is drawn in the dot.
 local SC_COLORS = {
-    [1] = { 200, 205, 215 },   -- level 1: grey-white
-    [2] = { 90, 220, 110 },    -- level 2: green
-    [3] = { 255, 200, 40 },    -- level 3 (Light / Darkness): gold
-    [4] = { 255, 120, 40 },    -- Light II / Darkness II: orange
+    [1] = { 235, 70, 60 },     -- level 1: red
+    [2] = { 250, 210, 40 },    -- level 2: yellow
+    [3] = { 60, 220, 90 },     -- level 3 (Light / Darkness): green
+    [4] = { 60, 220, 90 },     -- Light II / Darkness II: green with a gold ring
 };
-local MB_COLOR = { 70, 200, 255 }; -- magic burst: blue diamond
+local MB_COLOR = { 200, 90, 255 }; -- magic burst: purple diamond
 
 local function draw_marker(dl, x, y, kind, level)
     local ok = pcall(function ()
-        local black = rgba(0, 0, 0, 0.9);
+        local black = rgba(0, 0, 0, 0.95);
         if (kind == 'ws') then
             local c = SC_COLORS[level] or SC_COLORS[1];
-            dl:AddCircleFilled({ x, y }, 6, rgba(c[1], c[2], c[3], 1.0));
-            dl:AddCircle({ x, y }, 6, black);
+            dl:AddCircleFilled({ x, y }, 8, rgba(c[1], c[2], c[3], 1.0));
+            dl:AddCircle({ x, y }, 8, black, 0, 1.5);
+            if (level >= 4) then dl:AddCircle({ x, y }, 10, rgba(255, 200, 40, 1.0), 0, 2.0); end
+            local t = tostring(math.min(level, 3));
+            local tw, th = imgui.CalcTextSize(t);
+            dl:AddText({ x - tw / 2, y - th / 2 }, black, t);
         else
             local c = MB_COLOR;
-            dl:AddQuadFilled({ x, y - 7 }, { x + 7, y }, { x, y + 7 }, { x - 7, y }, rgba(c[1], c[2], c[3], 1.0));
-            dl:AddQuad({ x, y - 7 }, { x + 7, y }, { x, y + 7 }, { x - 7, y }, black);
+            dl:AddQuadFilled({ x, y - 8 }, { x + 8, y }, { x, y + 8 }, { x - 8, y }, rgba(c[1], c[2], c[3], 1.0));
+            dl:AddQuad({ x, y - 8 }, { x + 8, y }, { x, y + 8 }, { x - 8, y }, black);
         end
     end);
     if (not ok) then
         local c = (kind == 'ws') and (SC_COLORS[level] or SC_COLORS[1]) or MB_COLOR;
-        dl:AddRectFilled({ x - 5, y - 5 }, { x + 5, y + 5 }, rgba(c[1], c[2], c[3], 1.0), 2.0);
+        dl:AddRectFilled({ x - 6, y - 6 }, { x + 6, y + 6 }, rgba(c[1], c[2], c[3], 1.0), 2.0);
     end
 end
 
@@ -795,9 +800,9 @@ local function draw_overlay()
                         local kind, aname = macro_action(m);
                         if (kind == 'ws') then
                             local chain, lvl = sc.ws_marker(tid, aname);
-                            if (chain ~= nil) then draw_marker(dl, sx + slot_w - 10, sy + 10, 'ws', lvl); end
+                            if (chain ~= nil) then draw_marker(dl, sx + slot_w - 12, sy + 12, 'ws', lvl); end
                         elseif (kind == 'ma') then
-                            if (sc.mb_marker(tid, aname) ~= nil) then draw_marker(dl, sx + slot_w - 10, sy + 10, 'ma'); end
+                            if (sc.mb_marker(tid, aname) ~= nil) then draw_marker(dl, sx + slot_w - 12, sy + 12, 'ma'); end
                         end
                     end
                 end

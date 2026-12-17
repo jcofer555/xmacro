@@ -71,12 +71,11 @@ While the editor is open, the controller drives it (the macro bar stays closed).
 
 While the bar is open, xmacro watches the weapon skills that land on your current target and marks the macros that would do something with them:
 
-- **Round dot on a weapon skill macro** (`/ws`, or a blood pact in a `/pet` macro): using it now would close a skillchain. The colour says how strong it is:
-  - grey-white: level 1 (one element)
-  - green: level 2 (Fusion, Fragmentation, Gravitation, Distortion)
-  - gold: level 3 (Light, Darkness)
-  - orange: Light II / Darkness II (Light on Light, Darkness on Darkness)
-- **Blue diamond on a spell macro** (`/ma`, elemental ninjutsu): a skillchain just happened and this spell's element would magic burst it.
+- **Round dot on a weapon skill macro** (`/ws`, or a blood pact in a `/pet` macro): using it now would close a skillchain. The dot shows the level number, and its colour says how strong it is:
+  - red **1**: level 1 (one element)
+  - yellow **2**: level 2 (Fusion, Fragmentation, Gravitation, Distortion)
+  - green **3**: level 3 (Light, Darkness); with a gold ring for Light II / Darkness II
+- **Purple diamond on a spell macro** (`/ma`, elemental ninjutsu): a skillchain just happened and this spell's element would magic burst it.
 - The header shows what the target is resonating with, or which elements can burst, and how many seconds are left.
 
 The macro's first `/ws` or `/ma` line is the one that counts. Timings follow the HorizonXI wiki: a chain can be closed for about 6 seconds after a weapon skill, and a burst lands for about 8 seconds after a skillchain. Weapon skill attributes come from the HorizonXI wiki's skillchain list. Only weapon skills that you or other players use are tracked, not blood pacts used as the opener. Turn the markers off or on with `/xm markers off|on`.
