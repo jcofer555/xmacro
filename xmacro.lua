@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '4.8';
+addon.version = '4.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -887,7 +887,7 @@ end);
 -- Controller
 ----------------------------------------------------------------------------
 
--- Holding Left/Right on the D-pad keeps moving, like the game's palette:
+-- Holding the D-pad keeps moving, like the game's palette:
 -- one step at once, then after a short pause it repeats quickly.
 local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
 local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
@@ -906,7 +906,7 @@ local function pad_repeat_tick()
     end
     if (not palette.open) then pad_repeat = nil; return; end
     if (now >= pad_repeat.next) then
-        move_sel(pad_repeat.name == 'Left' and 'left' or 'right');
+        move_sel(pad_repeat.name:lower());
         pad_repeat.next = now + PAD_REPEAT_RATE;
     end
 end
@@ -937,7 +937,7 @@ local function pad_button(name, down)
 
     -- With the editor focused (and the bar closed), the controller works the editor.
     if (not palette.open and editor.wants_pad() and editor.pad(name)) then
-        if (name == 'Left' or name == 'Right') then
+        if (name == 'Left' or name == 'Right' or name == 'Up' or name == 'Down') then
             pad_repeat = { name = name, next = os.clock() + PAD_REPEAT_DELAY, editor = true };
         end
         palette.blocked[name] = true;
@@ -962,10 +962,8 @@ local function pad_button(name, down)
         if (holding ~= nil) then holding.used = true; end
         if     (name == 'A')     then fire(palette.row, palette.sel); handled = true;
         elseif (name == 'B')     then close_palette(); handled = true;
-        elseif (name == 'Up')    then move_sel('up'); handled = true;
-        elseif (name == 'Down')  then move_sel('down'); handled = true;
-        elseif (name == 'Left' or name == 'Right') then
-            move_sel(name == 'Left' and 'left' or 'right');
+        elseif (name == 'Up' or name == 'Down' or name == 'Left' or name == 'Right') then
+            move_sel(name:lower());
             pad_repeat = { name = name, next = os.clock() + PAD_REPEAT_DELAY };
             handled = true;
         elseif (name == 'X')     then change_set(-1); handled = true;
