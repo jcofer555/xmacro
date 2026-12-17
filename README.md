@@ -34,7 +34,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - Lines run in order. `/wait N` on its own line, or `<wait N>` at the end of a line, pauses like the game does.
 - Pressing another macro while one is still waiting cancels the first, like the game.
 - Chat lines (say, party, linkshell, tell, shout, yell, emote, or a line with no `/`) are sent at least 1.2 seconds apart, so the game doesn't drop the second one. Other lines aren't slowed down. Change the gap with `/xm chatdelay 1.5` (0 turns it off). It's saved per character.
-- Automatic waits: after `/item`, `/ja`, `/pet` or `/ws`, the game ignores your next action for a moment, so xmacro waits before the next action line (`/item`, `/ja`, `/pet`, `/ws`, `/ma`, `/ra`, `/heal`, `/attack` and similar). The defaults are `/item` 2s, `/ja` 1.5s, `/pet` 1.2s and `/ws` 2s. So `/item "Ginger Cookie" <me>` then `/heal` needs no `/wait`. Chat, `/equip` and other lines don't wait. If you put your own wait in between, only the missing time is added. Spells and ranged attacks get no automatic wait, because their time depends on the spell or your gear, so keep your own waits after those. `/xm autowait` shows the times, `/xm autowait item 2.5` changes one, and `/xm autowait off` turns them off. These settings are saved per character.
+- Automatic waits: after `/item`, `/ja`, `/pet` or `/ws`, the game ignores your next action for a moment, so xmacro waits before the next action line (`/item`, `/ja`, `/pet`, `/ws`, `/ma`, `/ra`, `/heal`, `/attack` and similar). The defaults are `/item` 2s, `/ja` 1.5s, `/pet` 1.2s and `/ws` 2s. So `/item "Ginger Cookie" <me>` then `/heal` needs no `/wait`. Chat and other lines don't wait. `/equip` lines wait for the action before them (so ammo isn't taken off before Call Beast has used it), and the next `/ja`, `/pet` or `/item` waits 1s after an `/equip` so the new gear is on (`/xm autowait equip 1.5` to change it). Spells and weapon skills don't wait after `/equip`, so gear swaps stay quick. If you put your own wait in between, only the missing time is added. Spells and ranged attacks get no automatic wait, because their time depends on the spell or your gear, so keep your own waits after those. `/xm autowait` shows the times, `/xm autowait item 2.5` changes one, and `/xm autowait off` turns them off. These settings are saved per character.
 - Books are named groups (one per job works well), each with sets 1-10. Your last book and set are remembered.
 - With `jobs = { WHM = 'whm' }` in your file, changing job switches book for you.
 
@@ -131,7 +131,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
-| `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws) |
+| `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws, equip) |
 | `/xm list` | Print the macros in the current set |
 | `/xm stop` | Stop a running macro |
 | `/xm reload` | Reload your macro file |

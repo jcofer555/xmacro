@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.4';
+addon.version = '5.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -252,7 +252,7 @@ end
 -- (only if your own /wait or <wait> between them is shorter).
 -- Spells and ranged attacks are not included: their time depends on the spell
 -- or your gear, so keep your own waits for those.
-local AUTO_WAIT_DEFAULTS = { item = 2.0, ja = 1.5, pet = 1.2, ws = 2.0 };
+local AUTO_WAIT_DEFAULTS = { item = 2.0, ja = 1.5, pet = 1.2, ws = 2.0, equip = 1.0 };
 
 local ACTION_KIND = {
     ['/item'] = 'item', ['/i'] = 'item',
@@ -263,6 +263,7 @@ local ACTION_KIND = {
     ['/ninjutsu'] = 'action', ['/nin'] = 'action',
     ['/ra'] = 'action', ['/range'] = 'action', ['/shoot'] = 'action', ['/throw'] = 'action',
     ['/heal'] = 'action', ['/attack'] = 'action', ['/engage'] = 'action',
+    ['/equip'] = 'equip', ['/equipset'] = 'equip',
 };
 
 local function action_kind(cmd)
@@ -278,15 +279,29 @@ end
 
 -- Adds the automatic waits to a built queue.
 local function add_auto_waits(q)
-    local out, pending = {}, 0;
+    -- /equip waits for the action before it (so ammo isn't taken off before
+    -- Call Beast uses it), and the next /ja, /pet or /item waits for the gear
+    -- to change (so Call Beast sees the new ammo). Several /equip lines in a
+    -- row don't wait for each other.
+    local out, pending, pending_equip = {}, 0, 0;
     for _, step in ipairs(q) do
         if (step.wait ~= nil) then
             pending = math.max(0, pending - step.wait);
+            pending_equip = math.max(0, pending_equip - step.wait);
         else
             local kind = action_kind(step.cmd);
-            if (kind ~= nil) then
+            if (kind == 'equip') then
                 if (pending > 0) then out[#out + 1] = { wait = pending, auto = true }; end
-                pending = auto_wait_for(kind);
+                pending = 0;
+                pending_equip = auto_wait_for('equip');
+            elseif (kind ~= nil) then
+                -- Only abilities and items wait for gear (Call Beast needs the
+                -- broth equipped); spells and weapon skills go right away so
+                -- gear swaps before them stay quick.
+                local eq = (kind == 'ja' or kind == 'pet' or kind == 'item') and pending_equip or 0;
+                local w = math.max(pending, eq);
+                if (w > 0) then out[#out + 1] = { wait = w, auto = true }; end
+                pending, pending_equip = auto_wait_for(kind), 0;
             end
         end
         out[#out + 1] = step;
@@ -1731,12 +1746,12 @@ ashita.events.register('command', 'xmacro_command', function (e)
             xm.data.auto_waits[a3] = n;
             save_macros();
         elseif (a3 ~= nil) then
-            err('Use /xm autowait on, off, or item/ja/pet/ws <seconds>.');
+            err('Use /xm autowait on, off, or item/ja/pet/ws/equip <seconds>.');
             return;
         end
-        msg(('Automatic waits %s: after /item %.1fs, /ja %.1fs, /pet %.1fs, /ws %.1fs.'):fmt(
+        msg(('Automatic waits %s: after /item %.1fs, /ja %.1fs, /pet %.1fs, /ws %.1fs, /equip %.1fs.'):fmt(
             (xm.data.auto_wait == false) and 'OFF' or 'on',
-            auto_wait_for('item', true), auto_wait_for('ja', true), auto_wait_for('pet', true), auto_wait_for('ws', true)));
+            auto_wait_for('item', true), auto_wait_for('ja', true), auto_wait_for('pet', true), auto_wait_for('ws', true), auto_wait_for('equip', true)));
         return;
     end
 
