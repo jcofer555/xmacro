@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '3.5';
+addon.version = '3.6';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -241,6 +241,53 @@ end
 -- Turns the macro lines into a queue of { cmd = '...' } and { wait = n } steps.
 -- Supports a line that is just "/wait N" and a trailing "<wait N>" on any line,
 -- the same as the in-game macro editor.
+-- Automatic waits: after these actions the game ignores the next action for
+-- a moment, so xmacro waits this many seconds before the next action line
+-- (only if your own /wait or <wait> between them is shorter).
+-- Spells and ranged attacks are not included: their time depends on the spell
+-- or your gear, so keep your own waits for those.
+local AUTO_WAIT_DEFAULTS = { item = 2.0, ja = 1.2, pet = 1.2, ws = 2.0 };
+
+local ACTION_KIND = {
+    ['/item'] = 'item', ['/i'] = 'item',
+    ['/ja'] = 'ja', ['/jobability'] = 'ja',
+    ['/pet'] = 'pet',
+    ['/ws'] = 'ws', ['/weaponskill'] = 'ws',
+    ['/ma'] = 'action', ['/magic'] = 'action', ['/song'] = 'action', ['/so'] = 'action',
+    ['/ninjutsu'] = 'action', ['/nin'] = 'action',
+    ['/ra'] = 'action', ['/range'] = 'action', ['/shoot'] = 'action', ['/throw'] = 'action',
+    ['/heal'] = 'action',
+};
+
+local function action_kind(cmd)
+    local w = cmd:match('^(%S+)');
+    return w and ACTION_KIND[w:lower()] or nil;
+end
+
+local function auto_wait_for(kind, ignore_off)
+    if (not ignore_off and xm.data ~= nil and xm.data.auto_wait == false) then return 0; end
+    local t = xm.data and type(xm.data.auto_waits) == 'table' and tonumber(xm.data.auto_waits[kind]);
+    return t or AUTO_WAIT_DEFAULTS[kind] or 0;
+end
+
+-- Adds the automatic waits to a built queue.
+local function add_auto_waits(q)
+    local out, pending = {}, 0;
+    for _, step in ipairs(q) do
+        if (step.wait ~= nil) then
+            pending = math.max(0, pending - step.wait);
+        else
+            local kind = action_kind(step.cmd);
+            if (kind ~= nil) then
+                if (pending > 0) then out[#out + 1] = { wait = pending, auto = true }; end
+                pending = auto_wait_for(kind);
+            end
+        end
+        out[#out + 1] = step;
+    end
+    return out;
+end
+
 local function build_queue(lines)
     local q = {};
     for _, raw in ipairs(lines) do
@@ -265,7 +312,7 @@ local function build_queue(lines)
             end
         end
     end
-    return q;
+    return add_auto_waits(q);
 end
 
 local function stop_macro(quiet)
@@ -1408,6 +1455,31 @@ ashita.events.register('command', 'xmacro_command', function (e)
         local n = themes.set(table.concat(args, ' ', 3));
         if (n == nil) then err('No theme called ' .. table.concat(args, ' ', 3) .. '. Themes: ' .. table.concat(themes.names, ', ')); return; end
         msg('Theme: ' .. n);
+        return;
+    end
+
+    -- /xm autowait              show the automatic waits
+    -- /xm autowait on|off       turn them on or off
+    -- /xm autowait item 2.5     change one (item, ja, pet, ws)
+    if (sub == 'autowait' or sub == 'autowaits') then
+        local a3 = args[3] and args[3]:lower() or nil;
+        if (xm.data == nil) then err('No macro file loaded.'); return; end
+        if (a3 == 'on' or a3 == 'off') then
+            xm.data.auto_wait = (a3 == 'on') and nil or false;
+            save_macros();
+        elseif (a3 ~= nil and AUTO_WAIT_DEFAULTS[a3] ~= nil) then
+            local n = tonumber(args[4]);
+            if (n == nil or n < 0 or n > 10) then err('Use /xm autowait ' .. a3 .. ' <0-10>'); return; end
+            xm.data.auto_waits = xm.data.auto_waits or {};
+            xm.data.auto_waits[a3] = n;
+            save_macros();
+        elseif (a3 ~= nil) then
+            err('Use /xm autowait on, off, or item/ja/pet/ws <seconds>.');
+            return;
+        end
+        msg(('Automatic waits %s: after /item %.1fs, /ja %.1fs, /pet %.1fs, /ws %.1fs.'):fmt(
+            (xm.data.auto_wait == false) and 'OFF' or 'on',
+            auto_wait_for('item', true), auto_wait_for('ja', true), auto_wait_for('pet', true), auto_wait_for('ws', true)));
         return;
     end
 

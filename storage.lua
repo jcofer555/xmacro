@@ -112,7 +112,7 @@ function storage.serialize(data)
     w('-- xmacro macro file. Saved by the in-game editor (/xmacro).\n');
     w('-- You can still edit it by hand; type /xm reload after saving.\n');
     w('return {\n');
-    for _, k in ipairs({ 'default_book', 'line_delay', 'chat_delay', 'sets', 'controller', 'overlay', 'bar_scale' }) do
+    for _, k in ipairs({ 'default_book', 'line_delay', 'chat_delay', 'auto_wait', 'sets', 'controller', 'overlay', 'bar_scale' }) do
         if (data[k] ~= nil) then
             w(('    %s = %s,\n'):format(k, val_str(data[k])));
         end
@@ -124,6 +124,14 @@ function storage.serialize(data)
             if (data.game_books[k] and data.books and data.books[k] ~= nil) then
                 w(('        [%s] = true,\n'):format(val_str(k)));
             end
+        end
+        w('    },\n');
+    end
+    -- Your own automatic wait times (seconds after /item, /ja, /pet, /ws).
+    if (type(data.auto_waits) == 'table' and next(data.auto_waits) ~= nil) then
+        w('    auto_waits = {\n');
+        for _, k in ipairs(sorted_keys(data.auto_waits)) do
+            w(('        %s = %s,\n'):format(key_str(k), val_str(data.auto_waits[k])));
         end
         w('    },\n');
     end
