@@ -239,6 +239,29 @@ function editor.refresh()
     reload_slot();
 end
 
+-- Ashita builds differ in BeginChild's third argument: older imgui takes
+-- a bool border, newer imgui (1.90+) takes ImGuiChildFlags. Try each form
+-- until one is accepted. Returns true when a child was begun (EndChild is
+-- then required), false if none worked (the list is drawn inline).
+local child_form = nil;
+local function begin_child(id, height)
+    local forms = {
+        function () return imgui.BeginChild(id, { 0, height }, ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1); end,
+        function () return imgui.BeginChild(id, { 0, height }, true); end,
+        function () return imgui.BeginChild(id, { 0, height }); end,
+    };
+    if (child_form ~= nil) then
+        if (child_form == 0) then return false; end
+        forms[child_form]();
+        return true;
+    end
+    for i, f in ipairs(forms) do
+        if (pcall(f)) then child_form = i; return true; end
+    end
+    child_form = 0;
+    return false;
+end
+
 function editor.draw()
     if (not ed.open[1] or D() == nil) then return; end
     local data = D();
@@ -250,7 +273,9 @@ function editor.draw()
     sync();
 
     imgui.SetNextWindowSize({ 760, 0 }, ImGuiCond_FirstUseEver);
+    local body_err = nil;
     if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_AlwaysAutoResize)) then
+      local body_ok, body_e = pcall(function ()
 
         -- Character -----------------------------------------------------
         local me = ctx.char_name();
@@ -549,8 +574,9 @@ function editor.draw()
                 end
                 imgui.TextDisabled('Click a phrase to copy its {tag}, then press Ctrl+V in the lines box.');
                 local found = ctx.at.search(ed.at_search[1], ed.at_cat, 200);
-                imgui.BeginChild('xm_at_list', { 0, 160 }, true);
+                local in_child = begin_child('xm_at_list', 160);
                 for i, e in ipairs(found) do
+                    if (not in_child and i > 25) then break; end
                     imgui.PushID(('xm_at_%d'):format(i));
                     if (imgui.Selectable(e[1], false)) then
                         local tag = '{' .. e[1] .. '}';
@@ -565,7 +591,7 @@ function editor.draw()
                     imgui.PopID();
                 end
                 if (#found == 0) then imgui.TextDisabled('No phrases match.'); end
-                imgui.EndChild();
+                if (in_child) then imgui.EndChild(); end
             end
         end
 
@@ -700,8 +726,13 @@ function editor.draw()
         else
             imgui.TextDisabled('Exporting to or importing from your in-game macros works on the logged-in character. Pick it in the Character list to use them.');
         end
+      end);
+      if (not body_ok) then body_err = body_e; end
     end
+    -- Always close the window, even after an error, so imgui never
+    -- reports "Missing End()".
     imgui.End();
+    if (body_err ~= nil) then error(body_err, 0); end
 end
 
 return editor;
