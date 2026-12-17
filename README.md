@@ -78,7 +78,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 
 ## Copying your game macros
 
-`/xm import` (or the **Import my game macros** button) reads the game's macro files in `FINAL FANTASY XI\USER\<your folder>` and copies in all of the game's books (empty ones too, so the list matches the game), using the book names from the game. The game files are only read, never changed. Books keep the game's order. A game book replaces the xmacro book with the same name, so there is only ever one book per name (no "BST (game)" copies). Older "(game)" copies are removed when the addon loads your file. If more than one character folder is found, the editor lists them so you can pick yours. Autotranslate phrases are copied as they are and should work, but check one or two.
+`/xm import` (or the **Import my game macros** button) reads the game's macro files in `FINAL FANTASY XI\USER\<your folder>` and copies in all of the game's books (empty ones too, so the list matches the game), using the book names from the game. The game files are only read, never changed. Books keep the game's order. A game book replaces the xmacro book with the same name, so there is only ever one book per name (no "BST (game)" copies). Older "(game)" copies are removed when the addon loads your file. If more than one character folder is found, the editor lists them so you can pick yours. Auto-translate phrases are copied as they are and show in the editor as `{Phrase}` tags (see Auto-translate below).
 
 ## Commands (`/xm` or `/xmacro`)
 
@@ -96,6 +96,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
 | `/xm next` / `/xm prev` | Next / previous set |
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
+| `/xm at <Tab phrase>` | Teach xmacro an auto-translate phrase so you can type it as `{Phrase}` |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws) |
 | `/xm list` | Print the macros in the current set |
@@ -124,3 +125,15 @@ In the editor, **Layout** sets how the macro bar and the editor show your macros
 - **Sets shown** (1-4): how many sets are on screen at once. The set list in the editor pages by the same number (for example 1-3, 4-6...).
 
 While the bar is open, Up/Down moves one row, first inside the set and then to the next set on the page. Holding Ctrl/Alt or a bumper and pressing Up/Down moves a whole page. The layout is saved in `addons\xmacro\settings.txt` and used for every character.
+
+## Auto-translate
+
+The editor shows auto-translate phrases as tags in curly brackets, like `{Provoke}`. Behind each tag xmacro keeps the game's real code, so the macro still sends a real auto-translate phrase. You can move the tag around, delete it or type it again.
+
+To add a new phrase to a macro:
+
+1. In the game's chat line, type `/xm at ` (with the space).
+2. Press **Tab** and pick the phrase from the game's auto-translate menu, the same way you would in chat. Then press **Enter**.
+3. xmacro says `Learned {Phrase}`. Type `{Phrase}` anywhere in a macro line in the editor and press **Save**. Upper or lower case doesn't matter.
+
+Phrases already in your macros, including ones from imported game macros, are learned automatically. Learned phrases are kept in `addons\xmacro\autotranslate.txt` and work for every character. If you save a tag xmacro doesn't know, it says so and keeps the text as you typed it. If Ashita can't name a phrase, its tag looks like `{AT-02020109}`. That still works, so leave it as it is.

@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '3.9';
+addon.version = '4.0';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -40,6 +40,7 @@ local storage = require 'storage';
 local editor  = require 'editor';
 local gamefiles = require 'gamefiles';
 local themes    = require 'themes';
+local at        = require 'at';
 
 ffi.cdef[[
     short __stdcall GetAsyncKeyState(int vKey);
@@ -205,6 +206,10 @@ local function load_macros(quiet)
             end
 
             -- Tidy macros left with leftover zero bytes by older imports.
+            -- Learn the names of any auto-translate phrases in the macros.
+            pcall(at.learn_data, result);
+            at.save();
+
             local fixed = storage.clean(result);
             if (fixed > 0) then
                 storage.save(result, path);
@@ -639,7 +644,7 @@ local function draw_overlay()
         -- Header: selected macro name, then "Macro Set <book> (#set)".
         local sel_m = get_macro(active, sel_slot);
         draw_box(dl, x0, y0, x0 + name_w, y0 + head_h, false);
-        dl:AddText({ x0 + 8, y0 + (head_h - th) / 2 }, white, fit(sel_m and sel_m.name or '', name_w - 16));
+        dl:AddText({ x0 + 8, y0 + (head_h - th) / 2 }, white, fit(sel_m and at.to_tags(sel_m.name) or '', name_w - 16));
         draw_box(dl, x0 + name_w + gap, y0, x0 + total_w, y0 + head_h, false);
         local top = math.min(base + per - 1, max_sets());
         local title = (top > base) and ('%s  Macro Set %s (#%d)   [sets %d-%d]'):fmt(prefix, tostring(xm.book or '-'), xm.set, base, top)
@@ -661,7 +666,7 @@ local function draw_overlay()
                     dl:AddRectFilled({ sx + 2, sy + 2 }, { sx + slot_w - 2, sy + slot_h - 2 }, rgba(0, 0, 0, 0.35), 3.0);
                 end
                 if (m ~= nil) then
-                    dl:AddText({ sx + 7, sy + 4 }, is_active and white or dim, fit(m.name, slot_w - 16));
+                    dl:AddText({ sx + 7, sy + 4 }, is_active and white or dim, fit(at.to_tags(m.name), slot_w - 16));
                 end
                 local h = ('%s%s'):fmt(prefix, KEYS[i]);
                 if (i == 1) then h = ('Set %d  %s'):fmt(set_no, h); end
@@ -1014,6 +1019,8 @@ local function import_game_macros(dir, replace)
     pending_replace = false;
     save_macros();
     editor.refresh();
+    pcall(at.learn_data, xm.data);
+    at.save();
     msg(('Imported %d book(s) from your game macros, replacing books with the same name.'):fmt(count));
 end
 
@@ -1309,6 +1316,7 @@ editor.init({
     game_restore = restore_game,
     job_abbr   = function () return job_abbr(xm.job); end,
     themes     = themes,
+    at         = at,
 });
 
 ----------------------------------------------------------------------------
@@ -1318,6 +1326,7 @@ editor.init({
 ashita.events.register('load', 'xmacro_load', function ()
     ashita.fs.create_dir(macro_dir());
     themes.load();
+    at.load();
 end);
 
 ashita.events.register('unload', 'xmacro_unload', function ()
@@ -1354,6 +1363,23 @@ ashita.events.register('command', 'xmacro_command', function (e)
 
     if (sub == '' or sub == 'edit' or sub == 'editor') then
         editor.toggle();
+        return;
+    end
+
+    -- /xm at <phrase>: type "/xm at ", then pick a phrase with the game's
+    -- Tab auto-translate and press Enter. xmacro learns it, so you can type
+    -- it in the editor as {Phrase}.
+    if (sub == 'at') then
+        local rest = e.command:match('^%S+%s+%S+%s*(.*)$') or '';
+        local found = at.learn_all(rest);
+        at.save();
+        if (#found == 0) then
+            msg(('Type /xm at, then press Tab to pick an auto-translate phrase, then Enter. Known phrases: %d.'):fmt(at.count()));
+            return;
+        end
+        for _, n in ipairs(found) do
+            msg(('Learned {%s}. Type {%s} in a macro to use it.'):fmt(n, n));
+        end
         return;
     end
 

@@ -104,8 +104,11 @@ local function sync()
     if (key == ed.loaded) then return; end
     ed.loaded = key;
     local m = current_macro();
-    ed.name[1]  = m and m.name or '';
-    ed.lines[1] = m and table.concat(m.lines, '\n') or '';
+    -- Auto-translate phrases are shown as {Phrase} tags.
+    ed.name[1]  = m and ctx.at.to_tags(m.name) or '';
+    local shown = {};
+    for i, l in ipairs(m and m.lines or {}) do shown[i] = ctx.at.to_tags(l); end
+    ed.lines[1] = table.concat(shown, '\n');
 end
 
 local function reload_slot()
@@ -113,19 +116,25 @@ local function reload_slot()
     sync();
 end
 
-local function buffer_lines()
+-- The lines in the box, with {Phrase} tags turned back into auto-translate.
+-- Tags xmacro doesn't know are left as typed and named in `unknown`.
+local function buffer_lines(unknown)
     local out = {};
     for raw in (ed.lines[1] .. '\n'):gmatch('([^\n]*)\n') do
         local line = raw:gsub('\r', '');
-        out[#out + 1] = line;
+        out[#out + 1] = ctx.at.from_tags(line, unknown);
     end
     while (#out > 0 and out[#out]:match('^%s*$')) do table.remove(out); end
     return out;
 end
 
 local function save_slot()
-    local lines = buffer_lines();
-    local name  = ed.name[1]:gsub('^%s+', ''):gsub('%s+$', '');
+    local unknown = {};
+    local lines = buffer_lines(unknown);
+    local name  = ctx.at.from_tags((ed.name[1]:gsub('^%s+', ''):gsub('%s+$', '')), unknown);
+    if (#unknown > 0) then
+        ctx.err(('Not a known auto-translate phrase: {%s}. It was saved as plain text. Type /xm at, then Tab to pick the phrase, to teach it.'):format(table.concat(unknown, '}, {')));
+    end
     if (#lines == 0 and name == '') then
         local t = slot_table(false);
         if (t ~= nil) then t[ed.slot] = nil; end
@@ -461,7 +470,7 @@ function editor.draw()
                     end
                     imgui.SameLine();
                     local m = t and ctx.normalize(t[i]) or nil;
-                    local label = m and (m.name ~= '' and m.name or '(no name)') or '';
+                    local label = m and (m.name ~= '' and ctx.at.to_tags(m.name) or '(no name)') or '';
                     local sel = (set_no == ed.set and i == ed.slot);
                     if (sel) then
                         imgui.PushStyleColor(ImGuiCol_Button, { 0.60, 0.38, 0.15, 1.0 });
