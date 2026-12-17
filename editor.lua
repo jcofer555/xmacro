@@ -30,6 +30,8 @@ local ed = {
     confirm_del_exp = false,   -- delete the picked export file
     confirm_del_all = false,   -- delete every export file
     clip      = nil,   -- copied macro
+    use_color = { false },          -- this macro has its own box colour
+    color     = { 0.8, 0.2, 0.2 },  -- the colour (r, g, b, 0-1)
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
     pad_del   = nil,       -- time Back was first pressed (delete confirm)
@@ -124,6 +126,7 @@ local AUTOSAVE_DELAY = 0.6;
 local function mark_dirty()
     if (ed.book == nil or D() == nil) then return; end
     ed.dirty = { at = os.clock(), data = D(), view = ed.view,
+                 color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil,
                  book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
 end
 
@@ -145,7 +148,7 @@ local function flush(warn)
     else
         book[d.set] = book[d.set] or {};
         book[d.set][d.row] = book[d.set][d.row] or {};
-        book[d.set][d.row][d.slot] = { name = name, lines = lines };
+        book[d.set][d.row][d.slot] = { name = name, lines = lines, color = d.color };
     end
     if (d.view == nil) then ctx.save(); else ctx.save_char(d.view, d.data); end
 end
@@ -163,6 +166,10 @@ local function sync()
     local m = current_macro();
     -- Auto-translate phrases are shown as {Phrase} tags.
     ed.name[1]  = m and ctx.at.to_tags(m.name) or '';
+    ed.use_color[1] = (m ~= nil and m.color ~= nil);
+    if (m ~= nil and m.color ~= nil) then
+        ed.color[1], ed.color[2], ed.color[3] = m.color[1], m.color[2], m.color[3];
+    end
     local shown = {};
     for i, l in ipairs(m and m.lines or {}) do shown[i] = ctx.at.to_tags(l); end
     ed.lines[1] = table.concat(shown, '\n');
@@ -394,12 +401,14 @@ local function pad_press()
         if (a == 'Run') then
             ctx.run_lines(ed.name[1], buffer_lines());
         elseif (a == 'Copy') then
-            ed.clip = { name = ed.name[1], lines = ed.lines[1] };
+            ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil };
             ctx.msg('Copied this macro.');
         elseif (a == 'Paste') then
             if (ed.clip == nil) then ctx.msg('Nothing copied yet.'); return; end
             ed.name[1]  = ed.clip.name;
             ed.lines[1] = ed.clip.lines;
+            ed.use_color[1] = (ed.clip.color ~= nil);
+            if (ed.clip.color) then ed.color[1], ed.color[2], ed.color[3] = ed.clip.color[1], ed.clip.color[2], ed.clip.color[3]; end
             mark_dirty();
             ctx.msg('Pasted.');
         end
@@ -744,7 +753,12 @@ function editor.draw()
                     elseif (sel) then
                         imgui.PushStyleColor(ImGuiCol_Button, { 0.60, 0.38, 0.15, 1.0 });
                         imgui.PushStyleColor(ImGuiCol_ButtonHovered, { 0.70, 0.45, 0.20, 1.0 });
+                    elseif (m ~= nil and m.color ~= nil) then
+                        local c = m.color;
+                        imgui.PushStyleColor(ImGuiCol_Button, { c[1] * 0.75, c[2] * 0.75, c[3] * 0.75, 1.0 });
+                        imgui.PushStyleColor(ImGuiCol_ButtonHovered, { c[1], c[2], c[3], 1.0 });
                     end
+                    local pushed = here or sel or (m ~= nil and m.color ~= nil);
                     imgui.PushID(('xm_edit_%d_%d'):format(r, i));
                     if (imgui.Button(('%s\n%s%s'):format(label, bar_prefix, KEYS[i]), { 82, 40 })) then
                         ed.set  = set_no;
@@ -754,7 +768,7 @@ function editor.draw()
                         cursor_to_selected();
                     end
                     imgui.PopID();
-                    if (here or sel) then imgui.PopStyleColor(2); end
+                    if (pushed) then imgui.PopStyleColor(2); end
                 end
             end
             -- Delete buttons for the macros, right under the slots.
@@ -779,16 +793,25 @@ function editor.draw()
             imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
             imgui.SetNextItemWidth(160);
             if (imgui.InputText('Name', ed.name, 16)) then mark_dirty(); end
+            imgui.SameLine();
+            if (imgui.Checkbox('Box colour##xm_use_color', ed.use_color)) then mark_dirty(); end
+            if (ed.use_color[1]) then
+                imgui.SameLine();
+                imgui.SetNextItemWidth(220);
+                if (imgui.ColorEdit3('##xm_color', ed.color)) then mark_dirty(); end
+            end
             if (imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 })) then mark_dirty(); end
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
             if (pad_btn('Run Now', 'act', 1)) then ctx.run_lines(ed.name[1], buffer_lines()); end
             imgui.SameLine();
-            if (pad_btn('Copy', 'act', 2)) then ed.clip = { name = ed.name[1], lines = ed.lines[1] }; end
+            if (pad_btn('Copy', 'act', 2)) then ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil }; end
             imgui.SameLine();
             if (pad_btn('Paste', 'act', 3) and ed.clip ~= nil) then
                 ed.name[1]  = ed.clip.name;
                 ed.lines[1] = ed.clip.lines;
+                ed.use_color[1] = (ed.clip.color ~= nil);
+                if (ed.clip.color) then ed.color[1], ed.color[2], ed.color[3] = ed.clip.color[1], ed.clip.color[2], ed.clip.color[3]; end
                 mark_dirty();
             end
             imgui.SameLine();

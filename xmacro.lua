@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.3';
+addon.version = '5.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -652,11 +652,18 @@ local function fit(text, width)
 end
 
 -- Draws one framed box in the theme's colours (Classic = the game's blue).
-local function draw_box(dl, x1, y1, x2, y2, selected)
+local function draw_box(dl, x1, y1, x2, y2, selected, color)
     local t   = themes.get();
     local g   = selected and t.sel or t.box;
     local top = themes.u32(g[1]);
     local bot = themes.u32(g[2]);
+    if (color ~= nil) then
+        -- The macro's own colour; a little brighter when selected.
+        local k = selected and 1.15 or 1.0;
+        local function c(f) return math.min(255, math.floor(f * 255 * k)); end
+        top = rgba(c(color[1]), c(color[2]), c(color[3]), 0.95);
+        bot = rgba(c(color[1] * 0.55), c(color[2] * 0.55), c(color[3] * 0.55), 0.95);
+    end
     dl:AddRectFilledMultiColor({ x1, y1 }, { x2, y2 }, top, top, bot, bot);
     dl:AddRect({ x1, y1 }, { x2, y2 }, themes.u32(t.edge), 3.0, ImDrawFlags_None, 3.0);
     dl:AddRect({ x1 + 1, y1 + 1 }, { x2 - 1, y2 - 1 }, themes.u32(t.inner), 3.0, ImDrawFlags_None, 1.0);
@@ -790,7 +797,10 @@ local function draw_overlay()
                 local sy = set_y + math.floor((i - 1) / cols) * (slot_h + gap);
                 local m  = get_macro(active, i, set_no);
                 local selected = is_active and i == sel_slot;
-                draw_box(dl, sx, sy, sx + slot_w, sy + slot_h, selected);
+                draw_box(dl, sx, sy, sx + slot_w, sy + slot_h, selected, m and m.color or nil);
+                if (selected and m ~= nil and m.color ~= nil) then
+                    dl:AddRect({ sx - 1, sy - 1 }, { sx + slot_w + 1, sy + slot_h + 1 }, rgba(255, 255, 255, 1.0), 3.0, ImDrawFlags_None, 2.0);
+                end
                 if (not is_active) then
                     dl:AddRectFilled({ sx + 2, sy + 2 }, { sx + slot_w - 2, sy + slot_h - 2 }, rgba(0, 0, 0, 0.35), 3.0);
                 end

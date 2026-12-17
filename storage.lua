@@ -69,7 +69,13 @@ function storage.normalize(m)
             l = zcut(l);
             if (l ~= '') then out[#out + 1] = l; end
         end
-        return { name = zcut(m.name or ''), lines = out };
+        local c = m.color;
+        if (type(c) == 'table' and tonumber(c[1]) and tonumber(c[2]) and tonumber(c[3])) then
+            c = { tonumber(c[1]), tonumber(c[2]), tonumber(c[3]) };
+        else
+            c = nil;
+        end
+        return { name = zcut(m.name or ''), lines = out, color = c };
     end
     return nil;
 end
@@ -163,7 +169,8 @@ function storage.serialize(data)
                         for _, slot in ipairs(sorted_keys(set[row])) do
                             local m = storage.normalize(set[row][slot]);
                             if (m ~= nil) then
-                                w(('                    [%d] = { name = %q, lines = {\n'):format(slot, m.name));
+                                local col = m.color and (' color = { %.3f, %.3f, %.3f },'):format(m.color[1], m.color[2], m.color[3]) or '';
+                                w(('                    [%d] = { name = %q,%s lines = {\n'):format(slot, m.name, col));
                                 for _, l in ipairs(m.lines) do
                                     w(('                        %q,\n'):format(l));
                                 end
