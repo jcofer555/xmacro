@@ -166,28 +166,11 @@ local function sync()
     local shown = {};
     for i, l in ipairs(m and m.lines or {}) do shown[i] = ctx.at.to_tags(l); end
     ed.lines[1] = table.concat(shown, '\n');
-    -- What "Undo changes" goes back to: the macro as it was when picked.
-    ed.orig = { name = ed.name[1], lines = ed.lines[1] };
 end
 
 local function reload_slot()
     ed.loaded = nil;
     sync();
-end
-
--- Save now (also happens by itself as you type).
-local function save_slot()
-    mark_dirty();
-    flush(true);
-end
-
--- Put the macro back the way it was when you picked it, and save that.
-local function undo_slot()
-    if (ed.orig == nil) then return; end
-    ed.name[1]  = ed.orig.name;
-    ed.lines[1] = ed.orig.lines;
-    mark_dirty();
-    flush(false);
 end
 
 local function clear_set()
@@ -289,7 +272,7 @@ end
 -- Controller in the editor. While the editor is open, the controller drives
 -- it (the macro bar stays closed). A yellow cursor moves over three parts:
 --   1. the macro slots          2. Delete selected / Delete all
---   3. Save, Test, Copy, Paste, Undo changes
+--   3. Run Now, Copy, Paste
 -- D-pad moves the cursor (Left/Right hold to repeat), A presses or picks,
 -- B cancels or goes back, LB/RB pick the Ctrl/Alt bar, X/Y page the sets,
 -- Back closes the editor.
@@ -316,7 +299,7 @@ end
 
 -- Items in the delete row and the button row.
 local function del_count() return ed.confirm_all and 3 or 2; end
-local ACT = { 'Save', 'Test', 'Copy', 'Paste', 'Undo' };
+local ACT = { 'Run', 'Copy', 'Paste' };
 
 local function cursor_to_selected()
     ed.cur.sec, ed.cur.set, ed.cur.slot = 'grid', ed.set, ed.slot;
@@ -408,10 +391,7 @@ local function pad_press()
         end
     elseif (cur.sec == 'act') then
         local a = ACT[cur.i];
-        if (a == 'Save') then
-            save_slot();
-            ctx.msg(('Saved %s set %d, %s%s.'):format(tostring(ed.book), ed.set, (ed.row == 'ctrl') and 'Ctrl' or 'Alt', KEYS[ed.slot]));
-        elseif (a == 'Test') then
+        if (a == 'Run') then
             ctx.run_lines(ed.name[1], buffer_lines());
         elseif (a == 'Copy') then
             ed.clip = { name = ed.name[1], lines = ed.lines[1] };
@@ -422,9 +402,6 @@ local function pad_press()
             ed.lines[1] = ed.clip.lines;
             mark_dirty();
             ctx.msg('Pasted.');
-        elseif (a == 'Undo') then
-            undo_slot();
-            ctx.msg('Changes undone.');
         end
     end
 end
@@ -784,19 +761,15 @@ function editor.draw()
             if (imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 })) then mark_dirty(); end
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
-            if (pad_btn('Save macro', 'act', 1)) then save_slot(); end
+            if (pad_btn('Run Now', 'act', 1)) then ctx.run_lines(ed.name[1], buffer_lines()); end
             imgui.SameLine();
-            if (pad_btn('Test', 'act', 2)) then ctx.run_lines(ed.name[1], buffer_lines()); end
+            if (pad_btn('Copy', 'act', 2)) then ed.clip = { name = ed.name[1], lines = ed.lines[1] }; end
             imgui.SameLine();
-            if (pad_btn('Copy', 'act', 3)) then ed.clip = { name = ed.name[1], lines = ed.lines[1] }; end
-            imgui.SameLine();
-            if (pad_btn('Paste', 'act', 4) and ed.clip ~= nil) then
+            if (pad_btn('Paste', 'act', 3) and ed.clip ~= nil) then
                 ed.name[1]  = ed.clip.name;
                 ed.lines[1] = ed.clip.lines;
                 mark_dirty();
             end
-            imgui.SameLine();
-            if (pad_btn('Undo changes', 'act', 5)) then undo_slot(); end
             imgui.SameLine();
             imgui.TextDisabled(ed.dirty and 'Saving...' or 'Saved automatically as you type');
             imgui.Checkbox('Use the controller here##xm_pad_on', ed.pad_on);
