@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '4.2';
+addon.version = '4.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -369,6 +369,57 @@ local function chat_delay()
     return d;
 end
 
+-- /xm book <name|number>. words = the words after "book".
+local function book_command(words, quiet)
+    local b = find_book(table.concat(words, ' '));
+    if (b == nil) then err('No such book: ' .. table.concat(words, ' ')); return false; end
+    xm.book = b;
+    xm.set  = 1;
+    save_state();
+    if (not quiet) then msg(('Book %s, set 1'):fmt(tostring(b))); end
+    return true;
+end
+
+-- /xm set 3 | /xm set WHM | /xm set WHM 3. words = the words after "set".
+local function set_command(words, quiet)
+    local b, n = nil, nil;
+    if (#words == 1 and tonumber(words[1]) ~= nil) then
+        n = tonumber(words[1]);
+    else
+        local last = tonumber(words[#words]);
+        if (#words >= 2 and last ~= nil) then
+            b = find_book(table.concat(words, ' ', 1, #words - 1));
+            n = last;
+        end
+        if (b == nil) then
+            b = find_book(table.concat(words, ' '));
+            n = 1;
+        end
+        if (b == nil) then err('No book called ' .. table.concat(words, ' ') .. '.'); return false; end
+    end
+    if (n < 1 or n > max_sets()) then err('Set must be a number from 1 to ' .. max_sets() .. '.'); return false; end
+    if (b ~= nil) then xm.book = b; end
+    xm.set = n;
+    save_state();
+    if (not quiet) then msg(('Book %s, set %d'):fmt(tostring(xm.book), n)); end
+    return true;
+end
+
+-- A macro line that changes book or set (/xm set, /xm book, or the game's
+-- /macro set and /macro book) is done here, quietly, instead of being sent.
+-- The game's /macro would only move its own hidden palette, not xmacro's.
+-- /macro book N picks the Nth book in your book list.
+local function switch_line(cmd)
+    local w = {};
+    for p in cmd:gmatch('%S+') do w[#w + 1] = p; end
+    if (#w < 3) then return false; end
+    local head, sub = w[1]:lower(), w[2]:lower();
+    if (head ~= '/macro' and head ~= '/xm' and head ~= '/xmacro') then return false; end
+    if (sub == 'book') then book_command({ unpack(w, 3) }, true); return true; end
+    if (sub == 'set') then set_command({ unpack(w, 3) }, true); return true; end
+    return false;
+end
+
 -- Called every frame: send lines whose time has come.
 local function process_queue()
     if (#xm.queue == 0) then return; end
@@ -389,7 +440,9 @@ local function process_queue()
                 xm.next_time = ready;
                 break;
             end
-            cm:QueueCommand(1, step.cmd);
+            if (not switch_line(step.cmd)) then
+                cm:QueueCommand(1, step.cmd);
+            end
             if (chat_line) then xm.last_chat = now; end
             if (gap > 0) then
                 xm.next_time = now + gap;
@@ -1446,12 +1499,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     if (sub == 'book' and #args >= 3) then
-        local b = find_book(table.concat(args, ' ', 3));
-        if (b == nil) then err('No such book.'); return; end
-        xm.book = b;
-        xm.set  = 1;
-        save_state();
-        msg(('Book %s, set 1'):fmt(tostring(b)));
+        book_command({ unpack(args, 3) }, false);
         return;
     end
 
@@ -1459,26 +1507,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
     -- /xm set WHM        the WHM book, set 1
     -- /xm set WHM 3      the WHM book, set 3
     if (sub == 'set' and #args >= 3) then
-        local b, n = nil, nil;
-        if (#args == 3 and tonumber(args[3]) ~= nil) then
-            n = tonumber(args[3]);
-        else
-            local last = tonumber(args[#args]);
-            if (#args >= 4 and last ~= nil) then
-                b = find_book(table.concat(args, ' ', 3, #args - 1));
-                n = last;
-            end
-            if (b == nil) then
-                b = find_book(table.concat(args, ' ', 3));
-                n = 1;
-            end
-            if (b == nil) then err('No book called ' .. table.concat(args, ' ', 3) .. '.'); return; end
-        end
-        if (n < 1 or n > max_sets()) then err('Set must be a number from 1 to ' .. max_sets() .. '.'); return; end
-        if (b ~= nil) then xm.book = b; end
-        xm.set = n;
-        save_state();
-        msg(('Book %s, set %d'):fmt(tostring(xm.book), n));
+        set_command({ unpack(args, 3) }, false);
         return;
     end
 

@@ -94,6 +94,8 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm book whm` | Switch book |
 | `/xm set 3` | Switch to set 3 of the current book |
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
+
+**Changing book or set from inside a macro.** Put `/xm set 3` or `/xm set SMN 2` on a macro line (for example after summoning, to jump to that avatar's set). xmacro does it quietly, with no chat message. The game's own `/macro set N` and `/macro book N` lines also work inside xmacro macros; `/macro book N` picks the Nth book in your list, so prefer `/xm set <name>`, which keeps working if you reorder your books.
 | `/xm next` / `/xm prev` | Next / previous set |
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
