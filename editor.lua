@@ -277,7 +277,7 @@ end
 -- B cancels or goes back, LB/RB pick the Ctrl/Alt bar, X/Y page the sets,
 -- Back closes the editor.
 ----------------------------------------------------------------------------
-local PAD_HELP = 'Controller: D-pad moves, A picks, B back/cancel, LB/RB Ctrl/Alt, X/Y sets page, Back closes';
+local PAD_HELP = 'Controller: D-pad moves, A picks, B back/cancel (B x3 quickly closes), LB/RB Ctrl/Alt, X/Y sets page, Back closes';
 local CUR   = { 0.85, 0.70, 0.10, 1.0 };   -- cursor colour
 local CUR_H = { 0.95, 0.80, 0.20, 1.0 };
 
@@ -419,6 +419,17 @@ local function pad_page(delta)
     cursor_to_selected();
 end
 
+-- Cancel whatever is in progress (delete questions, a not-yet-saved edit)
+-- and close the editor.
+function editor.cancel_close()
+    ed.confirm, ed.confirm_all, ed.confirm_books = false, false, false;
+    ed.confirm_game, ed.confirm_del_exp, ed.confirm_del_all = false, false, false;
+    ed.dirty = nil;     -- drop the edit that hasn't been saved yet
+    ed.loaded = nil;    -- reopening loads the saved macro fresh
+    ed.open[1] = false;
+    ctx.msg('Editor closed.');
+end
+
 -- Returns true when the button was used by the editor.
 function editor.pad(name)
     if (not editor.wants_pad()) then return false; end
@@ -430,6 +441,16 @@ function editor.pad(name)
     elseif (name == 'A') then
         pad_press();
     elseif (name == 'B') then
+        -- B three times quickly: cancel everything and close the editor.
+        local now = os.clock();
+        ed.b_presses = ed.b_presses or {};
+        table.insert(ed.b_presses, now);
+        while (#ed.b_presses > 0 and now - ed.b_presses[1] > 1.0) do table.remove(ed.b_presses, 1); end
+        if (#ed.b_presses >= 3) then
+            ed.b_presses = {};
+            editor.cancel_close();
+            return true;
+        end
         if (ed.confirm_all) then
             ed.confirm_all = false;
             if (ed.cur.sec == 'del') then ed.cur.i = 2; end
