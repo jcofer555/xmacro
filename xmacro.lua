@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '4.4';
+addon.version = '4.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -890,12 +890,20 @@ end);
 -- one step at once, then after a short pause it repeats quickly.
 local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
 local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
-local pad_repeat = nil;          -- { name = 'Left'|'Right', next = time }
+local pad_repeat = nil;          -- { name = 'Left'|'Right', next = time, editor = bool }
 
 local function pad_repeat_tick()
     if (pad_repeat == nil) then return; end
-    if (not palette.open) then pad_repeat = nil; return; end
     local now = os.clock();
+    if (pad_repeat.editor) then
+        if (not editor.wants_pad()) then pad_repeat = nil; return; end
+        if (now >= pad_repeat.next) then
+            editor.pad(pad_repeat.name);
+            pad_repeat.next = now + PAD_REPEAT_RATE;
+        end
+        return;
+    end
+    if (not palette.open) then pad_repeat = nil; return; end
     if (now >= pad_repeat.next) then
         move_sel(pad_repeat.name == 'Left' and 'left' or 'right');
         pad_repeat.next = now + PAD_REPEAT_RATE;
@@ -924,6 +932,15 @@ local function pad_button(name, down)
         local was = palette.blocked[name];
         palette.blocked[name] = nil;
         return was == true;
+    end
+
+    -- With the editor focused (and the bar closed), the controller works the editor.
+    if (not palette.open and editor.wants_pad() and editor.pad(name)) then
+        if (name == 'Left' or name == 'Right') then
+            pad_repeat = { name = name, next = os.clock() + PAD_REPEAT_DELAY, editor = true };
+        end
+        palette.blocked[name] = true;
+        return true;
     end
 
     local handled = false;
@@ -962,6 +979,7 @@ end
 -- XInput (Xbox controllers when the game's gamepad setting uses XInput).
 local XINPUT_BUTTONS = {
     [0] = 'Up', [1] = 'Down', [2] = 'Left', [3] = 'Right',
+    [4] = 'Start', [5] = 'Back',
     [8] = 'LB', [9] = 'RB', [12] = 'A', [13] = 'B', [14] = 'X', [15] = 'Y',
 };
 
@@ -977,6 +995,7 @@ end);
 -- Buttons start at 48 and read 128 when pressed. The d-pad is at 32 as an angle.
 local DINPUT_BUTTONS = {
     [48] = 'A', [49] = 'B', [50] = 'X', [51] = 'Y', [52] = 'LB', [53] = 'RB',
+    [54] = 'Back', [55] = 'Start',
 };
 local DPAD_ANGLES = { [0] = 'Up', [9000] = 'Right', [18000] = 'Down', [27000] = 'Left' };
 local dpad_state = nil;

@@ -30,6 +30,9 @@ local ed = {
     confirm_del_exp = false,   -- delete the picked export file
     confirm_del_all = false,   -- delete every export file
     clip      = nil,   -- copied macro
+    pad_on    = { true },  -- use the controller in the editor
+    focused   = false,     -- the editor window has focus this frame
+    pad_del   = nil,       -- time Back was first pressed (delete confirm)
     choices   = nil,   -- game macro folders to pick from
 };
 
@@ -239,6 +242,91 @@ function editor.refresh()
     reload_slot();
 end
 
+----------------------------------------------------------------------------
+-- Controller in the editor. While the editor window has focus (and the
+-- macro bar is closed), the controller works the editor instead:
+--   D-pad      pick the macro slot (Up/Down go by row, then to the next set)
+--   LB / RB    Ctrl bar / Alt bar
+--   A Test   X Copy   Y Paste   B Undo changes
+--   Start      Save macro
+--   Back x2    Delete the selected macro (press twice within 2 seconds)
+----------------------------------------------------------------------------
+local PAD_HELP = 'Controller: D-pad picks a slot, LB/RB = Ctrl/Alt, A Test, X Copy, Y Paste, B Undo, Start Save, Back twice Delete';
+
+function editor.wants_pad()
+    return ed.open[1] and ed.pad_on[1] and ed.focused and D() ~= nil;
+end
+
+local function pad_move(dir)
+    local cols = (ctx.themes and ctx.themes.cols) or 10;
+    local max  = ctx.max_sets();
+    if (dir == 'Left') then
+        ed.slot = (ed.slot + 8) % 10 + 1;
+    elseif (dir == 'Right') then
+        ed.slot = ed.slot % 10 + 1;
+    elseif (dir == 'Down') then
+        if (ed.slot + cols <= 10) then
+            ed.slot = ed.slot + cols;
+        else
+            ed.set  = ed.set % max + 1;
+            ed.slot = (ed.slot - 1) % cols + 1;
+        end
+    elseif (dir == 'Up') then
+        if (ed.slot - cols >= 1) then
+            ed.slot = ed.slot - cols;
+        else
+            ed.set = (ed.set - 2) % max + 1;
+            local col  = (ed.slot - 1) % cols;
+            local last = math.floor(9 / cols) * cols;   -- first slot of the last row
+            ed.slot = math.min(last + col + 1, 10);
+        end
+    end
+    ed.confirm_all = false;
+    ed.pad_del = nil;
+    reload_slot();
+end
+
+-- Returns true when the button was used by the editor.
+function editor.pad(name)
+    if (not editor.wants_pad()) then return false; end
+    if (name == 'Up' or name == 'Down' or name == 'Left' or name == 'Right') then
+        pad_move(name);
+    elseif (name == 'LB' or name == 'RB') then
+        ed.row = (name == 'LB') and 'ctrl' or 'alt';
+        ed.pad_del = nil;
+        reload_slot();
+    elseif (name == 'A') then
+        ctx.run_lines(ed.name[1], buffer_lines());
+    elseif (name == 'X') then
+        ed.clip = { name = ed.name[1], lines = ed.lines[1] };
+        ctx.msg('Copied this macro.');
+    elseif (name == 'Y') then
+        if (ed.clip == nil) then ctx.msg('Nothing copied yet (X copies).'); return true; end
+        ed.name[1]  = ed.clip.name;
+        ed.lines[1] = ed.clip.lines;
+        ctx.msg('Pasted. Press Start to save it.');
+    elseif (name == 'B') then
+        reload_slot();
+        ctx.msg('Changes undone.');
+    elseif (name == 'Start') then
+        save_slot();
+        ctx.msg(('Saved %s set %d, %s%d.'):format(tostring(ed.book), ed.set, (ed.row == 'ctrl') and 'Ctrl' or 'Alt', ed.slot % 10));
+    elseif (name == 'Back') then
+        local now = os.clock();
+        if (ed.pad_del ~= nil and now - ed.pad_del <= 2) then
+            ed.pad_del = nil;
+            clear_slot();
+            ctx.msg('Deleted the selected macro.');
+        else
+            ed.pad_del = now;
+            ctx.msg('Press Back again to delete the selected macro.');
+        end
+    else
+        return false;
+    end
+    return true;
+end
+
 -- Ashita builds differ in BeginChild's third argument: older imgui takes
 -- a bool border, newer imgui (1.90+) takes ImGuiChildFlags. Try each form
 -- until one is accepted. Returns true when a child was begun (EndChild is
@@ -274,7 +362,11 @@ function editor.draw()
 
     imgui.SetNextWindowSize({ 760, 0 }, ImGuiCond_FirstUseEver);
     local body_err = nil;
+    ed.focused = false;
     if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_AlwaysAutoResize)) then
+      local fok, f = pcall(imgui.IsWindowFocused, ImGuiFocusedFlags_RootAndChildWindows or 3);
+      if (not fok) then fok, f = pcall(imgui.IsWindowFocused); end
+      ed.focused = fok and f == true;
       local body_ok, body_e = pcall(function ()
 
         -- Character -----------------------------------------------------
@@ -551,6 +643,9 @@ function editor.draw()
             end
             imgui.SameLine();
             if (imgui.Button('Undo changes')) then reload_slot(); end
+            imgui.Checkbox('Use the controller here##xm_pad_on', ed.pad_on);
+            imgui.SameLine();
+            imgui.TextDisabled(ed.pad_on[1] and (ed.focused and PAD_HELP or (PAD_HELP .. ' (click this window first)')) or 'Off');
 
             -- Auto-translate phrase finder --------------------------------
             if (imgui.CollapsingHeader('Auto-translate phrases')) then

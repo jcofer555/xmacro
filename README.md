@@ -51,6 +51,22 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - **Test** runs what is in the box without saving. **Copy** and **Paste** copy a macro from one slot to another.
 - The editor saves to `macros\<CharacterName>.lua`. If you had written that file by hand, the first save keeps a `.bak` copy of it.
 
+### Using the controller in the editor
+
+Click the editor window so it has focus (and keep the macro bar closed). The controller then works the editor instead of the game:
+
+| Button | Does |
+|---|---|
+| D-pad | Pick the macro slot (Left/Right along the row, hold to move quickly; Up/Down by row, then to the next set) |
+| LB / RB | Ctrl bar / Alt bar |
+| A | Test |
+| X / Y | Copy / Paste |
+| B | Undo changes |
+| Start | Save macro |
+| Back, twice within 2 s | Delete the selected macro |
+
+Click the game (outside the editor) to give the controller back to the game and the macro bar. Untick **Use the controller here** to turn this off.
+
 ## Exporting
 
 **Export all books** or **Export this book** in the editor (or `/xm export`, `/xm export WHM`) writes two files to `addons\xmacro\exports\`: a readable `.txt` listing every macro, and a `.lua` copy in xmacro's own format that you can keep as a backup or copy into `macros\<CharacterName>.lua` to load it.
