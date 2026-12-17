@@ -53,19 +53,18 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 
 ### Using the controller in the editor
 
-Click the editor window so it has focus (and keep the macro bar closed). The controller then works the editor instead of the game:
+While the editor is open, the controller drives it (the macro bar stays closed). A yellow cursor moves over three parts, top to bottom: the macro slots, then **Delete selected / Delete all**, then **Save, Test, Copy, Paste, Undo changes**.
 
 | Button | Does |
 |---|---|
-| D-pad | Pick the macro slot (Left/Right along the row, hold to move quickly; Up/Down by row, then to the next set) |
+| D-pad | Move the cursor (hold Left/Right to move quickly). Up/Down go by row through the slots, then down to the delete row and the button row |
+| A | Pick the slot under the cursor, or press the button under it |
+| B | Cancel "Delete all", or jump the cursor back to the picked slot |
 | LB / RB | Ctrl bar / Alt bar |
-| A | Test |
-| X / Y | Copy / Paste |
-| B | Undo changes |
-| Start | Save macro |
-| Back, twice within 2 s | Delete the selected macro |
+| X / Y | Previous / next page of sets |
+| Back | Close the editor |
 
-Click the game (outside the editor) to give the controller back to the game and the macro bar. Untick **Use the controller here** to turn this off.
+"Delete all" asks first: press A again to confirm, or B to cancel. Untick **Use the controller here** to give the controller back to the game while the editor stays open.
 
 ## Exporting
 

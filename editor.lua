@@ -222,6 +222,7 @@ function editor.toggle()
         ed.book = ctx.xm.book;
         ed.set  = ctx.xm.set;
         reload_slot();
+        if (ed.cur ~= nil) then ed.cur.sec, ed.cur.set, ed.cur.slot = 'grid', ed.set, ed.slot; end
     end
 end
 
@@ -243,84 +244,186 @@ function editor.refresh()
 end
 
 ----------------------------------------------------------------------------
--- Controller in the editor. While the editor window has focus (and the
--- macro bar is closed), the controller works the editor instead:
---   D-pad      pick the macro slot (Up/Down go by row, then to the next set)
---   LB / RB    Ctrl bar / Alt bar
---   A Test   X Copy   Y Paste   B Undo changes
---   Start      Save macro
---   Back x2    Delete the selected macro (press twice within 2 seconds)
+-- Controller in the editor. While the editor is open, the controller drives
+-- it (the macro bar stays closed). A yellow cursor moves over three parts:
+--   1. the macro slots          2. Delete selected / Delete all
+--   3. Save, Test, Copy, Paste, Undo changes
+-- D-pad moves the cursor (Left/Right hold to repeat), A presses or picks,
+-- B cancels or goes back, LB/RB pick the Ctrl/Alt bar, X/Y page the sets,
+-- Back closes the editor.
 ----------------------------------------------------------------------------
-local PAD_HELP = 'Controller: D-pad picks a slot, LB/RB = Ctrl/Alt, A Test, X Copy, Y Paste, B Undo, Start Save, Back twice Delete';
+local PAD_HELP = 'Controller: D-pad moves, A picks, B back/cancel, LB/RB Ctrl/Alt, X/Y sets page, Back closes';
+local CUR   = { 0.85, 0.70, 0.10, 1.0 };   -- cursor colour
+local CUR_H = { 0.95, 0.80, 0.20, 1.0 };
+
+ed.cur = { sec = 'grid', set = 1, slot = 1, i = 1 };
 
 function editor.wants_pad()
-    return ed.open[1] and ed.pad_on[1] and ed.focused and D() ~= nil;
+    return ed.open[1] and ed.pad_on[1] and D() ~= nil;
+end
+
+local function pad_cols_per()
+    local th = ctx.themes or {};
+    return th.cols or 10, th.sets_shown or 2;
+end
+
+local function page_of(set_no)
+    local _, per = pad_cols_per();
+    return set_no - ((set_no - 1) % per);
+end
+
+-- Items in the delete row and the button row.
+local function del_count() return ed.confirm_all and 3 or 2; end
+local ACT = { 'Save', 'Test', 'Copy', 'Paste', 'Undo' };
+
+local function cursor_to_selected()
+    ed.cur.sec, ed.cur.set, ed.cur.slot = 'grid', ed.set, ed.slot;
+end
+
+local function is_cur(sec, i)
+    if (not editor.wants_pad() or ed.cur.sec ~= sec) then return false; end
+    return ed.cur.i == i;
+end
+
+-- A button that shows the controller cursor when it is on it.
+local function pad_btn(label, sec, i, size)
+    local c = is_cur(sec, i);
+    if (c) then
+        imgui.PushStyleColor(ImGuiCol_Button, CUR);
+        imgui.PushStyleColor(ImGuiCol_ButtonHovered, CUR_H);
+    end
+    local r;
+    if (size ~= nil) then r = imgui.Button(label, size); else r = imgui.Button(label); end
+    if (c) then imgui.PopStyleColor(2); end
+    return r;
 end
 
 local function pad_move(dir)
-    local cols = (ctx.themes and ctx.themes.cols) or 10;
+    local cols, per = pad_cols_per();
     local max  = ctx.max_sets();
-    if (dir == 'Left') then
-        ed.slot = (ed.slot + 8) % 10 + 1;
-    elseif (dir == 'Right') then
-        ed.slot = ed.slot % 10 + 1;
-    elseif (dir == 'Down') then
-        if (ed.slot + cols <= 10) then
-            ed.slot = ed.slot + cols;
-        else
-            ed.set  = ed.set % max + 1;
-            ed.slot = (ed.slot - 1) % cols + 1;
+    local cur  = ed.cur;
+    if (cur.sec == 'grid') then
+        local base = page_of(cur.set);
+        local last = math.min(base + per - 1, max);
+        if (dir == 'Left') then
+            cur.slot = (cur.slot + 8) % 10 + 1;
+        elseif (dir == 'Right') then
+            cur.slot = cur.slot % 10 + 1;
+        elseif (dir == 'Down') then
+            if (cur.slot + cols <= 10) then
+                cur.slot = cur.slot + cols;
+            elseif (cur.set < last) then
+                cur.set  = cur.set + 1;
+                cur.slot = (cur.slot - 1) % cols + 1;
+            else
+                cur.sec, cur.i = 'del', 1;
+            end
+        elseif (dir == 'Up') then
+            if (cur.slot - cols >= 1) then
+                cur.slot = cur.slot - cols;
+            elseif (cur.set > base) then
+                cur.set = cur.set - 1;
+                local col = (cur.slot - 1) % cols;
+                cur.slot = math.min(math.floor(9 / cols) * cols + col + 1, 10);
+            end
         end
-    elseif (dir == 'Up') then
-        if (ed.slot - cols >= 1) then
-            ed.slot = ed.slot - cols;
-        else
-            ed.set = (ed.set - 2) % max + 1;
-            local col  = (ed.slot - 1) % cols;
-            local last = math.floor(9 / cols) * cols;   -- first slot of the last row
-            ed.slot = math.min(last + col + 1, 10);
+    elseif (cur.sec == 'del') then
+        local n = del_count();
+        if (dir == 'Left') then cur.i = (cur.i - 2) % n + 1;
+        elseif (dir == 'Right') then cur.i = cur.i % n + 1;
+        elseif (dir == 'Up') then cursor_to_selected();
+        elseif (dir == 'Down') then cur.sec, cur.i = 'act', 1;
+        end
+    elseif (cur.sec == 'act') then
+        if (dir == 'Left') then cur.i = (cur.i - 2) % #ACT + 1;
+        elseif (dir == 'Right') then cur.i = cur.i % #ACT + 1;
+        elseif (dir == 'Up') then cur.sec, cur.i = 'del', 1;
         end
     end
+end
+
+local function pad_press()
+    local cur = ed.cur;
+    if (cur.sec == 'grid') then
+        ed.set, ed.slot = cur.set, cur.slot;
+        ed.confirm_all = false;
+        reload_slot();
+    elseif (cur.sec == 'del') then
+        if (cur.i == 1) then
+            clear_slot();
+            ctx.msg('Deleted the selected macro.');
+        elseif (cur.i == 2) then
+            if (not ed.confirm_all) then
+                ed.confirm_all = true;   -- the button now asks "Really delete...?"
+            else
+                clear_set();
+                ed.confirm_all = false;
+                ctx.msg(('Deleted all macros in set %d.'):format(ed.set));
+            end
+        else
+            ed.confirm_all = false;      -- Cancel
+            cur.i = 2;
+        end
+    elseif (cur.sec == 'act') then
+        local a = ACT[cur.i];
+        if (a == 'Save') then
+            save_slot();
+            ctx.msg(('Saved %s set %d, %s%s.'):format(tostring(ed.book), ed.set, (ed.row == 'ctrl') and 'Ctrl' or 'Alt', KEYS[ed.slot]));
+        elseif (a == 'Test') then
+            ctx.run_lines(ed.name[1], buffer_lines());
+        elseif (a == 'Copy') then
+            ed.clip = { name = ed.name[1], lines = ed.lines[1] };
+            ctx.msg('Copied this macro.');
+        elseif (a == 'Paste') then
+            if (ed.clip == nil) then ctx.msg('Nothing copied yet.'); return; end
+            ed.name[1]  = ed.clip.name;
+            ed.lines[1] = ed.clip.lines;
+            ctx.msg('Pasted. Pick Save to keep it.');
+        elseif (a == 'Undo') then
+            reload_slot();
+            ctx.msg('Changes undone.');
+        end
+    end
+end
+
+local function pad_page(delta)
+    local _, per = pad_cols_per();
+    local max  = ctx.max_sets();
+    local base = page_of(ed.set);
+    local nb   = base + delta * per;
+    if (nb < 1) then nb = page_of(max); end
+    if (nb > max) then nb = 1; end
+    ed.set = math.min(nb + (ed.set - base), max);
     ed.confirm_all = false;
-    ed.pad_del = nil;
     reload_slot();
+    cursor_to_selected();
 end
 
 -- Returns true when the button was used by the editor.
 function editor.pad(name)
     if (not editor.wants_pad()) then return false; end
+    -- Keep the cursor on the page being shown.
+    if (ed.cur.sec == 'grid' and page_of(ed.cur.set) ~= page_of(ed.set)) then cursor_to_selected(); end
+    if (ed.cur.sec == 'del' and ed.cur.i > del_count()) then ed.cur.i = del_count(); end
     if (name == 'Up' or name == 'Down' or name == 'Left' or name == 'Right') then
         pad_move(name);
+    elseif (name == 'A') then
+        pad_press();
+    elseif (name == 'B') then
+        if (ed.confirm_all) then
+            ed.confirm_all = false;
+            if (ed.cur.sec == 'del') then ed.cur.i = 2; end
+        else
+            cursor_to_selected();
+        end
     elseif (name == 'LB' or name == 'RB') then
         ed.row = (name == 'LB') and 'ctrl' or 'alt';
-        ed.pad_del = nil;
+        ed.confirm_all = false;
         reload_slot();
-    elseif (name == 'A') then
-        ctx.run_lines(ed.name[1], buffer_lines());
-    elseif (name == 'X') then
-        ed.clip = { name = ed.name[1], lines = ed.lines[1] };
-        ctx.msg('Copied this macro.');
-    elseif (name == 'Y') then
-        if (ed.clip == nil) then ctx.msg('Nothing copied yet (X copies).'); return true; end
-        ed.name[1]  = ed.clip.name;
-        ed.lines[1] = ed.clip.lines;
-        ctx.msg('Pasted. Press Start to save it.');
-    elseif (name == 'B') then
-        reload_slot();
-        ctx.msg('Changes undone.');
-    elseif (name == 'Start') then
-        save_slot();
-        ctx.msg(('Saved %s set %d, %s%d.'):format(tostring(ed.book), ed.set, (ed.row == 'ctrl') and 'Ctrl' or 'Alt', ed.slot % 10));
+    elseif (name == 'X' or name == 'Y') then
+        pad_page(name == 'X' and -1 or 1);
     elseif (name == 'Back') then
-        local now = os.clock();
-        if (ed.pad_del ~= nil and now - ed.pad_del <= 2) then
-            ed.pad_del = nil;
-            clear_slot();
-            ctx.msg('Deleted the selected macro.');
-        else
-            ed.pad_del = now;
-            ctx.msg('Press Back again to delete the selected macro.');
-        end
+        ed.open[1] = false;
     else
         return false;
     end
@@ -591,7 +694,11 @@ function editor.draw()
                     local m = t and ctx.normalize(t[i]) or nil;
                     local label = m and (m.name ~= '' and ctx.at.to_tags(m.name) or '(no name)') or '';
                     local sel = (set_no == ed.set and i == ed.slot);
-                    if (sel) then
+                    local here = editor.wants_pad() and ed.cur.sec == 'grid' and ed.cur.set == set_no and ed.cur.slot == i;
+                    if (here) then
+                        imgui.PushStyleColor(ImGuiCol_Button, CUR);
+                        imgui.PushStyleColor(ImGuiCol_ButtonHovered, CUR_H);
+                    elseif (sel) then
                         imgui.PushStyleColor(ImGuiCol_Button, { 0.60, 0.38, 0.15, 1.0 });
                         imgui.PushStyleColor(ImGuiCol_ButtonHovered, { 0.70, 0.45, 0.20, 1.0 });
                     end
@@ -601,23 +708,24 @@ function editor.draw()
                         ed.slot = i;
                         ed.confirm_all = false;
                         reload_slot();
+                        cursor_to_selected();
                     end
                     imgui.PopID();
-                    if (sel) then imgui.PopStyleColor(2); end
+                    if (here or sel) then imgui.PopStyleColor(2); end
                 end
             end
             -- Delete buttons for the macros, right under the slots.
-            if (imgui.Button(('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]))) then clear_slot(); end
+            if (pad_btn(('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]), 'del', 1)) then clear_slot(); end
             imgui.SameLine();
             if (not ed.confirm_all) then
-                if (imgui.Button(('Delete all macros in set %d'):format(ed.set))) then ed.confirm_all = true; end
+                if (pad_btn(('Delete all macros in set %d'):format(ed.set), 'del', 2)) then ed.confirm_all = true; end
             else
-                if (imgui.Button(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set))) then
+                if (pad_btn(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set), 'del', 2)) then
                     clear_set();
                     ed.confirm_all = false;
                 end
                 imgui.SameLine();
-                if (imgui.Button('Cancel##xm_cancel_all')) then ed.confirm_all = false; end
+                if (pad_btn('Cancel##xm_cancel_all', 'del', 3)) then ed.confirm_all = false; end
             end
 
             local prefix = (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
@@ -631,21 +739,21 @@ function editor.draw()
             imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 });
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
-            if (imgui.Button('Save macro')) then save_slot(); end
+            if (pad_btn('Save macro', 'act', 1)) then save_slot(); end
             imgui.SameLine();
-            if (imgui.Button('Test')) then ctx.run_lines(ed.name[1], buffer_lines()); end
+            if (pad_btn('Test', 'act', 2)) then ctx.run_lines(ed.name[1], buffer_lines()); end
             imgui.SameLine();
-            if (imgui.Button('Copy')) then ed.clip = { name = ed.name[1], lines = ed.lines[1] }; end
+            if (pad_btn('Copy', 'act', 3)) then ed.clip = { name = ed.name[1], lines = ed.lines[1] }; end
             imgui.SameLine();
-            if (imgui.Button('Paste') and ed.clip ~= nil) then
+            if (pad_btn('Paste', 'act', 4) and ed.clip ~= nil) then
                 ed.name[1]  = ed.clip.name;
                 ed.lines[1] = ed.clip.lines;
             end
             imgui.SameLine();
-            if (imgui.Button('Undo changes')) then reload_slot(); end
+            if (pad_btn('Undo changes', 'act', 5)) then reload_slot(); end
             imgui.Checkbox('Use the controller here##xm_pad_on', ed.pad_on);
             imgui.SameLine();
-            imgui.TextDisabled(ed.pad_on[1] and (ed.focused and PAD_HELP or (PAD_HELP .. ' (click this window first)')) or 'Off');
+            imgui.TextDisabled(ed.pad_on[1] and PAD_HELP or 'Off: the controller works the game and the macro bar');
 
             -- Auto-translate phrase finder --------------------------------
             if (imgui.CollapsingHeader('Auto-translate phrases')) then
