@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.8';
+addon.version = '5.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -781,6 +781,7 @@ local function draw_overlay()
     imgui.SetNextWindowPos({ 20, 20 }, ImGuiCond_FirstUseEver);
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
                           ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav);
+    pcall(themes.keep_on_top);
     if (imgui.Begin('xmacro_bar', xm.overlay, flags)) then
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
@@ -1120,6 +1121,8 @@ end);
 -- one step at once, then after a short pause it repeats quickly.
 local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
 local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
+local b_presses = {};            -- recent B presses, for B x3 closing the editor
+local B_CLOSE_TIME = 1.0;        -- three presses within this many seconds
 local pad_repeat = nil;          -- { name = 'Left'|'Right', next = time, editor = bool }
 
 local function pad_repeat_tick()
@@ -1162,6 +1165,25 @@ local function pad_button(name, down)
         local was = palette.blocked[name];
         palette.blocked[name] = nil;
         return was == true;
+    end
+
+    -- B three times quickly closes the editor and cancels, whatever else B
+    -- is doing (closing the bar, backing up in the editor) and even with
+    -- "Use the controller here" off.
+    if (name == 'B' and editor.is_open()) then
+        local now = os.clock();
+        local t = {};
+        for _, p in ipairs(b_presses) do if (now - p <= B_CLOSE_TIME) then t[#t + 1] = p; end end
+        t[#t + 1] = now;
+        b_presses = t;
+        if (#t >= 3) then
+            b_presses = {};
+            pad_repeat = nil;
+            if (palette.open) then close_palette(); end
+            editor.cancel_close();
+            palette.blocked[name] = true;
+            return true;
+        end
     end
 
     -- With the editor focused (and the bar closed), the controller works the editor.

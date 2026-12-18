@@ -50,6 +50,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - **New book** and **Rename book** use the box next to the book list. **Delete selected book** and **Delete all books** sit next to the book list and ask you to confirm first. Books stay in the order they were made or imported. `/xm book 3` picks the 3rd book in that order.
 - Tick "Switch to this book when I change to JOB" to link a book to your current job.
 - **Selected box colour** (next to Theme): tick it and pick a colour for the box you're on in the bar (and the picked slot in the editor). It applies to every character and is saved in settings.txt. Untick it to use the theme's colour.
+- **Always on top** (next to Theme): keeps the macro bar and the editor in front of other addon windows. Other windows still come forward while you click, drag or type in them. Saved in settings.txt for every character.
 - **Box colour**: tick it next to the Name box and pick a colour to give that macro's box its own colour on the bar and in the editor. Untick it to go back to the theme's colour. Copy/Paste carries the colour too.
 - **Run Now** runs what is in the box. **Copy** and **Paste** copy a macro from one slot to another.
 - The editor saves to `macros\<CharacterName>.lua`. If you had written that file by hand, the first save keeps a `.bak` copy of it.
@@ -65,7 +66,7 @@ While the editor is open, the controller drives it (the macro bar stays closed).
 | B | Cancel "Delete all", or jump the cursor back to the picked slot |
 | LB / RB | Ctrl bar / Alt bar |
 | X / Y | Previous / next page of sets |
-| B three times quickly | Cancel what you were doing and close the editor |
+| B three times quickly | Cancel what you were doing and close the editor (works even with the bar open or "Use the controller here" off) |
 | Back | Close the editor |
 
 "Delete all" asks first: press A again to confirm, or B to cancel. Untick **Use the controller here** to give the controller back to the game while the editor stays open.

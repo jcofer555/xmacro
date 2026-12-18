@@ -81,6 +81,7 @@ themes.current = 'Classic';
 -- Bar and editor layout: macros per row (1-10) and sets shown at once (1-4).
 themes.cols = 10;
 themes.sets_shown = 2;
+themes.on_top = false;    -- keep the bar and editor in front of other addons' windows
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()
@@ -112,6 +113,7 @@ function themes.load()
         if (n ~= nil and n >= 1 and n <= 4) then themes.sets_shown = n; end
         local r, g, b = line:match('^selcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
         if (r ~= nil) then themes.sel_color = { tonumber(r), tonumber(g), tonumber(b) }; end
+        if (line == 'ontop=1') then themes.on_top = true; end
     end
     f:close();
 end
@@ -123,7 +125,19 @@ function themes.save()
     if (themes.sel_color ~= nil) then
         f:write(('selcolor=%.3f,%.3f,%.3f\n'):format(themes.sel_color[1], themes.sel_color[2], themes.sel_color[3]));
     end
+    if (themes.on_top) then f:write('ontop=1\n'); end
     f:close();
+end
+
+-- "Always on top": call right before imgui.Begin. Asks imgui to put the next
+-- window in front every frame, so it stays above other addons' windows.
+-- Skipped while the mouse is held or a box is being typed in, so other
+-- windows can still be clicked, dragged and typed into.
+function themes.keep_on_top()
+    if (not themes.on_top or imgui.SetNextWindowFocus == nil) then return; end
+    if (imgui.IsMouseDown(0) or imgui.IsMouseDown(1)) then return; end
+    if (imgui.IsAnyItemActive ~= nil and imgui.IsAnyItemActive()) then return; end
+    imgui.SetNextWindowFocus();
 end
 
 -- Sets and saves a theme. Returns the theme's name, or nil if not found.

@@ -35,6 +35,7 @@ local ed = {
     sel_col   = { 1.0, 0.85, 0.2 },
     sel_dirty = nil,          -- this macro has its own box colour
     color     = { 0.8, 0.2, 0.2 },  -- the colour (r, g, b, 0-1)
+    on_top    = { false },
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
     pad_del   = nil,       -- time Back was first pressed (delete confirm)
@@ -293,6 +294,10 @@ local CUR_H = { 0.95, 0.80, 0.20, 1.0 };
 
 ed.cur = { sec = 'grid', set = 1, slot = 1, i = 1 };
 
+function editor.is_open()
+    return ed.open[1] == true;
+end
+
 function editor.wants_pad()
     return ed.open[1] and ed.pad_on[1] and D() ~= nil;
 end
@@ -453,16 +458,7 @@ function editor.pad(name)
     elseif (name == 'A') then
         pad_press();
     elseif (name == 'B') then
-        -- B three times quickly: cancel everything and close the editor.
-        local now = os.clock();
-        ed.b_presses = ed.b_presses or {};
-        table.insert(ed.b_presses, now);
-        while (#ed.b_presses > 0 and now - ed.b_presses[1] > 1.0) do table.remove(ed.b_presses, 1); end
-        if (#ed.b_presses >= 3) then
-            ed.b_presses = {};
-            editor.cancel_close();
-            return true;
-        end
+        -- (B three times quickly is handled in xmacro.lua, for every case.)
         if (ed.confirm_all) then
             ed.confirm_all = false;
             if (ed.cur.sec == 'del') then ed.cur.i = 2; end
@@ -521,6 +517,7 @@ function editor.draw()
     imgui.SetNextWindowSize({ 760, 0 }, ImGuiCond_FirstUseEver);
     local body_err = nil;
     ed.focused = false;
+    if (ctx.themes ~= nil) then pcall(ctx.themes.keep_on_top); end
     if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_AlwaysAutoResize)) then
       local fok, f = pcall(imgui.IsWindowFocused, ImGuiFocusedFlags_RootAndChildWindows or 3);
       if (not fok) then fok, f = pcall(imgui.IsWindowFocused); end
@@ -589,6 +586,15 @@ function editor.draw()
                 th.sel_color = { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] };
                 ed.sel_dirty = os.clock();
             end
+        end
+        imgui.SameLine();
+        ed.on_top[1] = (th.on_top == true);
+        if (imgui.Checkbox('Always on top##xm_on_top', ed.on_top)) then
+            th.on_top = ed.on_top[1];
+            th.save();
+        end
+        if (imgui.IsItemHovered()) then
+            imgui.SetTooltip('Keeps the macro bar and this window in front of other addon windows.\nOther windows still come forward while you click, drag or type in them.');
         end
         -- Save the colour once you stop dragging it.
         if (ed.sel_dirty ~= nil and os.clock() - ed.sel_dirty > 0.6) then ed.sel_dirty = nil; th.save(); end
