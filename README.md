@@ -67,6 +67,7 @@ While the editor is open, the controller drives it (the macro bar stays closed).
 | LB / RB | Ctrl bar / Alt bar |
 | X / Y | Previous / next page of sets |
 | B three times quickly | Cancel what you were doing and close the editor (works even with the bar open or "Use the controller here" off) |
+| Esc three times quickly (keyboard) | Same: cancel and close the editor |
 | Back | Close the editor |
 
 "Delete all" asks first: press A again to confirm, or B to cancel. Untick **Use the controller here** to give the controller back to the game while the editor stays open.

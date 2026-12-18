@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.9';
+addon.version = '6.0';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -978,9 +978,31 @@ end
 local pass_hold = {};
 local PASS_HOLD_READS = 2;
 
+-- Esc three times quickly closes the editor and cancels (like B x3).
+local esc_presses, esc_down = {}, false;
+local function esc_key(e)
+    if (e.key ~= DIK_ESCAPE) then return; end
+    if (not e.down) then esc_down = false; return; end
+    if (esc_down) then return; end                   -- key repeat
+    esc_down = true;
+    if (not editor.is_open()) then esc_presses = {}; return; end
+    local now, t = os.clock(), {};
+    for _, p in ipairs(esc_presses) do if (now - p <= 1.0) then t[#t + 1] = p; end end
+    t[#t + 1] = now;
+    esc_presses = t;
+    if (#t >= 3) then
+        esc_presses = {};
+        if (palette.open) then close_palette(); end
+        editor.cancel_close();
+        e.blocked = true;
+    end
+end
+
 ashita.events.register('key_data', 'xmacro_key_data', function (e)
     if (not xm.enabled) then return; end
     reply_key(e);
+    esc_key(e);
+    if (e.blocked) then return; end
     if (typing()) then
         palette.tap_mod = nil;
         return;
