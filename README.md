@@ -30,7 +30,8 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - Both XInput and DirectInput controller modes work. To leave the controller alone, put `controller = false` in your macro file.
 
 **Everything else**
-- The game's own macro popup is hidden, and its old macros can't fire. `/xm palette` brings the game's popup back. Ctrl/Alt with any other key (Ctrl+R to reply to a tell, and so on) still reaches the game (the game sees Ctrl/Alt a moment before the other key, so Ctrl+R picks the last sender); only Ctrl/Alt alone, with 1-0, or with the arrows/Enter is kept for xmacro.
+- The game's own macro popup is hidden, and its old macros can't fire. `/xm palette` brings the game's popup back. Ctrl/Alt with any other key (Ctrl+R to reply to a tell, and so on) still reaches the game (the game sees Ctrl/Alt a moment before the other key); only Ctrl/Alt alone, with 1-0, or with the arrows/Enter is kept for xmacro.
+- Ctrl+R always starts at the last person who sent you a tell; press it again while the chat line is open to go further back. (The game on its own keeps its place in the list between uses.) xmacro remembers the last 10 senders since it loaded. `/xm reply off` goes back to the game's own behaviour.
 - Lines run in order. `/wait N` on its own line, or `<wait N>` at the end of a line, pauses like the game does.
 - Pressing another macro while one is still waiting cancels the first, like the game.
 - Chat lines (say, party, linkshell, tell, shout, yell, emote, or a line with no `/`) are sent at least 1.2 seconds apart, so the game doesn't drop the second one. Other lines aren't slowed down. Change the gap with `/xm chatdelay 1.5` (0 turns it off). It's saved per character.
@@ -132,6 +133,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
+| `/xm reply [on\|off]` | Ctrl+R starts at the last person who sent you a tell (on by default) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws, equip) |
 | `/xm list` | Print the macros in the current set |
 | `/xm stop` | Stop a running macro |

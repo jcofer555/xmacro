@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.7';
+addon.version = '5.8';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -907,6 +907,69 @@ for k = DIK_1, DIK_0 do XM_KEYS[k] = true; end
 for _, k in ipairs(NAV_KEYS) do XM_KEYS[k] = true; end
 XM_KEYS[0x2A] = true; XM_KEYS[0x36] = true;   -- Shift (Ctrl+Shift is left alone)
 local pass_mods = false;
+
+-- Ctrl+R: the game cycles through everyone who sent you a tell and keeps
+-- its place between uses, so a fresh Ctrl+R often lands on an older
+-- sender. xmacro keeps its own list of senders (newest first) and fixes the
+-- chat line: the first Ctrl+R is always the last sender, and pressing it
+-- again while the line is open goes further back.
+local DIK_R = 0x13;
+local tells = {};                         -- recent tell senders, newest first
+local reply = { idx = 0, pending = nil, r_down = false };
+local TELL_KEEP = 10;
+
+local function on_tell(data)
+    if (data == nil or #data < 0x18 or data:byte(5) ~= 3) then return; end   -- 0x017 mode 3 = tell
+    local name = data:sub(9, 23):match('^[^%z]+');
+    if (name == nil or name == '') then return; end
+    for i = #tells, 1, -1 do
+        if (tells[i]:lower() == name:lower()) then table.remove(tells, i); end
+    end
+    table.insert(tells, 1, name);
+    while (#tells > TELL_KEEP) do table.remove(tells); end
+end
+
+local function input_text()
+    local ok, t = pcall(function () return AshitaCore:GetChatManager():GetInputTextRaw(); end);
+    return (ok and type(t) == 'string') and t or '';
+end
+
+local function input_is_open()
+    local ok, v = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
+    return ok and v ~= nil and v ~= false and v ~= 0;
+end
+
+-- Called from key_data for the R key (before the typing check).
+local function reply_key(e)
+    if (e.key ~= DIK_R) then return; end
+    if (not e.down) then reply.r_down = false; return; end
+    if (reply.r_down) then return; end               -- key repeat
+    reply.r_down = true;
+    if (xm.data == nil or xm.data.reply_last == false or #tells == 0) then return; end
+    if (not key_down(VK_CONTROL) or key_down(VK_MENU) or key_down(VK_SHIFT)) then return; end
+    local cur = tells[reply.idx];
+    local open = input_is_open();
+    if (open and cur ~= nil and input_text():lower():find('/tell ' .. cur:lower(), 1, true) == 1) then
+        reply.idx = (reply.idx % #tells) + 1;        -- pressed again: one further back
+    else
+        reply.idx = 1;                               -- fresh press: last sender
+    end
+    reply.pending = { name = tells[reply.idx], till = os.clock() + 0.6, n = 0 };
+end
+
+-- d3d_present: once the game has opened the chat line, put our name in it.
+local function reply_tick()
+    local p = reply.pending;
+    if (p == nil) then return; end
+    if (os.clock() > p.till) then reply.pending = nil; return; end
+    if (not input_is_open()) then return; end
+    local want = '/tell ' .. p.name .. ' ';
+    if (input_text() ~= want) then
+        pcall(function () AshitaCore:GetChatManager():SetInputText(want); end);
+    end
+    p.n = p.n + 1;
+    if (p.n >= 4) then reply.pending = nil; end      -- a few frames, in case the game writes late
+end
 -- Keys that turned pass_mods on stay hidden for a couple of key_state
 -- reads, so the game sees Ctrl/Alt go down first and then the key, like a
 -- normal Ctrl+R. Showing both at once made the game run Ctrl+R twice
@@ -916,6 +979,7 @@ local PASS_HOLD_READS = 2;
 
 ashita.events.register('key_data', 'xmacro_key_data', function (e)
     if (not xm.enabled) then return; end
+    reply_key(e);
     if (typing()) then
         palette.tap_mod = nil;
         return;
@@ -1586,7 +1650,8 @@ end);
 
 -- Weapon skills and skillchains, for the bar's markers.
 ashita.events.register('packet_in', 'xmacro_packet_in', function (e)
-    if (e.id == 0x028) then pcall(sc.on_action, e.data_raw); end
+    if (e.id == 0x028) then pcall(sc.on_action, e.data_raw);
+    elseif (e.id == 0x017) then pcall(on_tell, e.data); end
 end);
 
 ashita.events.register('unload', 'xmacro_unload', function ()
@@ -1598,6 +1663,7 @@ ashita.events.register('d3d_present', 'xmacro_present', function ()
     poll_player();
     process_queue();
     pad_repeat_tick();
+    reply_tick();
     -- Nothing is shown at the character select screen.
     if (not logged_in()) then
         close_palette();
@@ -1777,6 +1843,18 @@ ashita.events.register('command', 'xmacro_command', function (e)
         msg(('Automatic waits %s: after /item %.1fs, /ja %.1fs, /pet %.1fs, /ws %.1fs, /equip %.1fs.'):fmt(
             (xm.data.auto_wait == false) and 'OFF' or 'on',
             auto_wait_for('item', true), auto_wait_for('ja', true), auto_wait_for('pet', true), auto_wait_for('ws', true), auto_wait_for('equip', true)));
+        return;
+    end
+
+    -- /xm reply [on|off]   Ctrl+R starts at the last person who sent a tell
+    if (sub == 'reply') then
+        if (xm.data == nil) then return; end
+        local v = (args[3] or ''):lower();
+        if (v == 'on' or v == 'off') then
+            xm.data.reply_last = (v == 'on');
+            save_macros();
+        end
+        msg(('Ctrl+R starts at the last tell sender: %s.'):fmt((xm.data.reply_last == false) and 'OFF (game default)' or 'on'));
         return;
     end
 
