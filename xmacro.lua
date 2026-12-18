@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '5.6';
+addon.version = '5.7';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -907,6 +907,12 @@ for k = DIK_1, DIK_0 do XM_KEYS[k] = true; end
 for _, k in ipairs(NAV_KEYS) do XM_KEYS[k] = true; end
 XM_KEYS[0x2A] = true; XM_KEYS[0x36] = true;   -- Shift (Ctrl+Shift is left alone)
 local pass_mods = false;
+-- Keys that turned pass_mods on stay hidden for a couple of key_state
+-- reads, so the game sees Ctrl/Alt go down first and then the key, like a
+-- normal Ctrl+R. Showing both at once made the game run Ctrl+R twice
+-- (reply went one sender too far back).
+local pass_hold = {};
+local PASS_HOLD_READS = 2;
 
 ashita.events.register('key_data', 'xmacro_key_data', function (e)
     if (not xm.enabled) then return; end
@@ -939,7 +945,10 @@ ashita.events.register('key_data', 'xmacro_key_data', function (e)
     -- xmacro doesn't use (Ctrl+R...) lets the game see Ctrl/Alt (key_state).
     if (e.down and (palette.tap_mod ~= nil or held_row() ~= nil)) then
         palette.tap_used = true;
-        if (not XM_KEYS[e.key] and not palette.open) then pass_mods = true; end
+        if (not XM_KEYS[e.key] and not palette.open and not pass_mods) then
+            pass_mods = true;
+            pass_hold[e.key] = PASS_HOLD_READS;
+        end
     end
 
     -- 1..0 with Ctrl/Alt held, or with the palette open.
@@ -1008,13 +1017,25 @@ ashita.events.register('key_state', 'xmacro_key_state', function (e)
         for _, k in ipairs(MOD_KEYS) do if (ptr[k] ~= 0) then mod_held = true; end end
         if (not mod_held) then
             pass_mods = false;
+            pass_hold = {};
         elseif (not pass_mods and not palette.open) then
             for k = 0, 255 do
-                if (ptr[k] ~= 0 and not XM_KEYS[k]) then pass_mods = true; break; end
+                if (ptr[k] ~= 0 and not XM_KEYS[k]) then
+                    pass_mods = true;
+                    pass_hold[k] = PASS_HOLD_READS;
+                end
             end
         end
         if (pass_mods) then
             palette.tap_used = true;   -- not a tap: don't open the bar on release
+            for k, n in pairs(pass_hold) do
+                if (ptr[k] == 0 or n <= 0) then
+                    pass_hold[k] = nil;
+                else
+                    ptr[k] = 0;
+                    pass_hold[k] = n - 1;
+                end
+            end
         else
             for _, k in ipairs(MOD_KEYS) do ptr[k] = 0; end
         end
