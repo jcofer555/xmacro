@@ -148,6 +148,22 @@ function storage.serialize(data)
         end
         w('    },\n');
     end
+    -- The extra row (same in every book and set).
+    if (type(data.extra) == 'table' and next(data.extra) ~= nil) then
+        w('    extra = {\n');
+        for _, slot in ipairs(sorted_keys(data.extra)) do
+            local m = storage.normalize(data.extra[slot]);
+            if (m ~= nil and type(slot) == 'number') then
+                local col = m.color and (' color = { %.3f, %.3f, %.3f },'):format(m.color[1], m.color[2], m.color[3]) or '';
+                w(('        [%d] = { name = %q,%s lines = {\n'):format(slot, m.name, col));
+                for _, l in ipairs(m.lines) do
+                    w(('            %q,\n'):format(l));
+                end
+                w('        }},\n');
+            end
+        end
+        w('    },\n');
+    end
     data.books = data.books or {};
     local order = storage.book_list(data);
     w('    book_order = {');

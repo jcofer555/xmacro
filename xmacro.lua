@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '6.0';
+addon.version = '6.1';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -77,7 +77,7 @@ local xm = {
     hide_palette = true,  -- keep Ctrl/Alt away from the game so its macro popup never opens
     overlay      = { true },
     last_poll    = 0,
-    last         = { ctrl = 1, alt = 1 }, -- last highlighted macro on each row
+    last         = { ctrl = 1, alt = 1, extra = 1 }, -- last highlighted macro on each row
 };
 
 ----------------------------------------------------------------------------
@@ -103,8 +103,8 @@ end
 local function save_state()
     local f = io.open(state_path(), 'w');
     if (f == nil) then return; end
-    f:write(('book=%s\nset=%d\npalette=%s\nsel_ctrl=%d\nsel_alt=%d\n'):fmt(tostring(xm.book), xm.set,
-        xm.hide_palette and 'hide' or 'show', xm.last.ctrl or 1, xm.last.alt or 1));
+    f:write(('book=%s\nset=%d\npalette=%s\nsel_ctrl=%d\nsel_alt=%d\nsel_extra=%d\n'):fmt(tostring(xm.book), xm.set,
+        xm.hide_palette and 'hide' or 'show', xm.last.ctrl or 1, xm.last.alt or 1, xm.last.extra or 1));
     f:close();
 end
 
@@ -120,6 +120,7 @@ local function load_state()
         local n = tonumber(v);
         if (k == 'sel_ctrl' and n ~= nil and n >= 1 and n <= 10) then xm.last.ctrl = n; end
         if (k == 'sel_alt' and n ~= nil and n >= 1 and n <= 10) then xm.last.alt = n; end
+        if (k == 'sel_extra' and n ~= nil and n >= 1 and n <= 10) then xm.last.extra = n; end
     end
     f:close();
     return book, set;
@@ -149,12 +150,19 @@ end
 
 -- Returns the macro entry as { name = string, lines = { ... } } or nil.
 local function get_macro(row, slot, set_no)
-    if (xm.data == nil or xm.book == nil) then return nil; end
-    local book = xm.data.books[xm.book];
-    if (book == nil) then return nil; end
-    local set = book[set_no or xm.set];
-    if (set == nil or set[row] == nil) then return nil; end
-    local m = set[row][slot];
+    if (xm.data == nil) then return nil; end
+    local m;
+    if (row == 'extra') then
+        -- The extra row: one row of 10, the same in every book and set.
+        m = type(xm.data.extra) == 'table' and xm.data.extra[slot] or nil;
+    else
+        if (xm.book == nil) then return nil; end
+        local book = xm.data.books[xm.book];
+        if (book == nil) then return nil; end
+        local set = book[set_no or xm.set];
+        if (set == nil or set[row] == nil) then return nil; end
+        m = set[row][slot];
+    end
     if (m == nil) then return nil; end
 
     m = storage.normalize(m);
@@ -548,6 +556,11 @@ local function held_row()
     return ctrl and 'ctrl' or 'alt';
 end
 
+-- Ctrl+Alt held together (no Shift) works the extra row, when it's on.
+local function held_extra()
+    return themes.extra_on and key_down(VK_CONTROL) and key_down(VK_MENU) and not key_down(VK_SHIFT);
+end
+
 -- Opens a bar on the macro you were last on for that row.
 local function open_palette(row)
     palette.open = true;
@@ -601,7 +614,7 @@ end
 local function move_sel(dir)
     if (dir == 'left')  then palette.sel = (palette.sel + 8) % 10 + 1; end
     if (dir == 'right') then palette.sel = palette.sel % 10 + 1; end
-    if (dir == 'up' or dir == 'down') then
+    if ((dir == 'up' or dir == 'down') and palette.row ~= 'extra') then
         local cols, per = layout();
         local rows = math.ceil(10 / cols);
         local col  = (palette.sel - 1) % cols;
@@ -628,6 +641,7 @@ end
 
 -- Moves one page (sets_shown sets) at a time, staying on the same row of the page.
 local function change_set(delta)
+    if (palette.open and palette.row == 'extra') then return; end   -- the extra row has no sets
     local max = max_sets();
     local _, per = layout();
     local base   = page_base();
@@ -761,7 +775,8 @@ local function draw_overlay()
     if (xm.data.overlay == false) then return; end
 
     local active = palette.open and palette.row or held_row();
-    if (active == nil) then return; end
+    if (active == nil and editor.preview_on()) then active = 'ctrl'; end
+    if (active == nil or active == 'extra') then return; end
     local sel_slot = palette.open and palette.sel or (xm.last[active] or 1);
 
     -- The page of sets for the held bar (Ctrl or Alt), each set split into
@@ -778,10 +793,10 @@ local function draw_overlay()
     local set_gap             = (rows > 1) and 8 or 0;
     local total_h             = head_h + gap + shown * (rows * (slot_h + gap)) + (shown - 1) * set_gap - gap;
 
-    imgui.SetNextWindowPos({ 20, 20 }, ImGuiCond_FirstUseEver);
+    imgui.SetNextWindowPos({ themes.bar_x, themes.bar_y }, ImGuiCond_Always);
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
-                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav);
-    pcall(themes.keep_on_top);
+                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoMove);
+    if (not editor.is_open()) then pcall(themes.keep_on_top); end
     if (imgui.Begin('xmacro_bar', xm.overlay, flags)) then
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
@@ -860,6 +875,86 @@ local function draw_overlay()
         imgui.Dummy({ total_w, total_h });
     end
     imgui.End();
+end
+
+-- The extra row: 10 macros for special things (Warp Cudgel, Reraise
+-- Earring...) that stay the same in every book and set. Ctrl+Alt+1-0 runs
+-- them, tapping Ctrl+Alt (or LB+RB on the controller) opens it like a bar,
+-- and you can click a box. It has its own position (/xmacro, Position).
+local function draw_extra()
+    if (not themes.extra_on or not xm.overlay[1] or xm.data == nil or not xm.enabled) then return; end
+    if (xm.data.overlay == false) then return; end
+    local active = (palette.open and palette.row == 'extra') or held_extra();
+    if (not active and not themes.extra_always and not editor.preview_on()) then return; end
+    local sel_slot = (palette.open and palette.row == 'extra') and palette.sel or (xm.last.extra or 1);
+
+    local slot_w, slot_h, gap = 100, 38, 4;
+    local label_w = 70;
+    local total_w = label_w + gap + 10 * slot_w + 9 * gap;
+
+    imgui.SetNextWindowPos({ themes.extra_x, themes.extra_y }, ImGuiCond_Always);
+    local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
+                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoMove);
+    if (not editor.is_open()) then pcall(themes.keep_on_top); end
+    if (imgui.Begin('xmacro_extra', xm.overlay, flags)) then
+        local dl = imgui.GetWindowDrawList();
+        local x0, y0 = imgui.GetCursorScreenPos();
+        local t     = themes.get();
+        local white = themes.u32(t.text);
+        local dim   = themes.u32(t.dim);
+        local hint  = themes.u32(t.hint);
+        local _, th = imgui.CalcTextSize('A');
+
+        draw_box(dl, x0, y0, x0 + label_w, y0 + slot_h, false);
+        dl:AddText({ x0 + 8, y0 + (slot_h - th) / 2 }, white, 'Extra');
+        for i = 1, 10 do
+            local sx = x0 + label_w + gap + (i - 1) * (slot_w + gap);
+            local m  = get_macro('extra', i);
+            local selected = active and i == sel_slot;
+            draw_box(dl, sx, y0, sx + slot_w, y0 + slot_h, selected, m and m.color or nil);
+            if (selected and m ~= nil and m.color ~= nil) then
+                dl:AddRect({ sx - 1, y0 - 1 }, { sx + slot_w + 1, y0 + slot_h + 1 }, rgba(255, 255, 255, 1.0), 3.0, ImDrawFlags_None, 2.0);
+            end
+            if (m ~= nil) then
+                dl:AddText({ sx + 7, y0 + 4 }, active and white or dim, fit(at.to_tags(m.name), slot_w - 14));
+            end
+            local h = 'C+A' .. KEYS[i];
+            local hw = imgui.CalcTextSize(h);
+            dl:AddText({ sx + slot_w - hw - 6, y0 + slot_h - th - 3 }, hint, h);
+            if (selected) then
+                local cx, cy = sx - 1, y0 + 10;
+                dl:AddTriangleFilled({ cx, cy }, { cx, cy + 12 }, { cx + 8, cy + 6 }, rgba(255, 255, 255, 1.0));
+            end
+            imgui.SetCursorScreenPos({ sx, y0 });
+            imgui.PushID(('xm_extra_%d'):fmt(i));
+            if (imgui.InvisibleButton('slot', { slot_w, slot_h }) and m ~= nil) then fire('extra', i); end
+            imgui.PopID();
+        end
+        imgui.SetCursorScreenPos({ x0, y0 });
+        imgui.Dummy({ total_w, slot_h });
+    end
+    imgui.End();
+end
+
+-- Keep the mouse pointer visible over xmacro's windows. The game hides its
+-- own pointer, so imgui draws one while the editor is open or the mouse is
+-- over the bar. Only turned off again if xmacro turned it on.
+local cursor_on = false;
+local function cursor_tick()
+    local ok, io_ = pcall(imgui.GetIO);
+    if (not ok or io_ == nil) then return; end
+    local want = editor.is_open();
+    if (not want) then
+        local ok2, cap = pcall(function () return io_.WantCaptureMouse; end);
+        want = ok2 and cap == true and (palette.open or themes.extra_always and themes.extra_on);
+    end
+    if (want) then
+        pcall(function () io_.MouseDrawCursor = true; end);
+        cursor_on = true;
+    elseif (cursor_on) then
+        pcall(function () io_.MouseDrawCursor = false; end);
+        cursor_on = false;
+    end
 end
 
 ----------------------------------------------------------------------------
@@ -1016,9 +1111,17 @@ ashita.events.register('key_data', 'xmacro_key_data', function (e)
             if (palette.tap_mod == nil) then
                 palette.tap_mod  = row;
                 palette.tap_used = false;
-            elseif (palette.tap_mod ~= row) then
-                palette.tap_used = true; -- Ctrl+Alt together is not a tap
+                palette.tap_both = false;
+            elseif (palette.tap_mod ~= row and not palette.tap_used) then
+                -- Ctrl+Alt together: a tap of both opens the extra row.
+                palette.tap_used = true;
+                palette.tap_both = themes.extra_on;
             end
+        elseif (palette.tap_both) then
+            -- First of the two let go: open (or close) the extra row.
+            palette.tap_both = false;
+            palette.tap_mod  = nil;
+            if (not key_down(VK_SHIFT)) then toggle_palette('extra'); end
         elseif (palette.tap_mod == row) then
             if (not palette.tap_used and not key_down(VK_SHIFT)) then
                 toggle_palette(row);
@@ -1030,8 +1133,9 @@ ashita.events.register('key_data', 'xmacro_key_data', function (e)
 
     -- Any other key while Ctrl/Alt is held means it wasn't a tap. A key
     -- xmacro doesn't use (Ctrl+R...) lets the game see Ctrl/Alt (key_state).
-    if (e.down and (palette.tap_mod ~= nil or held_row() ~= nil)) then
+    if (e.down and (palette.tap_mod ~= nil or held_row() ~= nil or held_extra())) then
         palette.tap_used = true;
+        palette.tap_both = false;
         if (not XM_KEYS[e.key] and not palette.open and not pass_mods) then
             pass_mods = true;
             pass_hold[e.key] = PASS_HOLD_READS;
@@ -1040,7 +1144,7 @@ ashita.events.register('key_data', 'xmacro_key_data', function (e)
 
     -- 1..0 with Ctrl/Alt held, or with the palette open.
     if (e.key >= DIK_1 and e.key <= DIK_0) then
-        local row = held_row() or (palette.open and palette.row) or nil;
+        local row = held_row() or (held_extra() and 'extra') or (palette.open and palette.row) or nil;
         if (row == nil) then return; end
         e.blocked = true;
         if (e.down) then fire(row, e.key - DIK_1 + 1); end
@@ -1127,7 +1231,7 @@ ashita.events.register('key_state', 'xmacro_key_state', function (e)
             for _, k in ipairs(MOD_KEYS) do ptr[k] = 0; end
         end
     end
-    if (palette.open or held_row() ~= nil) then
+    if (palette.open or held_row() ~= nil or held_extra()) then
         for k = DIK_1, DIK_0 do ptr[k] = 0; end
     end
     if (palette.open) then
@@ -1143,6 +1247,32 @@ end);
 -- one step at once, then after a short pause it repeats quickly.
 local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
 local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
+local x_last = nil;               -- time of the last X press, for X x2
+local X_DOUBLE_TIME = 0.4;
+-- Targets the nearest entity with this name (within 50 yalms).
+local function target_named(name)
+    local mm  = AshitaCore:GetMemoryManager();
+    local ent = mm:GetEntity();
+    local best, best_d = nil, 50 * 50;
+    local want = name:lower();
+    for i = 1, 0x8FF do
+        local ok, n = pcall(function () return ent:GetName(i); end);
+        if (ok and n ~= nil and n:lower() == want) then
+            local d = ent:GetDistance(i);   -- squared distance
+            local flags = ent:GetRenderFlags0(i);
+            if (d ~= nil and d < best_d and bit.band(flags or 0, 0x200) ~= 0) then
+                best, best_d = i, d;
+            end
+        end
+    end
+    if (best == nil) then
+        msg(('No %s nearby.'):fmt(name));
+        return false;
+    end
+    mm:GetTarget():SetTarget(best, false);
+    return true;
+end
+
 local b_presses = {};            -- recent B presses, for B x3 closing the editor
 local B_CLOSE_TIME = 1.0;        -- three presses within this many seconds
 local pad_repeat = nil;          -- { name = 'Left'|'Right', next = time, editor = bool }
@@ -1219,12 +1349,30 @@ local function pad_button(name, down)
 
     local handled = false;
     local holding = palette.held.LB or palette.held.RB;
-    if (bumper_row ~= nil) then
+    local other = (name == 'LB') and palette.held.RB or (name == 'RB') and palette.held.LB or nil;
+    if (bumper_row ~= nil and other ~= nil and themes.extra_on) then
+        -- LB + RB together: the extra row.
+        palette.held[name] = { was_open = true, was_row = 'extra', used = true };
+        other.used = true;
+        open_palette('extra');
+        handled = true;
+    elseif (bumper_row ~= nil) then
         palette.held[name] = { was_open = palette.open, was_row = palette.row, used = false };
         if (not palette.open or palette.row ~= bumper_row) then
             open_palette(bumper_row);
         end
         handled = true;
+    elseif (name == 'X' and not palette.open and holding == nil and themes.clam_x) then
+        -- X twice quickly: target the nearest Clamming Point. The first X
+        -- still reaches the game; the second is kept from it.
+        local now = os.clock();
+        if (x_last ~= nil and now - x_last <= X_DOUBLE_TIME) then
+            x_last = nil;
+            pcall(target_named, 'Clamming Point');
+            handled = true;
+        else
+            x_last = now;
+        end
     elseif (holding ~= nil and (name == 'Up' or name == 'Down')) then
         -- Holding a bumper + D-pad up/down changes macro set, like the game.
         change_set(name == 'Up' and -1 or 1);
@@ -1714,6 +1862,8 @@ ashita.events.register('d3d_present', 'xmacro_present', function ()
         return;
     end
     draw_overlay();
+    draw_extra();
+    cursor_tick();
     themes.push();
     local ok, e = pcall(editor.draw);
     themes.pop();

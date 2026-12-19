@@ -81,7 +81,13 @@ themes.current = 'Classic';
 -- Bar and editor layout: macros per row (1-10) and sets shown at once (1-4).
 themes.cols = 10;
 themes.sets_shown = 2;
-themes.on_top = false;    -- keep the bar and editor in front of other addons' windows
+themes.on_top = false;
+-- Where the bar and the extra row are drawn (screen pixels).
+themes.bar_x, themes.bar_y     = 20, 20;
+themes.extra_x, themes.extra_y = 20, 300;
+themes.extra_on     = false;  -- the extra row of 10 special macros
+themes.extra_always = true;   -- show the extra row all the time (else only when opened)
+themes.clam_x       = true;   -- X twice quickly targets the Clamming Point    -- keep the bar and editor in front of other addons' windows
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()
@@ -114,6 +120,13 @@ function themes.load()
         local r, g, b = line:match('^selcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
         if (r ~= nil) then themes.sel_color = { tonumber(r), tonumber(g), tonumber(b) }; end
         if (line == 'ontop=1') then themes.on_top = true; end
+        local bx, by = line:match('^barpos=(%-?%d+),(%-?%d+)$');
+        if (bx ~= nil) then themes.bar_x, themes.bar_y = tonumber(bx), tonumber(by); end
+        local ex, ey = line:match('^extrapos=(%-?%d+),(%-?%d+)$');
+        if (ex ~= nil) then themes.extra_x, themes.extra_y = tonumber(ex), tonumber(ey); end
+        if (line == 'extra=1') then themes.extra_on = true; end
+        if (line == 'extraalways=0') then themes.extra_always = false; end
+        if (line == 'clamx=0') then themes.clam_x = false; end
     end
     f:close();
 end
@@ -126,6 +139,10 @@ function themes.save()
         f:write(('selcolor=%.3f,%.3f,%.3f\n'):format(themes.sel_color[1], themes.sel_color[2], themes.sel_color[3]));
     end
     if (themes.on_top) then f:write('ontop=1\n'); end
+    f:write(('barpos=%d,%d\nextrapos=%d,%d\n'):format(themes.bar_x, themes.bar_y, themes.extra_x, themes.extra_y));
+    if (themes.extra_on) then f:write('extra=1\n'); end
+    if (not themes.extra_always) then f:write('extraalways=0\n'); end
+    if (not themes.clam_x) then f:write('clamx=0\n'); end
     f:close();
 end
 
@@ -137,6 +154,15 @@ function themes.keep_on_top()
     if (not themes.on_top or imgui.SetNextWindowFocus == nil) then return; end
     if (imgui.IsMouseDown(0) or imgui.IsMouseDown(1)) then return; end
     if (imgui.IsAnyItemActive ~= nil and imgui.IsAnyItemActive()) then return; end
+    -- Focusing a window closes any open dropdown or colour picker, so leave
+    -- it alone while one is open.
+    if (imgui.IsPopupOpen ~= nil) then
+        local ok, open = pcall(imgui.IsPopupOpen, '', 128 + 256);   -- AnyPopupId | AnyPopupLevel
+        if (ok and open) then return; end
+    end
+    -- Not while typing in the game's chat line.
+    local okc, chat_open = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
+    if (okc and chat_open ~= nil and chat_open ~= false and chat_open ~= 0) then return; end
     imgui.SetNextWindowFocus();
 end
 

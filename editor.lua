@@ -36,6 +36,9 @@ local ed = {
     sel_dirty = nil,          -- this macro has its own box colour
     color     = { 0.8, 0.2, 0.2 },  -- the colour (r, g, b, 0-1)
     on_top    = { false },
+    extra_on  = { false },
+    extra_always = { true },
+    clam_x    = { true },
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
     pad_del   = nil,       -- time Back was first pressed (delete confirm)
@@ -89,6 +92,14 @@ local function move_book(delta)
 end
 
 local function slot_table(create)
+    if (ed.row == 'extra') then
+        local d = D();
+        if (type(d.extra) ~= 'table') then
+            if (not create) then return nil; end
+            d.extra = {};
+        end
+        return d.extra;
+    end
     local books = D().books;
     if (ed.book == nil or books[ed.book] == nil) then return nil; end
     local book = books[ed.book];
@@ -128,7 +139,7 @@ end
 local AUTOSAVE_DELAY = 0.6;
 
 local function mark_dirty()
-    if (ed.book == nil or D() == nil) then return; end
+    if (D() == nil or (ed.book == nil and ed.row ~= 'extra')) then return; end
     ed.dirty = { at = os.clock(), data = D(), view = ed.view,
                  color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil,
                  book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
@@ -143,6 +154,16 @@ local function flush(warn)
     local name  = ctx.at.from_tags((ed.name[1]:gsub('^%s+', ''):gsub('%s+$', '')), unknown);
     if (warn and #unknown > 0) then
         ctx.err(('Not a known auto-translate phrase: {%s}. It was saved as plain text. Type /xm at, then Tab to pick the phrase, to teach it.'):format(table.concat(unknown, '}, {')));
+    end
+    if (d.row == 'extra') then
+        d.data.extra = type(d.data.extra) == 'table' and d.data.extra or {};
+        if (#lines == 0 and name == '') then
+            d.data.extra[d.slot] = nil;
+        else
+            d.data.extra[d.slot] = { name = name, lines = lines, color = d.color };
+        end
+        if (d.view == nil) then ctx.save(); else ctx.save_char(d.view, d.data); end
+        return;
     end
     local book = d.data.books and d.data.books[d.book];
     if (book == nil) then return; end   -- the book was deleted meanwhile
@@ -262,6 +283,11 @@ function editor.toggle()
     end
 end
 
+-- "Preview bar" in the editor: show the bar (and extra row) to place them.
+function editor.preview_on()
+    return ed.open[1] == true and ed.preview_bar == true;
+end
+
 function editor.is_open()
     return ed.open[1];
 end
@@ -313,7 +339,10 @@ local function page_of(set_no)
 end
 
 -- Items in the delete row and the button row.
-local function del_count() return ed.confirm_all and 3 or 2; end
+local function del_count()
+    if (ed.row == 'extra') then return 1; end   -- the extra row has no sets to delete
+    return ed.confirm_all and 3 or 2;
+end
 local ACT = { 'Run', 'Copy', 'Paste' };
 
 local function cursor_to_selected()
@@ -342,7 +371,13 @@ local function pad_move(dir)
     local cols, per = pad_cols_per();
     local max  = ctx.max_sets();
     local cur  = ed.cur;
-    if (cur.sec == 'grid') then
+    if (cur.sec == 'grid' and ed.row == 'extra') then
+        cur.set = ed.set;
+        if (dir == 'Left') then cur.slot = (cur.slot + 8) % 10 + 1;
+        elseif (dir == 'Right') then cur.slot = cur.slot % 10 + 1;
+        elseif (dir == 'Down') then cur.sec, cur.i = 'del', 1;
+        end
+    elseif (cur.sec == 'grid') then
         local base = page_of(cur.set);
         local last = math.min(base + per - 1, max);
         if (dir == 'Left') then
@@ -466,7 +501,9 @@ function editor.pad(name)
             cursor_to_selected();
         end
     elseif (name == 'LB' or name == 'RB') then
-        ed.row = (name == 'LB') and 'ctrl' or 'alt';
+        -- LB: Ctrl. RB: Alt, and RB again: the extra row (when it's on).
+        if (name == 'RB' and ed.row == 'alt' and ctx.themes.extra_on) then ed.row = 'extra';
+        else ed.row = (name == 'LB') and 'ctrl' or 'alt'; end
         ed.confirm_all = false;
         reload_slot();
     elseif (name == 'X' or name == 'Y') then
@@ -596,6 +633,48 @@ function editor.draw()
         if (imgui.IsItemHovered()) then
             imgui.SetTooltip('Keeps the macro bar and this window in front of other addon windows.\nOther windows still come forward while you click, drag or type in them.');
         end
+        -- Extra row, positions, X x2 ------------------------------------
+        ed.extra_on[1] = (th.extra_on == true);
+        if (imgui.Checkbox('Extra row##xm_extra_on', ed.extra_on)) then
+            th.extra_on = ed.extra_on[1];
+            th.save();
+        end
+        if (imgui.IsItemHovered()) then
+            imgui.SetTooltip('A row of 10 macros for special things (Warp Cudgel, Reraise Earring...).\nThe same in every book and set. Ctrl+Alt+1-0 runs them; tap Ctrl+Alt\nor press LB+RB to open it like a bar; click a box to run it.\nEdit it by picking "Extra row" next to Ctrl/Alt below.');
+        end
+        if (th.extra_on) then
+            imgui.SameLine();
+            ed.extra_always[1] = (th.extra_always == true);
+            if (imgui.Checkbox('Always show it##xm_extra_always', ed.extra_always)) then
+                th.extra_always = ed.extra_always[1];
+                th.save();
+            end
+        end
+        imgui.SameLine();
+        ed.clam_x[1] = (th.clam_x == true);
+        if (imgui.Checkbox('X twice targets the Clamming Point##xm_clam_x', ed.clam_x)) then
+            th.clam_x = ed.clam_x[1];
+            th.save();
+        end
+        imgui.Text('Position:');
+        local function pos_input(label, key)
+            imgui.SameLine();
+            imgui.SetNextItemWidth(95);
+            local buf = { th[key] };
+            if (imgui.InputInt(label, buf, 10)) then
+                th[key] = math.max(0, math.min(7680, buf[1]));
+                ed.pos_dirty = os.clock();
+            end
+        end
+        pos_input('Bar X##xm_bx', 'bar_x');
+        pos_input('Bar Y##xm_by', 'bar_y');
+        if (th.extra_on) then
+            pos_input('Extra row X##xm_ex', 'extra_x');
+            pos_input('Extra row Y##xm_ey', 'extra_y');
+        end
+        imgui.SameLine();
+        if (imgui.Button((ed.preview_bar and 'Hide preview' or 'Preview bar') .. '##xm_showpos')) then ed.preview_bar = not ed.preview_bar; end
+        if (ed.pos_dirty ~= nil and os.clock() - ed.pos_dirty > 0.6) then ed.pos_dirty = nil; th.save(); end
         -- Save the colour once you stop dragging it.
         if (ed.sel_dirty ~= nil and os.clock() - ed.sel_dirty > 0.6) then ed.sel_dirty = nil; th.save(); end
         if (not is_current()) then
@@ -741,10 +820,16 @@ function editor.draw()
             if (imgui.RadioButton('Ctrl##xm_bar_ctrl', ed.row == 'ctrl')) then ed.row = 'ctrl'; reload_slot(); end
             imgui.SameLine();
             if (imgui.RadioButton('Alt##xm_bar_alt', ed.row == 'alt')) then ed.row = 'alt'; reload_slot(); end
+            if (th.extra_on) then
+                imgui.SameLine();
+                if (imgui.RadioButton('Extra row##xm_bar_extra', ed.row == 'extra')) then ed.row = 'extra'; reload_slot(); end
+            elseif (ed.row == 'extra') then
+                ed.row = 'ctrl'; reload_slot();
+            end
             imgui.SameLine();
-            imgui.Text('   Sets:');
+            imgui.Text(ed.row == 'extra' and '   (same in every book and set)' or '   Sets:');
             local base = ed.set - ((ed.set - 1) % per);
-            for b = 1, ctx.max_sets(), per do
+            for b = 1, (ed.row == 'extra') and 0 or ctx.max_sets(), per do
                 imgui.SameLine();
                 imgui.PushID(('xm_page_%d'):format(b));
                 local top = math.min(b + per - 1, ctx.max_sets());
@@ -759,15 +844,18 @@ function editor.draw()
             end
 
             local book = D().books[ed.book];
-            local bar_prefix = (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
-            for r = 1, per do
-                local set_no = base + r - 1;
+            local extra = (ed.row == 'extra');
+            local bar_prefix = extra and 'C+A' or (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
+            for r = 1, extra and 1 or per do
+                local set_no = extra and ed.set or (base + r - 1);
                 if (set_no > ctx.max_sets()) then break; end
-                local t = book and book[set_no] and book[set_no][ed.row] or nil;
+                local t;
+                if (extra) then t = D().extra;
+                else t = book and book[set_no] and book[set_no][ed.row] or nil; end
                 for i = 1, 10 do
                     if ((i - 1) % cols == 0) then
                         -- Start of a row: the set's label, or blank space to line up.
-                        imgui.Text((i == 1) and ('Set %2d'):format(set_no) or '      ');
+                        imgui.Text((i == 1) and (extra and 'Extra ' or ('Set %2d'):format(set_no)) or '      ');
                     end
                     imgui.SameLine();
                     local m = t and ctx.normalize(t[i]) or nil;
@@ -805,11 +893,15 @@ function editor.draw()
                 end
             end
             -- Delete buttons for the macros, right under the slots.
-            if (pad_btn(('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]), 'del', 1)) then clear_slot(); end
-            imgui.SameLine();
-            if (not ed.confirm_all) then
+            if (pad_btn(extra and ('Delete selected macro (Extra %s)'):format(KEYS[ed.slot])
+                            or ('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]), 'del', 1)) then clear_slot(); end
+            if (extra) then
+                -- no sets to delete on the extra row
+            elseif (not ed.confirm_all) then
+                imgui.SameLine();
                 if (pad_btn(('Delete all macros in set %d'):format(ed.set), 'del', 2)) then ed.confirm_all = true; end
             else
+                imgui.SameLine();
                 if (pad_btn(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set), 'del', 2)) then
                     clear_set();
                     ed.confirm_all = false;
@@ -823,7 +915,11 @@ function editor.draw()
             imgui.Separator();
 
             -- Macro text -----------------------------------------------------
-            imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
+            if (extra) then
+                imgui.Text(('Editing the extra row, Ctrl+Alt+%s'):format(KEYS[ed.slot]));
+            else
+                imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
+            end
             imgui.SetNextItemWidth(160);
             if (imgui.InputText('Name', ed.name, 16)) then mark_dirty(); end
             imgui.SameLine();

@@ -50,7 +50,8 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - **New book** and **Rename book** use the box next to the book list. **Delete selected book** and **Delete all books** sit next to the book list and ask you to confirm first. Books stay in the order they were made or imported. `/xm book 3` picks the 3rd book in that order.
 - Tick "Switch to this book when I change to JOB" to link a book to your current job.
 - **Selected box colour** (next to Theme): tick it and pick a colour for the box you're on in the bar (and the picked slot in the editor). It applies to every character and is saved in settings.txt. Untick it to use the theme's colour.
-- **Always on top** (next to Theme): keeps the macro bar and the editor in front of other addon windows. Other windows still come forward while you click, drag or type in them. Saved in settings.txt for every character.
+- **Always on top** (next to Theme): keeps the macro bar and the editor in front of other addon windows. Other windows still come forward while you click, drag or type in them, and it pauses while a dropdown or colour picker is open or while you type in the chat line.
+- The mouse pointer is drawn while the editor is open or the mouse is over the bar, so it no longer disappears. Saved in settings.txt for every character.
 - **Box colour**: tick it next to the Name box and pick a colour to give that macro's box its own colour on the bar and in the editor. Untick it to go back to the theme's colour. Copy/Paste carries the colour too.
 - **Run Now** runs what is in the box. **Copy** and **Paste** copy a macro from one slot to another.
 - The editor saves to `macros\<CharacterName>.lua`. If you had written that file by hand, the first save keeps a `.bak` copy of it.
@@ -64,13 +65,31 @@ While the editor is open, the controller drives it (the macro bar stays closed).
 | D-pad | Move the cursor (hold a direction to move quickly). Up/Down go by row through the slots, then down to the delete row and the button row |
 | A | Pick the slot under the cursor, or press the button under it |
 | B | Cancel "Delete all", or jump the cursor back to the picked slot |
-| LB / RB | Ctrl bar / Alt bar |
+| LB / RB | Ctrl bar / Alt bar (RB again: the extra row, when it's on) |
 | X / Y | Previous / next page of sets |
 | B three times quickly | Cancel what you were doing and close the editor (works even with the bar open or "Use the controller here" off) |
 | Esc three times quickly (keyboard) | Same: cancel and close the editor |
 | Back | Close the editor |
 
 "Delete all" asks first: press A again to confirm, or B to cancel. Untick **Use the controller here** to give the controller back to the game while the editor stays open.
+
+## Extra row
+
+Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros for special things such as Warp Cudgel, Reraise Earring or Reraise Hairpin. The extra row is the same in every book and set.
+
+- **Keyboard:** Ctrl+Alt+1-0 runs a macro. Tap Ctrl+Alt together to open the row like a bar (arrows and Enter, Esc closes).
+- **Controller:** press LB and RB together to open it. Left/Right move, A runs, B closes.
+- **Mouse:** click a box.
+- **Always show it** keeps the row on screen all the time. Untick it to show the row only when it's open.
+- To edit it, pick **Extra row** next to Ctrl/Alt above the slots.
+
+## Position
+
+The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra row (Extra row X / Extra row Y) separately, in screen pixels. **Preview bar** shows both while you adjust them. The positions are saved in settings.txt.
+
+## Clamming
+
+Press X on the controller twice quickly to target the nearest Clamming Point (within 50 yalms). The first X still reaches the game. Turn it off with the **X twice targets the Clamming Point** checkbox in `/xmacro`.
 
 ## Skillchain and magic burst markers
 
