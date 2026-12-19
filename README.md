@@ -2,6 +2,14 @@
 
 An Ashita v4 addon that takes over the Ctrl+1..0 and Alt+1..0 macro keys so each macro can have as many lines as you want.
 
+## Screenshots
+
+These are mockups drawn to match xmacro's layout, not in-game captures.
+
+![Ctrl bar](docs/screenshots/xmacro_bar.png)
+![Extra row](docs/screenshots/xmacro_extra_row.png)
+![Editor](docs/screenshots/xmacro_editor.png)
+
 ## Files
 
 Copy the whole `xmacro` folder: `xmacro.lua`, `editor.lua`, `storage.lua`, `gamefiles.lua` and the `macros` folder.

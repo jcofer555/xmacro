@@ -888,7 +888,7 @@ local function draw_extra()
     if (not active and not themes.extra_always and not editor.preview_on()) then return; end
     local sel_slot = (palette.open and palette.row == 'extra') and palette.sel or (xm.last.extra or 1);
 
-    local slot_w, slot_h, gap = 100, 38, 4;
+    local slot_w, slot_h, gap = 100, 42, 4;
     local label_w = 70;
     local total_w = label_w + gap + 10 * slot_w + 9 * gap;
 
