@@ -1,5 +1,7 @@
 # xmacro
 
+By jcofer555.
+
 An Ashita v4 addon that takes over the Ctrl+1..0 and Alt+1..0 macro keys so each macro can have as many lines as you want.
 
 ## Screenshots
