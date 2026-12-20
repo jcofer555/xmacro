@@ -87,7 +87,7 @@ themes.bar_x, themes.bar_y     = 20, 20;
 themes.extra_x, themes.extra_y = 20, 300;
 themes.extra_on     = false;  -- the extra row of 10 special macros
 themes.extra_always = true;   -- show the extra row all the time (else only when opened)
-themes.clam_x       = true;   -- X twice quickly targets the Clamming Point    -- keep the bar and editor in front of other addons' windows
+themes.clam_x       = true;   -- Y three times quickly targets the Clamming Point
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()

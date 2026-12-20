@@ -90,6 +90,7 @@ Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros
 - **Mouse:** click a box.
 - **Always show it** keeps the row on screen all the time. Untick it to show the row only when it's open.
 - To edit it, pick **Extra row** next to Ctrl/Alt above the slots.
+- Drag the **Extra** box at the left end of the row to move it (or use the Position boxes).
 
 ## Position
 
@@ -97,7 +98,7 @@ The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra 
 
 ## Clamming
 
-Press X on the controller twice quickly to target the nearest Clamming Point (within 50 yalms). The first X still reaches the game. Turn it off with the **X twice targets the Clamming Point** checkbox in `/xmacro`.
+Press Y on the controller three times quickly (within 1 second) to target the nearest Clamming Point (within 50 yalms). It only sets your target, the same as tabbing to it; it doesn't move you, dig or open any menu. The first two Y presses still reach the game. If none is near, nothing happens. Turn it off with the **Y three times targets the Clamming Point** checkbox in `/xmacro`.
 
 ## Sharing macros with other xmacro players
 

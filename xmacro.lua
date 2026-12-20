@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '6.2';
+addon.version = '6.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -882,6 +882,7 @@ end
 -- Earring...) that stay the same in every book and set. Ctrl+Alt+1-0 runs
 -- them, tapping Ctrl+Alt (or LB+RB on the controller) opens it like a bar,
 -- and you can click a box. It has its own position (/xmacro, Position).
+local extra_drag = nil;   -- { x, y } where the row was when a drag started
 local function draw_extra()
     if (not themes.extra_on or not xm.overlay[1] or xm.data == nil or not xm.enabled) then return; end
     if (xm.data.overlay == false) then return; end
@@ -908,6 +909,20 @@ local function draw_extra()
 
         draw_box(dl, x0, y0, x0 + label_w, y0 + slot_h, false);
         dl:AddText({ x0 + 8, y0 + (slot_h - th) / 2 }, white, 'Extra');
+        -- Drag the "Extra" box to move the row. Saved when you let go.
+        imgui.SetCursorScreenPos({ x0, y0 });
+        imgui.InvisibleButton('xm_extra_drag', { label_w, slot_h });
+        if (imgui.IsItemActive()) then
+            if (extra_drag == nil) then extra_drag = { x = themes.extra_x, y = themes.extra_y }; end
+            local dx, dy = imgui.GetMouseDragDelta(0);
+            if (type(dx) == 'table') then dx, dy = dx.x or dx[1], dx.y or dx[2]; end
+            themes.extra_x = math.max(0, math.floor(extra_drag.x + (dx or 0)));
+            themes.extra_y = math.max(0, math.floor(extra_drag.y + (dy or 0)));
+        elseif (extra_drag ~= nil) then
+            extra_drag = nil;
+            themes.save();
+        end
+        if (imgui.IsItemHovered()) then imgui.SetTooltip('Drag to move the extra row'); end
         for i = 1, 10 do
             local sx = x0 + label_w + gap + (i - 1) * (slot_w + gap);
             local m  = get_macro('extra', i);
@@ -1248,8 +1263,8 @@ end);
 -- one step at once, then after a short pause it repeats quickly.
 local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
 local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
-local x_last = nil;               -- time of the last X press, for X x2
-local X_DOUBLE_TIME = 0.4;
+local y_presses = {};             -- recent Y presses, for Y x3 (Clamming Point)
+local Y_TRIPLE_TIME = 1.0;        -- three presses within this many seconds
 -- Targets the nearest entity with this name (within 50 yalms).
 local function target_named(name)
     local mm  = AshitaCore:GetMemoryManager();
@@ -1267,8 +1282,7 @@ local function target_named(name)
         end
     end
     if (best == nil) then
-        msg(('No %s nearby.'):fmt(name));
-        return false;
+        return false;   -- none nearby: do nothing, quietly
     end
     mm:GetTarget():SetTarget(best, false);
     return true;
@@ -1363,16 +1377,17 @@ local function pad_button(name, down)
             open_palette(bumper_row);
         end
         handled = true;
-    elseif (name == 'X' and not palette.open and holding == nil and themes.clam_x) then
-        -- X twice quickly: target the nearest Clamming Point. The first X
-        -- still reaches the game; the second is kept from it.
-        local now = os.clock();
-        if (x_last ~= nil and now - x_last <= X_DOUBLE_TIME) then
-            x_last = nil;
+    elseif (name == 'Y' and not palette.open and holding == nil and themes.clam_x) then
+        -- Y three times quickly: target the nearest Clamming Point. The first
+        -- two Y presses still reach the game; the third is kept from it.
+        local now, t = os.clock(), {};
+        for _, p in ipairs(y_presses) do if (now - p <= Y_TRIPLE_TIME) then t[#t + 1] = p; end end
+        t[#t + 1] = now;
+        y_presses = t;
+        if (#t >= 3) then
+            y_presses = {};
             pcall(target_named, 'Clamming Point');
             handled = true;
-        else
-            x_last = now;
         end
     elseif (holding ~= nil and (name == 'Up' or name == 'Down')) then
         -- Holding a bumper + D-pad up/down changes macro set, like the game.

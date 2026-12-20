@@ -660,7 +660,7 @@ function editor.draw()
         end
         imgui.SameLine();
         ed.clam_x[1] = (th.clam_x == true);
-        if (imgui.Checkbox('X twice targets the Clamming Point##xm_clam_x', ed.clam_x)) then
+        if (imgui.Checkbox('Y three times targets the Clamming Point##xm_clam_x', ed.clam_x)) then
             th.clam_x = ed.clam_x[1];
             th.save();
         end
