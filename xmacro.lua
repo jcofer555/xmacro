@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'Jonathan';
-addon.version = '6.1';
+addon.version = '6.2';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -42,6 +42,7 @@ local gamefiles = require 'gamefiles';
 local themes    = require 'themes';
 local at        = require 'at';
 local sc        = require 'sc';
+local share     = require 'share';
 
 ffi.cdef[[
     short __stdcall GetAsyncKeyState(int vKey);
@@ -1466,6 +1467,134 @@ end
 
 local pending_replace = false;
 
+----------------------------------------------------------------------------
+-- Sharing macros with other xmacro players (share.lua)
+----------------------------------------------------------------------------
+
+local SHARE_GAP        = 1.5;   -- seconds between share tells
+local SHARE_MAX_PIECES = 40;    -- longer shares: use a share code instead
+local share_out = nil;          -- { to, pieces, i, next }
+local share_in  = {};           -- [sender|id] = { from, total, got, pieces, at }
+local share_pending = nil;      -- { from, s }
+
+local function share_what(kind)
+    -- What to share: the editor's pick when it is open, else the bar's.
+    local sel = editor.selection();
+    if (sel == nil) then
+        local row = (palette.open and palette.row) or 'ctrl';
+        sel = { data = xm.data, book = xm.book, set = xm.set, row = row, slot = xm.last[row] or 1 };
+    end
+    if (sel.data == nil) then return nil, nil, 'no macros loaded'; end
+    local what = { kind = kind, book = sel.book, set = sel.set, row = sel.row, slot = sel.slot };
+    if (sel.row == 'extra' and kind ~= 'macro') then return nil, nil, 'the extra row can only be shared one macro at a time'; end
+    return sel.data, what, nil;
+end
+
+local function share_code(kind)
+    local data, what, why = share_what(kind);
+    if (data == nil) then return nil, why; end
+    return share.encode(data, what, storage.normalize);
+end
+
+-- Copies a share code for the picked macro / set / book to the clipboard.
+local function share_copy(kind)
+    local code, n = share_code(kind);
+    if (code == nil) then err('Nothing to share: ' .. tostring(n)); return; end
+    local ok = pcall(imgui.SetClipboardText, code);
+    if (ok) then
+        msg(('Copied a share code for %d macro%s (%d characters). Paste it to your friend; they use /xm paste or "Paste share code" in /xmacro.'):fmt(n, n == 1 and '' or 's', #code));
+    else
+        msg('Share code (copy it from here): ' .. code);
+    end
+end
+
+-- Sends the picked macro / set to a player by tell, a piece at a time.
+local function share_send(kind, to)
+    to = tostring(to or ''):gsub('%s', '');
+    if (not to:match('^%a+$')) then err('Who should get it? /xm share ' .. kind .. ' <player>'); return; end
+    if (share_out ~= nil) then err(('Still sending to %s (%d/%d). /xm share stop cancels it.'):fmt(share_out.to, share_out.i - 1, #share_out.pieces)); return; end
+    local code, n = share_code(kind);
+    if (code == nil) then err('Nothing to share: ' .. tostring(n)); return; end
+    local id = ('%04x'):fmt((os.time() * 7 + math.random(0, 0xFFFF)) % 0x10000);
+    local pieces = share.pieces(code, id);
+    if (#pieces > SHARE_MAX_PIECES) then
+        err(('That is %d tells, too many to send. Use a share code instead (/xm share %s copies it).'):fmt(#pieces, kind));
+        return;
+    end
+    share_out = { to = to, pieces = pieces, i = 1, next = 0 };
+    msg(('Sending %d macro%s to %s in %d tell%s (about %ds). They need xmacro to receive it.'):fmt(n, n == 1 and '' or 's', to, #pieces, #pieces == 1 and '' or 's', math.ceil(#pieces * SHARE_GAP)));
+end
+
+local function share_tick()
+    local o = share_out;
+    if (o == nil or os.clock() < o.next) then return; end
+    AshitaCore:GetChatManager():QueueCommand(1, ('/tell %s %s'):fmt(o.to, o.pieces[o.i]));
+    o.i = o.i + 1;
+    o.next = os.clock() + SHARE_GAP;
+    if (o.i > #o.pieces) then
+        msg(('Sent to %s.'):fmt(o.to));
+        share_out = nil;
+    end
+end
+
+local function share_offer(from, s)
+    share_pending = { from = from, s = s };
+    local what = s.kind == 'macro' and 'a macro' or (s.kind == 'set' and 'a macro set' or 'a macro book');
+    msg(('%s shared %s with you (%d macro%s%s). Type /xm accept to add it or /xm decline. It never replaces your own macros.'):fmt(
+        from, what, s.count, s.count == 1 and '' or 's', s.book and (', book ' .. s.book) or ''));
+end
+
+-- An incoming tell. Returns true when it was a share piece (hidden from chat).
+local function share_on_tell(data)
+    if (data == nil or #data < 0x18 or data:byte(5) ~= 3) then return false; end
+    local from = data:sub(9, 23):match('^[^%z]+');
+    local text = data:sub(24):match('^[^%z]*');
+    local id, n, total, piece = share.parse_piece(text);
+    if (id == nil or from == nil) then return false; end
+    if (total < 1 or total > 200 or n < 1 or n > total) then return true; end
+    local key = from .. '|' .. id;
+    local now = os.clock();
+    for k, v in pairs(share_in) do if (now - v.at > 120) then share_in[k] = nil; end end
+    local b = share_in[key];
+    if (b == nil) then
+        b = { from = from, total = total, got = 0, pieces = {}, at = now };
+        share_in[key] = b;
+        if (total > 1) then msg(('Receiving macros from %s (%d tells)...'):fmt(from, total)); end
+    end
+    b.at = now;
+    if (b.pieces[n] == nil) then b.pieces[n] = piece; b.got = b.got + 1; end
+    if (b.got >= b.total) then
+        share_in[key] = nil;
+        local s, why = share.decode('XM1:' .. table.concat(b.pieces));
+        if (s == nil) then err(('The macros from %s did not arrive whole (%s). Ask them to send again.'):fmt(from, tostring(why)));
+        else share_offer(from, s); end
+    end
+    return true;
+end
+
+local function share_accept()
+    if (share_pending == nil) then msg('Nothing to accept.'); return; end
+    if (xm.data == nil) then err('No macros loaded yet.'); return; end
+    local p = share_pending;
+    share_pending = nil;
+    pcall(editor.flush);
+    local text, key = share.apply(xm.data, p.s, p.from);
+    save_macros();
+    pcall(editor.refresh);
+    msg(text);
+end
+
+local function share_paste(code)
+    if (code == nil or code == '') then
+        local ok, c = pcall(imgui.GetClipboardText);
+        code = ok and c or '';
+    end
+    local s, why = share.decode(code);
+    if (s == nil) then err('Could not read the share code: ' .. tostring(why)); return; end
+    share_pending = { from = 'share code', s = s };
+    share_accept();
+end
+
 -- replace = true overwrites books with the same name and puts the
 -- game's books first, in the game's order.
 local function import_game_macros(dir, replace)
@@ -1828,6 +1957,13 @@ editor.init({
     job_abbr   = function () return job_abbr(xm.job); end,
     themes     = themes,
     at         = at,
+    share_copy = function (kind) share_copy(kind); end,
+    share_send = function (kind, to) share_send(kind, to); end,
+    share_paste = function () share_paste(); end,
+    share_pending = function () return share_pending; end,
+    share_accept = function () share_accept(); end,
+    share_decline = function () share_pending = nil; end,
+    share_busy = function () return share_out; end,
 });
 
 ----------------------------------------------------------------------------
@@ -1840,10 +1976,20 @@ ashita.events.register('load', 'xmacro_load', function ()
     at.load();
 end);
 
+-- Hide your own share tells (">>Name : [xm ...]") from the chat log.
+ashita.events.register('text_in', 'xmacro_text_in', function (e)
+    local m = e.message_modified or e.message;
+    if (type(m) == 'string' and m:find('%[xm %w+ %d+/%d+%] ')) then e.blocked = true; end
+end);
+
 -- Weapon skills and skillchains, for the bar's markers.
 ashita.events.register('packet_in', 'xmacro_packet_in', function (e)
     if (e.id == 0x028) then pcall(sc.on_action, e.data_raw);
-    elseif (e.id == 0x017) then pcall(on_tell, e.data); end
+    elseif (e.id == 0x017) then
+        local ok, piece = pcall(share_on_tell, e.data);
+        if (ok and piece) then e.blocked = true; return; end   -- share pieces stay out of the chat log
+        pcall(on_tell, e.data);
+    end
 end);
 
 ashita.events.register('unload', 'xmacro_unload', function ()
@@ -1856,6 +2002,7 @@ ashita.events.register('d3d_present', 'xmacro_present', function ()
     process_queue();
     pad_repeat_tick();
     reply_tick();
+    pcall(share_tick);
     -- Nothing is shown at the character select screen.
     if (not logged_in()) then
         close_palette();
@@ -2041,6 +2188,29 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     -- /xm reply [on|off]   Ctrl+R starts at the last person who sent a tell
+    -- /xm share macro|set|book [player]   /xm share stop
+    if (sub == 'share') then
+        local kind = (args[3] or 'macro'):lower();
+        if (kind == 'stop') then
+            if (share_out ~= nil) then msg(('Stopped sending to %s.'):fmt(share_out.to)); end
+            share_out = nil;
+            return;
+        end
+        if (kind ~= 'macro' and kind ~= 'set' and kind ~= 'book') then
+            err('Usage: /xm share macro|set|book [player]');
+            return;
+        end
+        if (args[4] ~= nil) then share_send(kind, args[4]); else share_copy(kind); end
+        return;
+    end
+    if (sub == 'accept') then share_accept(); return; end
+    if (sub == 'decline') then
+        if (share_pending ~= nil) then msg(('Declined the macros from %s.'):fmt(share_pending.from)); end
+        share_pending = nil;
+        return;
+    end
+    if (sub == 'paste') then share_paste(args[3]); return; end
+
     if (sub == 'reply') then
         if (xm.data == nil) then return; end
         local v = (args[3] or ''):lower();

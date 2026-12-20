@@ -99,6 +99,15 @@ The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra 
 
 Press X on the controller twice quickly to target the nearest Clamming Point (within 50 yalms). The first X still reaches the game. Turn it off with the **X twice targets the Clamming Point** checkbox in `/xmacro`.
 
+## Sharing macros with other xmacro players
+
+Open **Share with another xmacro player** in `/xmacro`:
+
+- **Copy share code** (this macro, this set, or the whole book) puts a code starting with `XM1:` on your clipboard. Paste it anywhere (Discord, a text file). Your friend clicks **Paste share code** in `/xmacro` or types `/xm paste`.
+- **Send this macro / Send set N** with a player name sends it by tell, a piece every 1.5 seconds (up to 40 tells; use a code for anything bigger, like a whole book). Their xmacro puts the pieces together, keeps them out of the chat log, and asks them to **Accept** (or `/xm accept`, `/xm decline`).
+
+Shared macros never replace your own. They go into a book with the same name, or `<name> (shared)` if you already have one. A shared extra-row macro goes into the first empty box of your extra row. Commands: `/xm share macro|set|book [player]`, `/xm share stop`, `/xm accept`, `/xm decline`, `/xm paste [code]`.
+
 ## Skillchain and magic burst markers
 
 While the bar is open, xmacro watches the weapon skills that land on your current target and marks the macros that would do something with them:

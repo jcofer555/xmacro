@@ -36,6 +36,7 @@ local ed = {
     sel_dirty = nil,          -- this macro has its own box colour
     color     = { 0.8, 0.2, 0.2 },  -- the colour (r, g, b, 0-1)
     on_top    = { false },
+    share_to  = { '' },
     extra_on  = { false },
     extra_always = { true },
     clam_x    = { true },
@@ -295,6 +296,13 @@ end
 function editor.set_choices(list)
     ed.choices = list;
     ed.open[1] = true;
+end
+
+-- What is picked in the editor (for sharing), or nil when it is closed.
+function editor.selection()
+    if (not ed.open[1] or D() == nil) then return nil; end
+    flush(false);   -- include what was just typed
+    return { data = D(), book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
 end
 
 function editor.refresh()
@@ -948,6 +956,45 @@ function editor.draw()
             imgui.Checkbox('Use the controller here##xm_pad_on', ed.pad_on);
             imgui.SameLine();
             imgui.TextDisabled(ed.pad_on[1] and PAD_HELP or 'Off: the controller works the game and the macro bar');
+
+            -- Sharing with other xmacro players ------------------------------
+            local pend = ctx.share_pending and ctx.share_pending() or nil;
+            if (pend ~= nil) then
+                imgui.TextColored({ 0.4, 1.0, 0.5, 1.0 }, ('%s shared %d macro%s with you%s.'):format(pend.from, pend.s.count,
+                    pend.s.count == 1 and '' or 's', pend.s.book and (' (book ' .. pend.s.book .. ')') or ''));
+                imgui.SameLine();
+                if (imgui.Button('Accept##xm_sh_acc')) then ctx.share_accept(); end
+                imgui.SameLine();
+                if (imgui.Button('Decline##xm_sh_dec')) then ctx.share_decline(); end
+            end
+            if (ctx.share_copy ~= nil and imgui.CollapsingHeader('Share with another xmacro player')) then
+                imgui.TextDisabled('A share code is text you can paste anywhere (Discord, a tell, a file). Sending by tell needs them online with xmacro loaded.');
+                imgui.Text('Copy share code:');
+                imgui.SameLine();
+                if (imgui.Button('This macro##xm_sh_cm')) then ctx.share_copy('macro'); end
+                if (ed.row ~= 'extra') then
+                    imgui.SameLine();
+                    if (imgui.Button(('Set %d##xm_sh_cs'):format(ed.set))) then ctx.share_copy('set'); end
+                    imgui.SameLine();
+                    if (imgui.Button('Whole book##xm_sh_cb')) then ctx.share_copy('book'); end
+                end
+                imgui.SameLine();
+                if (imgui.Button('Paste share code##xm_sh_paste')) then ctx.share_paste(); end
+                if (imgui.IsItemHovered()) then imgui.SetTooltip('Adds the macros from a share code on your clipboard.\nThey go into a "(shared)" book and never replace your own macros.'); end
+                imgui.SetNextItemWidth(140);
+                imgui.InputText('Player##xm_sh_to', ed.share_to, 16);
+                imgui.SameLine();
+                if (imgui.Button('Send this macro##xm_sh_sm')) then ctx.share_send('macro', ed.share_to[1]); end
+                if (ed.row ~= 'extra') then
+                    imgui.SameLine();
+                    if (imgui.Button(('Send set %d##xm_sh_ss'):format(ed.set))) then ctx.share_send('set', ed.share_to[1]); end
+                end
+                local busy = ctx.share_busy();
+                if (busy ~= nil) then
+                    imgui.SameLine();
+                    imgui.TextDisabled(('Sending to %s %d/%d...'):format(busy.to, busy.i - 1, #busy.pieces));
+                end
+            end
 
             -- Auto-translate phrase finder --------------------------------
             if (imgui.CollapsingHeader('Auto-translate phrases')) then
