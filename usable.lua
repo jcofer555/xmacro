@@ -12,8 +12,15 @@
 * Other lines (/equip, chat, /wait...) are not checked. A macro with no
 * checked lines is always active.
 *
-* Also: "/xm if have <item>", "/xm if nothave <item>", "/xm else" and
-* "/xm end" lines pick which lines of a macro run, based on what you carry.
+* Also: "/xm if have <item>", "/xm if nothave <item>", "/xm if ready <item>",
+* "/xm if notready <item>", "/xm else" and "/xm end" lines pick which lines
+* of a macro run, based on what you carry and whether its recast is over.
+*
+* Enchanted gear (Warp Cudgel, Dream Boots +1...) keeps its timers in the
+* item's extra data: bytes 5-8 = when it can be used again, bytes 9-12 =
+* when it is ready after being equipped (only while worn, Flags == 5).
+* Both are game timestamps; + 0x3C307D70 turns them into the game's clock.
+* Same layout as tCrossBar (Thorny) and XIUI's item recast library.
 --]]
 
 local usable = {};
@@ -48,6 +55,119 @@ local function inventory()
     end);
     if (ok) then inv_cache = t; end
     return inv_cache;
+end
+
+----------------------------------------------------------------------------
+-- Enchanted item timers
+----------------------------------------------------------------------------
+
+local VANA_OFFSET = 0x3C307D70;
+local CLOCK_PATTERN = '8B0D????????8B410C8B49108D04808D04808D04808D04C1C3';
+local clock_ptr = nil;
+
+-- The game's own clock (UTC seconds); the PC clock if it can't be found.
+function usable.game_time()
+    if (clock_ptr == nil) then
+        clock_ptr = 0;
+        pcall(function ()
+            local p = ashita.memory.find('FFXiMain.dll', 0, CLOCK_PATTERN, 2, 0);
+            if (p == nil or p == 0) then return; end
+            p = ashita.memory.read_uint32(p);
+            if (p == nil or p == 0) then return; end
+            p = ashita.memory.read_uint32(p);
+            if (p ~= nil and p ~= 0) then clock_ptr = p; end
+        end);
+    end
+    if (clock_ptr ~= 0) then
+        local ok, t = pcall(ashita.memory.read_uint32, clock_ptr + 0x0C);
+        if (ok and t ~= nil and t > 0) then return t; end
+    end
+    return os.time();
+end
+
+local function u32(s, i)
+    if (type(s) ~= 'string' or #s < i + 3) then return 0; end
+    local a, b, c, d = s:byte(i, i + 3);
+    return a + b * 256 + c * 65536 + d * 16777216;
+end
+
+-- Is this item something you wear (so it can have timers)?
+local function is_gear(item)
+    local ok, slots = pcall(function () return item.Slots; end);
+    return ok and slots ~= nil and slots ~= 0;
+end
+
+-- Timers of a piece of enchanted gear, read fresh (no cache):
+--   found, equipped, use_left (secs until its recast is over),
+--   equip_left (secs until it can be used after equipping; 0 if not worn),
+--   stamp (changes when it is used), gear (false for normal items).
+-- nil if it can't be read. Cached for half a second unless fresh is true.
+local timer_cache, timer_size = {}, 0;
+function usable.item_timer(name, fresh)
+    local c = timer_cache[name];
+    if (not fresh and c ~= nil and now() - c.at < 0.5) then return c.info; end
+    local info = usable.read_timer(name);
+    if (c == nil) then
+        timer_size = timer_size + 1;
+        if (timer_size > 200) then timer_cache, timer_size = {}, 1; end
+    end
+    timer_cache[name] = { at = now(), info = info };
+    return info;
+end
+
+function usable.read_timer(name)
+    local okr, item = pcall(function () return res():GetItemByName(name, 0); end);
+    if (not okr or item == nil) then return nil; end
+    local info = { found = false, equipped = false, use_left = 0, equip_left = 0, stamp = 0, gear = is_gear(item) };
+    local ok = pcall(function ()
+        local inv = mm():GetInventory();
+        local nowt = usable.game_time();
+        local best = nil;
+        for _, c in ipairs(CONTAINERS) do
+            local okc, max = pcall(function () return inv:GetContainerCountMax(c); end);
+            if (okc and max ~= nil) then
+                for i = 0, max do
+                    local it = inv:GetContainerItem(c, i);
+                    if (it ~= nil and it.Id == item.Id and (it.Count or 1) > 0) then
+                        local ex = it.Extra;
+                        local use_at = u32(ex, 5);
+                        local e = {
+                            equipped = (it.Flags == 5),
+                            stamp    = use_at,
+                            use_left = (use_at > 0) and math.max(0, use_at + VANA_OFFSET - nowt) or 0,
+                            equip_left = 0,
+                        };
+                        if (e.equipped) then
+                            local eq_at = u32(ex, 9);
+                            if (eq_at > 0) then e.equip_left = math.max(0, eq_at + VANA_OFFSET - nowt); end
+                        end
+                        -- Prefer the one you're wearing, then the one ready soonest.
+                        if (best == nil or (e.equipped and not best.equipped)
+                            or (e.equipped == best.equipped and e.use_left < best.use_left)) then
+                            best = e;
+                        end
+                    end
+                end
+            end
+        end
+        if (best ~= nil) then
+            info.found, info.equipped, info.stamp = true, best.equipped, best.stamp;
+            info.use_left, info.equip_left = best.use_left, best.equip_left;
+        end
+    end);
+    if (not ok) then return nil; end
+    return info;
+end
+
+-- You have it, and (for gear) its recast is over. The wait after equipping
+-- doesn't count: that's what "/xm use" waits out.
+function usable.ready(name)
+    if (not usable.has_item(name)) then return false; end
+    local okr, item = pcall(function () return res():GetItemByName(name, 0); end);
+    if (not okr or item == nil or not is_gear(item)) then return true; end
+    local t = usable.item_timer(name);
+    if (t == nil) then return true; end
+    return t.use_left <= 0;
 end
 
 -- "Name" or Name before the target ( <t> / <me> ).
@@ -109,8 +229,15 @@ function usable.line(line)
     local name = action_name(rest);
     if (name == nil) then return nil; end
     local ok, r = pcall(function ()
-        if (cmd == '/item') then
-            return usable.has_item(name);
+        if (cmd == '/item' or cmd == '/i') then
+            return usable.ready(name);
+        elseif (cmd == '/xm' or cmd == '/xmacro') then
+            -- /xm use "Item" <me>: the item, waiting for it to be ready after equipping.
+            local what = rest:match('^[uU][sS][eE]%s+(.+)$');
+            if (what == nil) then return nil; end
+            local n = action_name(what);
+            if (n == nil) then return nil; end
+            return usable.ready(n);
         elseif (cmd == '/ja' or cmd == '/jobability') then
             local ab = res():GetAbilityByName(name, 0);
             if (ab == nil) then return nil; end
@@ -134,9 +261,11 @@ function usable.line(line)
     return r;
 end
 
--- Picks the lines that run, following /xm if have|nothave <item>, /xm else, /xm end.
-function usable.select(lines, has)
+-- Picks the lines that run, following /xm if have|nothave|ready|notready <item>,
+-- /xm else, /xm end.
+function usable.select(lines, has, ready)
     has = has or usable.has_item;
+    ready = ready or usable.ready;
     local out, stack = {}, {};
     local function active()
         for _, s in ipairs(stack) do if (not s.on) then return false; end end
@@ -145,10 +274,11 @@ function usable.select(lines, has)
     for _, raw in ipairs(lines or {}) do
         local line = type(raw) == 'string' and raw:gsub('^%s+', '') or '';
         local low = line:lower();
-        local neg, item = low:match('^/xm%s+if%s+(n?o?t?)have%s+'), nil;
-        if (neg ~= nil) then
-            item = action_name(line:gsub('^/[xX][mM]%s+[iI][fF]%s+%a+%s+', ''));
-            local yes = has(item);
+        local neg, word = low:match('^/xm%s+if%s+(n?o?t?)(%a+)%s+');
+        if (neg ~= nil and (word == 'have' or word == 'ready')) then
+            local item = action_name(line:gsub('^/[xX][mM]%s+[iI][fF]%s+%a+%s+', ''));
+            local yes;
+            if (word == 'ready') then yes = ready(item); else yes = has(item); end
             if (neg == 'not') then yes = not yes; end
             stack[#stack + 1] = { on = yes };
         elseif (low:match('^/xm%s+else%s*$')) then

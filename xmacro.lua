@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '6.4';
+addon.version = '6.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -298,6 +298,11 @@ local function add_auto_waits(q)
         if (step.wait ~= nil) then
             pending = math.max(0, pending - step.wait);
             pending_equip = math.max(0, pending_equip - step.wait);
+        elseif (step.use ~= nil) then
+            -- "/xm use" waits for the gear by itself; it only waits out the
+            -- action before it.
+            if (pending > 0) then out[#out + 1] = { wait = pending, auto = true }; end
+            pending, pending_equip = 0, 0;
         else
             local kind = action_kind(step.cmd);
             if (kind == 'equip') then
@@ -336,7 +341,16 @@ local function build_queue(lines)
                     if (trailing ~= nil) then
                         line = line:gsub('%s*<wait%s+[%d%.]+>%s*$', '');
                     end
-                    if (line ~= '') then
+                    local use = line:match('^/[xX][mM][aA]?[cC]?[rR]?[oO]?%s+[uU][sS][eE]%s+(.+)$');
+                    if (use ~= nil) then
+                        -- /xm use "Item" <target>: wait until it's ready, then /item it.
+                        local name = use:match('^"([^"]+)"') or use:match('^([^<]+)');
+                        name = name and name:gsub('%s+$', '') or '';
+                        local target = use:match('(<[^>]+>)%s*$') or '<me>';
+                        if (name ~= '') then
+                            table.insert(q, { use = name, target = target });
+                        end
+                    elseif (line ~= '') then
                         table.insert(q, { cmd = line });
                     end
                     if (trailing ~= nil) then
@@ -349,22 +363,36 @@ local function build_queue(lines)
     return add_auto_waits(q);
 end
 
+-- Extra-row macros each run on their own, beside each other and beside the
+-- Ctrl/Alt macro, so Sneak then Invisible can both wait out their gear.
+-- Pressing the same extra box again restarts just that one.
+xm.side = {};
+
 local function stop_macro(quiet)
-    if (#xm.queue > 0 and not quiet) then
-        msg(('Stopped %s'):fmt(tostring(xm.running)));
+    if (not quiet) then
+        if (#xm.queue > 0) then msg(('Stopped %s'):fmt(tostring(xm.running))); end
+        for _, r in pairs(xm.side) do
+            if (#r.queue > 0) then msg(('Stopped %s'):fmt(tostring(r.running))); end
+        end
     end
     xm.queue   = {};
     xm.running = nil;
+    if (not quiet) then xm.side = {}; end
 end
 
 local function run_macro(row, slot)
     local m = get_macro(row, slot);
     if (m == nil) then return; end
 
+    local label = ('%s %d (%s)'):fmt(row, slot, m.name);
+    if (row == 'extra') then
+        xm.side[slot] = { queue = build_queue(m.lines), next_time = 0, running = label };
+        return;
+    end
     -- Like the game, pressing a new macro replaces one that is still waiting.
     stop_macro(true);
     xm.queue     = build_queue(m.lines);
-    xm.running   = ('%s %d (%s)'):fmt(row, slot, m.name);
+    xm.running   = label;
     xm.next_time = 0;
 end
 
@@ -449,39 +477,146 @@ local function switch_line(cmd)
     return false;
 end
 
--- Called every frame: send lines whose time has come.
-local function process_queue()
-    if (#xm.queue == 0) then return; end
+-- When two macros run at once, an action (item, ability, spell...) from
+-- one makes the other wait this long before its own action, so they don't
+-- cancel each other. The macro that sent it isn't held up.
+local GATE_TIME = { item = 3.0, ja = 1.5, pet = 1.5, ws = 2.0, action = 2.0 };
+
+local function set_gate(r, kind)
+    local t = GATE_TIME[kind];
+    if (t == nil) then return; end
+    xm.gate = { at = os.clock() + t, owner = r };
+end
+
+local function gated(r, now)
+    local g = xm.gate;
+    if (g == nil or g.owner == r or now >= g.at) then return nil; end
+    return g.at;
+end
+
+-- "/xm use <item>": wait until the gear can be used (its recast and the
+-- wait after equipping), use it, and try again if it didn't go off.
+-- Returns the time to look again, or nil when the step is finished.
+local USE_TRIES, USE_CHECK, USE_MAX_WAIT = 5, 3.0, 180;
+local function use_step(r, step, now)
+    local cmd = ('/item "%s" %s'):fmt(step.use, step.target or '<me>');
+    if (step.start == nil) then step.start = now; step.tries = 0; end
+
+    local g = gated(r, now);
+    if (g ~= nil) then return g; end
+
+    local t = usable.item_timer(step.use, true);
+    if (t == nil or not t.gear) then
+        -- A normal item (or the timers can't be read): just use it.
+        AshitaCore:GetChatManager():QueueCommand(1, cmd);
+        set_gate(r, 'item');
+        return nil;
+    end
+    if (not t.found) then
+        err(('You don\'t have %s.'):fmt(step.use));
+        return nil;
+    end
+
+    if (step.sent) then
+        if (t.stamp ~= step.stamp) then return nil; end   -- it went off
+        if (now < step.check_at) then return now + 0.25; end
+        if (step.tries >= USE_TRIES) then
+            err(('%s didn\'t go off after %d tries.'):fmt(step.use, step.tries));
+            return nil;
+        end
+        step.sent = false;   -- try again below
+    end
+
+    -- Give the /equip a moment to land before reading the equip timer.
+    if (not t.equipped and now - step.start < 5) then return now + 0.25; end
+
+    local left = t.use_left;
+    if (t.equipped) then left = math.max(left, t.equip_left); end
+    if (left > USE_MAX_WAIT) then
+        err(('%s won\'t be ready for %d min.'):fmt(step.use, math.ceil(left / 60)));
+        return nil;
+    end
+    if (left > 0) then return now + math.min(left, 1) + 0.1; end
+
+    AshitaCore:GetChatManager():QueueCommand(1, cmd);
+    set_gate(r, 'item');
+    step.sent, step.stamp = true, t.stamp;
+    step.tries = step.tries + 1;
+    step.check_at = now + USE_CHECK;
+    return now + 0.25;
+end
+
+-- Sends the lines of one running macro whose time has come.
+local function process_runner(r)
+    if (#r.queue == 0) then return; end
     local now = os.clock();
     local gap = (xm.data and tonumber(xm.data.line_delay)) or 0;
     local cm  = AshitaCore:GetChatManager();
 
-    while (#xm.queue > 0 and now >= xm.next_time) do
-        local step = table.remove(xm.queue, 1);
+    while (#r.queue > 0 and now >= r.next_time) do
+        local step = table.remove(r.queue, 1);
         if (step.wait ~= nil) then
-            xm.next_time = now + step.wait;
+            r.next_time = now + step.wait;
+        elseif (step.use ~= nil) then
+            local ok, again = pcall(use_step, r, step, now);
+            if (not ok) then
+                err('Use ' .. tostring(step.use) .. ': ' .. tostring(again));
+            elseif (again ~= nil) then
+                table.insert(r.queue, 1, step);
+                r.next_time = again;
+                break;
+            end
         else
             local chat_line = is_chat(step.cmd);
             local ready = xm.last_chat and (xm.last_chat + chat_delay()) or 0;
+            local kind = action_kind(step.cmd);
+            local g = (kind ~= nil and kind ~= 'equip') and gated(r, now) or nil;
             if (chat_line and now < ready) then
                 -- Too soon after the last chat line: wait, then send it.
-                table.insert(xm.queue, 1, step);
-                xm.next_time = ready;
+                table.insert(r.queue, 1, step);
+                r.next_time = ready;
+                break;
+            end
+            if (g ~= nil) then
+                -- The other running macro just did something: wait for it.
+                table.insert(r.queue, 1, step);
+                r.next_time = g;
                 break;
             end
             if (not switch_line(step.cmd)) then
                 cm:QueueCommand(1, step.cmd);
             end
+            if (kind ~= nil) then set_gate(r, kind); end
             if (chat_line) then xm.last_chat = now; end
             if (gap > 0) then
-                xm.next_time = now + gap;
+                r.next_time = now + gap;
             end
         end
     end
 
-    if (#xm.queue == 0) then
-        xm.running = nil;
+    if (#r.queue == 0) then
+        r.running = nil;
     end
+end
+
+-- Called every frame.
+local function process_queue()
+    process_runner(xm);
+    for k, r in pairs(xm.side) do
+        process_runner(r);
+        if (#r.queue == 0) then xm.side[k] = nil; end
+    end
+end
+
+-- What's running, for the bar's title.
+local function running_text()
+    local t = {};
+    if (xm.running ~= nil) then t[#t + 1] = xm.running; end
+    for _, r in pairs(xm.side) do
+        if (r.running ~= nil) then t[#t + 1] = r.running; end
+    end
+    if (#t == 0) then return nil; end
+    return table.concat(t, ', ');
 end
 
 ----------------------------------------------------------------------------
@@ -819,7 +954,8 @@ local function draw_overlay()
         local top = math.min(base + per - 1, max_sets());
         local title = (top > base) and ('%s  Macro Set %s (#%d)   [sets %d-%d]'):fmt(prefix, tostring(xm.book or '-'), xm.set, base, top)
                                    or ('%s  Macro Set %s (#%d)'):fmt(prefix, tostring(xm.book or '-'), xm.set);
-        if (xm.running ~= nil) then title = title .. ('     Running: %s'):fmt(xm.running); end
+        local rt = running_text();
+        if (rt ~= nil) then title = title .. ('     Running: %s'):fmt(rt); end
         local markers = (xm.data.sc_markers ~= false);
         local tid = markers and target_id() or nil;
         if (tid ~= nil) then
@@ -2135,7 +2271,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
     if (sub == 'run' and #args >= 4) then
         local row  = args[3]:lower();
         local slot = tonumber(args[4]);
-        if ((row == 'ctrl' or row == 'alt') and slot ~= nil) then
+        if ((row == 'ctrl' or row == 'alt' or row == 'extra') and slot ~= nil) then
             run_macro(row, slot);
         end
         return;
@@ -2165,9 +2301,15 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     if (sub == 'stop') then stop_macro(false); return; end
+    if (sub == 'use') then
+        -- Typed by hand: run it on its own, like an extra-row macro.
+        local line = e.command:gsub('^%s+', '');
+        xm.side['use'] = { queue = build_queue({ line }), next_time = 0, running = 'use' };
+        return;
+    end
     if (sub == 'reload') then pcall(editor.flush); load_macros(false); editor.refresh(); return; end
     if (sub == 'on') then xm.enabled = true; msg('xmacro is handling Ctrl/Alt + 1-0.'); return; end
-    if (sub == 'off') then xm.enabled = false; close_palette(); stop_macro(true); msg('xmacro is off; the game macros work again.'); return; end
+    if (sub == 'off') then xm.enabled = false; close_palette(); stop_macro(true); xm.side = {}; msg('xmacro is off; the game macros work again.'); return; end
 
     if (sub == 'palette') then
         xm.hide_palette = not xm.hide_palette;

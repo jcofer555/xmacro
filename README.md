@@ -93,6 +93,7 @@ Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros
 - **Always show it** keeps the row on screen all the time. Untick it to show the row only when it's open.
 - To edit it, pick **Extra row** next to Ctrl/Alt above the slots.
 - Drag the **Extra** box at the left end of the row to move it (or use the Position boxes).
+- Extra-row macros run side by side. Press Sneak and then Invisible and both keep going, each with its own waits. A Ctrl/Alt macro doesn't stop them either. When two running macros both want to do something, the second one waits a moment (3s after an item) so they don't cancel each other. Pressing the same extra box again restarts it, and `/xm stop` stops them all.
 
 ## Position
 
@@ -115,7 +116,7 @@ Shared macros never replace your own. They go into a book with the same name, or
 
 A macro on the bar is greyed out when none of its action lines can be used right now. One usable line is enough to keep it active.
 
-- `/item`: you have the item (inventory, temporary items or a wardrobe).
+- `/item` and `/xm use`: you have the item (inventory, temporary items or a wardrobe), and for gear such as Warp Cudgel its recast is over.
 - `/ja`: you have the ability and its recast is ready.
 - `/pet`: you have a pet and the command's recast is ready.
 - `/ma` (and `/nin`, `/song`): you know the spell, your job and level can cast it, you have the MP, and the recast is ready.
@@ -128,10 +129,9 @@ Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked 
 A macro can pick its lines based on what you carry:
 
 ```
-/xm if have "Dream Boots +1"
+/xm if ready "Dream Boots +1"
 /equip feet "Dream Boots +1"
-/wait 31
-/item "Dream Boots +1" <me>
+/xm use "Dream Boots +1" <me>
 /wait 8
 /equip feet
 /xm else
@@ -139,7 +139,19 @@ A macro can pick its lines based on what you carry:
 /xm end
 ```
 
-`/xm if nothave "Item"` works too. The choice is made when the macro starts.
+- `/xm if have "Item"` / `/xm if nothave "Item"`: you carry it (or don't).
+- `/xm if ready "Item"` / `/xm if notready "Item"`: you carry it and, for gear, its recast is over (the wait after equipping doesn't count). So with the boots on their 2-hour recast, the macro above uses a Silent Oil instead.
+
+The choice is made when the macro starts.
+
+## Using gear as soon as it's ready (`/xm use`)
+
+`/xm use "Item" <target>` waits until enchanted gear can be used, then uses it:
+
+- It waits out the gear's recast and the delay after equipping it (30s for Dream Boots +1), read from the item itself, so there's no need to guess a `/wait`.
+- If the use didn't go off, it tries again 3s later, up to 5 tries.
+- If the gear won't be ready for more than 3 minutes, or you don't have it, it says so and the macro goes on.
+- For a normal item (food, scrolls, oils) it's the same as `/item`.
 
 ## Skillchain and magic burst markers
 
@@ -195,6 +207,8 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm gamerestore` | Put the newest backup of the game's macros back |
 | `/xm status` | Show book and set |
 | `/xm book whm` | Switch book |
+| `/xm run ctrl\|alt\|extra <1-10>` | Run a macro from the bar |
+| `/xm use "Item" <me>` | Use gear as soon as it's ready (see above) |
 | `/xm set 3` | Switch to set 3 of the current book |
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
 
