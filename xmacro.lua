@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '6.6';
+addon.version = '6.7';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -480,7 +480,7 @@ end
 -- When two macros run at once, an action (item, ability, spell...) from
 -- one makes the other wait this long before its own action, so they don't
 -- cancel each other. The macro that sent it isn't held up.
-local GATE_TIME = { item = 3.0, ja = 1.5, pet = 1.5, ws = 2.0, action = 2.0 };
+local GATE_TIME = { item = 3.0, ja = 1.5, pet = 1.5, ws = 2.0, action = 4.5 };   -- action: spells (3s cast + a little)
 
 local function set_gate(r, kind)
     local t = GATE_TIME[kind];

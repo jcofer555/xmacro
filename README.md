@@ -129,18 +129,28 @@ Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked 
 A macro can pick its lines based on what you carry:
 
 ```
-/xm if ready "Dream Boots +1"
-/equip feet "Dream Boots +1"
-/xm use "Dream Boots +1" <me>
+/xm if cast "Invisible"
+/ma "Invisible" <me>
+/xm elseif cast "Tonko: Ni"
+/ma "Tonko: Ni" <me>
+/xm elseif cast "Tonko: Ichi"
+/ma "Tonko: Ichi" <me>
+/xm elseif ready "Dream Mittens +1"
+/equip hands "Dream Mittens +1"
+/xm use "Dream Mittens +1" <me>
 /wait 8
-/equip feet
+/equip hands
 /xm else
-/item "Silent Oil" <me>
+/item "Prism Powder" <me>
 /xm end
 ```
 
+The first condition that's true picks its lines; `/xm else` is used when none are.
+
 - `/xm if have "Item"` / `/xm if nothave "Item"`: you carry it (or don't).
-- `/xm if ready "Item"` / `/xm if notready "Item"`: you carry it and, for gear, its recast is over (the wait after equipping doesn't count). So with the boots on their 2-hour recast, the macro above uses a Silent Oil instead.
+- `/xm if ready "Item"` / `/xm if notready "Item"`: you carry it and, for gear, its recast is over (the wait after equipping doesn't count). So with the mittens on their 2-hour recast, the macro above uses Prism Powder instead.
+- `/xm if cast "Spell"` / `/xm if notcast "Spell"`: you can cast it now (you know it, your main or support job is high enough, you have the MP, its recast is over, and for ninjutsu you have the tool, e.g. Shinobi-Tabi for Tonko).
+- `/xm elseif <condition>` tries another condition when the ones before it were false.
 
 The choice is made when the macro starts.
 

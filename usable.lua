@@ -219,6 +219,25 @@ local function spell_ok(sp)
     return mm():GetRecast():GetSpellTimer(sp.Index) == 0;
 end
 
+-- Ninjutsu needs its tool in your inventory.
+local NIN_TOOLS = {
+    ['tonko: ichi'] = 'Shinobi-Tabi', ['tonko: ni'] = 'Shinobi-Tabi',
+    ['utsusemi: ichi'] = 'Shihei', ['utsusemi: ni'] = 'Shihei',
+};
+
+-- Can you cast this spell right now (known, job/level, MP, recast, ninja tool)?
+function usable.can_cast(name)
+    if (name == nil or name == '') then return false; end
+    local ok, r = pcall(function ()
+        local sp = res():GetSpellByName(name, 0);
+        if (sp == nil) then return false; end
+        local tool = NIN_TOOLS[name:lower()];
+        if (tool ~= nil and not usable.has_item(tool)) then return false; end
+        return spell_ok(sp);
+    end);
+    return ok and r == true;
+end
+
 local SPELL_CMDS = { ['/ma'] = true, ['/magic'] = true, ['/nin'] = true, ['/ninjutsu'] = true, ['/song'] = true, ['/sing'] = true };
 
 -- true / false for a checked action line, nil for a line that isn't checked.
@@ -251,7 +270,7 @@ function usable.line(line)
         elseif (SPELL_CMDS[cmd]) then
             local sp = res():GetSpellByName(name, 0);
             if (sp == nil) then return nil; end
-            return spell_ok(sp);
+            return usable.can_cast(name);
         elseif (cmd == '/ws' or cmd == '/weaponskill') then
             return mm():GetParty():GetMemberTP(0) >= 1000;
         end
@@ -261,12 +280,35 @@ function usable.line(line)
     return r;
 end
 
--- Picks the lines that run, following /xm if have|nothave|ready|notready <item>,
--- /xm else, /xm end.
-function usable.select(lines, has, ready)
+-- Picks the lines that run, following
+--   /xm if [not]have|[not]ready <item>, /xm if [not]cast <spell>,
+--   /xm elseif <same conditions>, /xm else, /xm end.
+function usable.select(lines, has, ready, cast)
     has = has or usable.has_item;
     ready = ready or usable.ready;
+    cast = cast or usable.can_cast;
+    local CONDS = { have = has, ready = ready, cast = cast };
     local out, stack = {}, {};
+    -- "not have" / "nothave", "ready", "cast" ... -> true/false, or nil if it isn't a condition.
+    local function cond(text)
+        if (text == nil) then return nil; end
+        local w, rest = text:match('^(%a+)%s+(.+)$');
+        if (w == nil) then return nil; end
+        w = w:lower();
+        local neg = false;
+        if (w == 'not') then
+            local w2, r2 = rest:match('^(%a+)%s+(.+)$');
+            if (w2 == nil) then return nil; end
+            w, rest, neg = w2:lower(), r2, true;
+        elseif (w:sub(1, 3) == 'not' and CONDS[w:sub(4)] ~= nil) then
+            w, neg = w:sub(4), true;
+        end
+        local f = CONDS[w];
+        if (f == nil) then return nil; end
+        local yes = f(action_name(rest)) and true or false;
+        if (neg) then yes = not yes; end
+        return yes;
+    end
     local function active()
         for _, s in ipairs(stack) do if (not s.on) then return false; end end
         return true;
@@ -274,15 +316,25 @@ function usable.select(lines, has, ready)
     for _, raw in ipairs(lines or {}) do
         local line = type(raw) == 'string' and raw:gsub('^%s+', '') or '';
         local low = line:lower();
-        local neg, word = low:match('^/xm%s+if%s+(n?o?t?)(%a+)%s+');
-        if (neg ~= nil and (word == 'have' or word == 'ready')) then
-            local item = action_name(line:gsub('^/[xX][mM]%s+[iI][fF]%s+%a+%s+', ''));
-            local yes;
-            if (word == 'ready') then yes = ready(item); else yes = has(item); end
-            if (neg == 'not') then yes = not yes; end
-            stack[#stack + 1] = { on = yes };
+        local ifc = line:match('^/[xX][mM]%s+[iI][fF]%s+(.+)$');
+        local elc = line:match('^/[xX][mM]%s+[eE][lL][sS][eE]%s*[iI][fF]%s+(.+)$');
+        local ify = cond(ifc);
+        if (ify ~= nil) then
+            stack[#stack + 1] = { on = ify, done = ify };
+        elseif (elc ~= nil and #stack > 0) then
+            local top = stack[#stack];
+            if (top.done) then
+                top.on = false;
+            else
+                local yes = cond(elc) or false;
+                top.on, top.done = yes, yes;
+            end
         elseif (low:match('^/xm%s+else%s*$')) then
-            if (#stack > 0) then stack[#stack].on = not stack[#stack].on; end
+            if (#stack > 0) then
+                local top = stack[#stack];
+                top.on = not top.done;
+                top.done = true;
+            end
         elseif (low:match('^/xm%s+end%s*$')) then
             if (#stack > 0) then table.remove(stack); end
         elseif (active()) then
