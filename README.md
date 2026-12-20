@@ -111,6 +111,36 @@ Open **Share with another xmacro player** in `/xmacro`:
 
 Shared macros never replace your own. They go into a book with the same name, or `<name> (shared)` if you already have one. A shared extra-row macro goes into the first empty box of your extra row. Commands: `/xm share macro|set|book [player]`, `/xm share stop`, `/xm accept`, `/xm decline`, `/xm paste [code]`.
 
+## Greyed-out macros
+
+A macro on the bar is greyed out when none of its action lines can be used right now. One usable line is enough to keep it active.
+
+- `/item`: you have the item (inventory, temporary items or a wardrobe).
+- `/ja`: you have the ability and its recast is ready.
+- `/pet`: you have a pet and the command's recast is ready.
+- `/ma` (and `/nin`, `/song`): you know the spell, your job and level can cast it, you have the MP, and the recast is ready.
+- `/ws`: you have 100% TP.
+
+Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked lines is always active. Turn this off with **Grey out unusable macros** in `/xmacro`.
+
+## "If you have it" lines
+
+A macro can pick its lines based on what you carry:
+
+```
+/xm if have "Dream Boots +1"
+/equip feet "Dream Boots +1"
+/wait 31
+/item "Dream Boots +1" <me>
+/wait 8
+/equip feet
+/xm else
+/item "Silent Oil" <me>
+/xm end
+```
+
+`/xm if nothave "Item"` works too. The choice is made when the macro starts.
+
 ## Skillchain and magic burst markers
 
 While the bar is open, xmacro watches the weapon skills that land on your current target and marks the macros that would do something with them:

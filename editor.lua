@@ -40,6 +40,7 @@ local ed = {
     extra_on  = { false },
     extra_always = { true },
     clam_x    = { true },
+    grey_out  = { true },
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
     pad_del   = nil,       -- time Back was first pressed (delete confirm)
@@ -657,6 +658,15 @@ function editor.draw()
                 th.extra_always = ed.extra_always[1];
                 th.save();
             end
+        end
+        imgui.SameLine();
+        ed.grey_out[1] = (th.grey_out == true);
+        if (imgui.Checkbox('Grey out unusable macros##xm_grey', ed.grey_out)) then
+            th.grey_out = ed.grey_out[1];
+            th.save();
+        end
+        if (imgui.IsItemHovered()) then
+            imgui.SetTooltip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
         end
         imgui.SameLine();
         ed.clam_x[1] = (th.clam_x == true);

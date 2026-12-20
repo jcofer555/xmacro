@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '6.3';
+addon.version = '6.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -43,6 +43,7 @@ local themes    = require 'themes';
 local at        = require 'at';
 local sc        = require 'sc';
 local share     = require 'share';
+local usable    = require 'usable';
 
 ffi.cdef[[
     short __stdcall GetAsyncKeyState(int vKey);
@@ -320,6 +321,9 @@ end
 
 local function build_queue(lines)
     local q = {};
+    -- "/xm if have <item>" ... "/xm else" ... "/xm end": keep only the lines that apply.
+    local okc, picked = pcall(usable.select, lines);
+    if (okc and type(picked) == 'table') then lines = picked; end
     for _, raw in ipairs(lines) do
         if (type(raw) == 'string') then
             local line = raw:gsub('^%s+', ''):gsub('%s+$', '');
@@ -837,11 +841,15 @@ local function draw_overlay()
                 if (selected and m ~= nil and m.color ~= nil) then
                     dl:AddRect({ sx - 1, sy - 1 }, { sx + slot_w + 1, sy + slot_h + 1 }, rgba(255, 255, 255, 1.0), 3.0, ImDrawFlags_None, 2.0);
                 end
+                local can = (m == nil or not themes.grey_out or usable.macro(m));
                 if (not is_active) then
                     dl:AddRectFilled({ sx + 2, sy + 2 }, { sx + slot_w - 2, sy + slot_h - 2 }, rgba(0, 0, 0, 0.35), 3.0);
                 end
+                if (not can) then
+                    dl:AddRectFilled({ sx + 2, sy + 2 }, { sx + slot_w - 2, sy + slot_h - 2 }, rgba(20, 20, 20, 0.55), 3.0);
+                end
                 if (m ~= nil) then
-                    dl:AddText({ sx + 7, sy + 4 }, is_active and white or dim, fit(at.to_tags(m.name), slot_w - 16));
+                    dl:AddText({ sx + 7, sy + 4 }, (is_active and can) and white or dim, fit(at.to_tags(m.name), slot_w - 16));
                     if (tid ~= nil) then
                         local kind, aname = macro_action(m);
                         if (kind == 'ws') then
@@ -931,8 +939,12 @@ local function draw_extra()
             if (selected and m ~= nil and m.color ~= nil) then
                 dl:AddRect({ sx - 1, y0 - 1 }, { sx + slot_w + 1, y0 + slot_h + 1 }, rgba(255, 255, 255, 1.0), 3.0, ImDrawFlags_None, 2.0);
             end
+            local can = (m == nil or not themes.grey_out or usable.macro(m));
+            if (not can) then
+                dl:AddRectFilled({ sx + 2, y0 + 2 }, { sx + slot_w - 2, y0 + slot_h - 2 }, rgba(20, 20, 20, 0.55), 3.0);
+            end
             if (m ~= nil) then
-                dl:AddText({ sx + 7, y0 + 4 }, active and white or dim, fit(at.to_tags(m.name), slot_w - 14));
+                dl:AddText({ sx + 7, y0 + 4 }, (active and can) and white or dim, fit(at.to_tags(m.name), slot_w - 14));
             end
             local h = 'C+A' .. KEYS[i];
             local hw = imgui.CalcTextSize(h);

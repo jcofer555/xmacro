@@ -87,6 +87,7 @@ themes.bar_x, themes.bar_y     = 20, 20;
 themes.extra_x, themes.extra_y = 20, 300;
 themes.extra_on     = false;  -- the extra row of 10 special macros
 themes.extra_always = true;   -- show the extra row all the time (else only when opened)
+themes.grey_out     = true;   -- grey out macros that can't be used right now
 themes.clam_x       = true;   -- Y three times quickly targets the Clamming Point
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
@@ -127,6 +128,7 @@ function themes.load()
         if (line == 'extra=1') then themes.extra_on = true; end
         if (line == 'extraalways=0') then themes.extra_always = false; end
         if (line == 'clamx=0') then themes.clam_x = false; end
+        if (line == 'greyout=0') then themes.grey_out = false; end
     end
     f:close();
 end
@@ -143,6 +145,7 @@ function themes.save()
     if (themes.extra_on) then f:write('extra=1\n'); end
     if (not themes.extra_always) then f:write('extraalways=0\n'); end
     if (not themes.clam_x) then f:write('clamx=0\n'); end
+    if (not themes.grey_out) then f:write('greyout=0\n'); end
     f:close();
 end
 
