@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '6.5';
+addon.version = '6.6';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -497,10 +497,37 @@ end
 -- "/xm use <item>": wait until the gear can be used (its recast and the
 -- wait after equipping), use it, and try again if it didn't go off.
 -- Returns the time to look again, or nil when the step is finished.
-local USE_TRIES, USE_CHECK, USE_MAX_WAIT = 5, 3.0, 180;
+local USE_TRIES, USE_CHECK, USE_MAX_WAIT = 3, 4.0, 180;
+
+-- Seconds you must wear the gear before using it. The game's item data
+-- has it; these are the wiki's numbers in case it can't be read.
+local EQUIP_DELAY = {
+    ['warp cudgel'] = 10, ['reraise earring'] = 30, ['reraise hairpin'] = 30,
+    ['dream boots +1'] = 30, ['dream mittens +1'] = 30,
+};
+local function equip_delay(name)
+    local ok, d = pcall(function ()
+        local it = AshitaCore:GetResourceManager():GetItemByName(name, 0);
+        return it and tonumber(it.CastDelay) or nil;
+    end);
+    if (ok and d ~= nil and d > 0 and d < 600) then return d; end
+    return EQUIP_DELAY[name:lower()] or 0;
+end
+
+-- The game's "can't use it" lines that a retry would spam. They're hidden
+-- for a few seconds after xmacro itself tries the item.
+local HUSH_TEXT = { 'unable to use item', 'must wait longer', 'cannot use' };
+local function hush(text)
+    if (xm.hush_until == nil or os.clock() > xm.hush_until) then return false; end
+    local low = text:lower();
+    for _, h in ipairs(HUSH_TEXT) do
+        if (low:find(h, 1, true)) then return true; end
+    end
+    return false;
+end
 local function use_step(r, step, now)
     local cmd = ('/item "%s" %s'):fmt(step.use, step.target or '<me>');
-    if (step.start == nil) then step.start = now; step.tries = 0; end
+    if (step.start == nil) then step.start = now; step.tries = 0; step.first = true; end
 
     local g = gated(r, now);
     if (g ~= nil) then return g; end
@@ -527,11 +554,21 @@ local function use_step(r, step, now)
         step.sent = false;   -- try again below
     end
 
-    -- Give the /equip a moment to land before reading the equip timer.
+    -- Not worn when the step started: the /equip before it is landing.
+    -- Note when it lands, because the item's own timer can show up a
+    -- moment later than the gear does.
+    if (step.first) then
+        step.first = false;
+        step.was_worn = t.equipped;
+    end
+    if (t.equipped and not step.was_worn and step.worn_at == nil) then step.worn_at = now; end
     if (not t.equipped and now - step.start < 5) then return now + 0.25; end
 
     local left = t.use_left;
     if (t.equipped) then left = math.max(left, t.equip_left); end
+    if (step.worn_at ~= nil) then
+        left = math.max(left, step.worn_at + equip_delay(step.use) + 0.5 - now);
+    end
     if (left > USE_MAX_WAIT) then
         err(('%s won\'t be ready for %d min.'):fmt(step.use, math.ceil(left / 60)));
         return nil;
@@ -540,6 +577,7 @@ local function use_step(r, step, now)
 
     AshitaCore:GetChatManager():QueueCommand(1, cmd);
     set_gate(r, 'item');
+    xm.hush_until = now + USE_CHECK + 1;
     step.sent, step.stamp = true, t.stamp;
     step.tries = step.tries + 1;
     step.check_at = now + USE_CHECK;
@@ -2142,7 +2180,8 @@ end);
 -- Hide your own share tells (">>Name : [xm ...]") from the chat log.
 ashita.events.register('text_in', 'xmacro_text_in', function (e)
     local m = e.message_modified or e.message;
-    if (type(m) == 'string' and m:find('%[xm %w+ %d+/%d+%] ')) then e.blocked = true; end
+    if (type(m) == 'string' and m:find('%[xm %w+ %d+/%d+%] ')) then e.blocked = true; return; end
+    if (type(m) == 'string' and hush(m)) then e.blocked = true; end
 end);
 
 -- Weapon skills and skillchains, for the bar's markers.

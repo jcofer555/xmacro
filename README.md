@@ -149,7 +149,8 @@ The choice is made when the macro starts.
 `/xm use "Item" <target>` waits until enchanted gear can be used, then uses it:
 
 - It waits out the gear's recast and the delay after equipping it (30s for Dream Boots +1), read from the item itself, so there's no need to guess a `/wait`.
-- If the use didn't go off, it tries again 3s later, up to 5 tries.
+- After it equips the gear, it also waits the gear's own equip delay (from the game's item data, or the wiki's numbers for Warp Cudgel, Reraise Earring/Hairpin and Dream Boots/Mittens +1), so it doesn't fire too early.
+- If the use didn't go off, it tries again 4s later, up to 3 tries. The game's "Unable to use item." lines from these tries are hidden, so they don't fill your chat. If all tries fail, xmacro says so once.
 - If the gear won't be ready for more than 3 minutes, or you don't have it, it says so and the macro goes on.
 - For a normal item (food, scrolls, oils) it's the same as `/item`.
 
