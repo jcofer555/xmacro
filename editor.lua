@@ -532,6 +532,16 @@ end
 -- until one is accepted. Returns true when a child was begun (EndChild is
 -- then required), false if none worked (the list is drawn inline).
 local child_form = nil;
+-- A dropdown. While one is open, "Always on top" must not focus the
+-- editor, because focusing a window closes the dropdown. Noted here
+-- because IsPopupOpen doesn't see it on every imgui version.
+local function begin_combo(label, preview, flags)
+    local open;
+    if (flags ~= nil) then open = imgui.BeginCombo(label, preview, flags); else open = imgui.BeginCombo(label, preview); end
+    if (open and ctx ~= nil and ctx.themes ~= nil) then ctx.themes.popup_seen = os.clock(); end
+    return open;
+end
+
 local function begin_child(id, height)
     local forms = {
         function () return imgui.BeginChild(id, { 0, height }, ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1); end,
@@ -575,7 +585,7 @@ function editor.draw()
         -- Character -----------------------------------------------------
         local me = ctx.char_name();
         imgui.SetNextItemWidth(220);
-        if (imgui.BeginCombo('Character', ed.view or ((me ~= '' and me or 'you') .. ' (logged in)'))) then
+        if (begin_combo('Character', ed.view or ((me ~= '' and me or 'you') .. ' (logged in)'))) then
             for i, name in ipairs(ctx.list_chars()) do
                 imgui.PushID(('xm_char_%d'):format(i));
                 local mine = (name == me);
@@ -611,7 +621,7 @@ function editor.draw()
         imgui.SameLine();
         imgui.SetNextItemWidth(130);
         local th = ctx.themes;
-        if (imgui.BeginCombo('Theme', th.current)) then
+        if (begin_combo('Theme', th.current)) then
             for i, n in ipairs(th.names) do
                 imgui.PushID(('xm_theme_%d'):format(i));
                 if (imgui.Selectable(n, n == th.current)) then th.set(n); end
@@ -676,24 +686,28 @@ function editor.draw()
             th.clam_x = ed.clam_x[1];
             th.save();
         end
-        imgui.Text('Position:');
-        local function pos_input(label, key)
+        -- Label first, then its box: "Bar position:  X [  ]  Y [  ]".
+        local function pos_input(label, id, key)
+            imgui.SameLine();
+            imgui.Text(label);
             imgui.SameLine();
             imgui.SetNextItemWidth(95);
             local buf = { th[key] };
-            if (imgui.InputInt(label, buf, 10)) then
+            if (imgui.InputInt('##' .. id, buf, 10)) then
                 th[key] = math.max(0, math.min(7680, buf[1]));
                 ed.pos_dirty = os.clock();
             end
         end
-        pos_input('Bar X##xm_bx', 'bar_x');
-        pos_input('Bar Y##xm_by', 'bar_y');
-        if (th.extra_on) then
-            pos_input('Extra row X##xm_ex', 'extra_x');
-            pos_input('Extra row Y##xm_ey', 'extra_y');
-        end
+        imgui.Text('Bar position:      ');
+        pos_input('X', 'xm_bx', 'bar_x');
+        pos_input('Y', 'xm_by', 'bar_y');
         imgui.SameLine();
         if (imgui.Button((ed.preview_bar and 'Hide preview' or 'Preview bar') .. '##xm_showpos')) then ed.preview_bar = not ed.preview_bar; end
+        if (th.extra_on) then
+            imgui.Text('Extra row position:');
+            pos_input('X', 'xm_ex', 'extra_x');
+            pos_input('Y', 'xm_ey', 'extra_y');
+        end
         if (ed.pos_dirty ~= nil and os.clock() - ed.pos_dirty > 0.6) then ed.pos_dirty = nil; th.save(); end
         -- Save the colour once you stop dragging it.
         if (ed.sel_dirty ~= nil and os.clock() - ed.sel_dirty > 0.6) then ed.sel_dirty = nil; th.save(); end
@@ -704,7 +718,7 @@ function editor.draw()
 
         -- Books ---------------------------------------------------------
         imgui.SetNextItemWidth(220);
-        if (imgui.BeginCombo('Book', ed.book ~= nil and tostring(ed.book) or '(no books yet)')) then
+        if (begin_combo('Book', ed.book ~= nil and tostring(ed.book) or '(no books yet)')) then
             for i, k in ipairs(sorted_books()) do
                 imgui.PushID(('xm_book_%d'):format(i));
                 if (imgui.Selectable(('%d. %s'):format(i, tostring(k)), k == ed.book)) then select_book(k); end
@@ -1019,7 +1033,7 @@ function editor.draw()
                 for _, c in ipairs(cat_list) do
                     if (c[1] == ed.at_cat) then cat_label = c[2]; end
                 end
-                if (imgui.BeginCombo('##xm_at_cat', cat_label)) then
+                if (begin_combo('##xm_at_cat', cat_label)) then
                     if (imgui.Selectable('All categories', ed.at_cat == nil)) then ed.at_cat = nil; end
                     for i, c in ipairs(cat_list) do
                         imgui.PushID(('xm_at_cat_%d'):format(i));
@@ -1059,7 +1073,7 @@ function editor.draw()
         imgui.SameLine();
         if (imgui.Button('Refresh list')) then ed.imp_files = ctx.list_exports(); end
         imgui.SetNextItemWidth(420);
-        if (imgui.BeginCombo('File', ed.imp_file or (#ed.imp_files > 0 and '(pick a file)' or '(no files yet)'))) then
+        if (begin_combo('File', ed.imp_file or (#ed.imp_files > 0 and '(pick a file)' or '(no files yet)'))) then
             for i, f in ipairs(ed.imp_files) do
                 imgui.PushID(('xm_impfile_%d'):format(i));
                 if (imgui.Selectable(f, f == ed.imp_file)) then
@@ -1073,7 +1087,7 @@ function editor.draw()
         end
         if (ed.imp_data ~= nil) then
             imgui.SetNextItemWidth(220);
-            if (imgui.BeginCombo('Book in file', ed.imp_book ~= nil and tostring(ed.imp_book) or '(empty)')) then
+            if (begin_combo('Book in file', ed.imp_book ~= nil and tostring(ed.imp_book) or '(empty)')) then
                 for i, k in ipairs(ctx.book_list_of(ed.imp_data)) do
                     imgui.PushID(('xm_impbook_%d'):format(i));
                     if (imgui.Selectable(tostring(k), k == ed.imp_book)) then ed.imp_book = k; end

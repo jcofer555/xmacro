@@ -159,6 +159,7 @@ function themes.keep_on_top()
     if (imgui.IsAnyItemActive ~= nil and imgui.IsAnyItemActive()) then return; end
     -- Focusing a window closes any open dropdown or colour picker, so leave
     -- it alone while one is open.
+    if (themes.popup_seen ~= nil and os.clock() - themes.popup_seen < 0.3) then return; end   -- a dropdown is open
     if (imgui.IsPopupOpen ~= nil) then
         local ok, open = pcall(imgui.IsPopupOpen, '', 128 + 256);   -- AnyPopupId | AnyPopupLevel
         if (ok and open) then return; end
