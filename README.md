@@ -103,6 +103,12 @@ The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra 
 
 Press Y on the controller three times quickly (within 1 second) to target the nearest Clamming Point (within 50 yalms). It only sets your target, the same as tabbing to it; it doesn't move you, dig or open any menu. The first two Y presses still reach the game. If none is near, nothing happens. Turn it off with the **Y three times targets the Clamming Point** checkbox in `/xmacro`.
 
+## Keeping all characters' macros the same
+
+Tick **Keep all characters' macros the same** in `/xmacro` (or type `/xm sync on`). xmacro first asks before it copies the character you're looking at in the editor to every other character. Each of their old files is kept as `macros\<name>.presync.bak`.
+
+From then on, any change to one character's macros is copied to the others: books, sets, job links and the extra row. Each character keeps its own settings, such as chat delay, auto waits and Ctrl+R reply. Untick it (or `/xm sync off`) to stop.
+
 ## Sharing macros with other xmacro players
 
 Open **Share with another xmacro player** in `/xmacro`:
@@ -218,6 +224,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm gamerestore` | Put the newest backup of the game's macros back |
 | `/xm status` | Show book and set |
 | `/xm book whm` | Switch book |
+| `/xm sync on` / `/xm sync off` | Keep every character's macros the same (copies yours to the others first) |
 | `/xm run ctrl\|alt\|extra <1-10>` | Run a macro from the bar |
 | `/xm use "Item" <me>` | Use gear as soon as it's ready (see above) |
 | `/xm set 3` | Switch to set 3 of the current book |

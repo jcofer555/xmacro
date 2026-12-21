@@ -308,6 +308,16 @@ function editor.selection()
     return { data = D(), book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
 end
 
+-- Sync wrote this character's macros. data: their new data if the editor
+-- may be showing them from a file (nil for the logged-in character).
+function editor.synced(name, data)
+    if (ed.view ~= nil and ed.view == name and data ~= nil) then ed.other = data; end
+    if (ed.view == nil and name == ctx.char_name()) or (ed.view == name) then
+        if (ed.book ~= nil and D().books[ed.book] == nil) then ed.book = nil; end
+        reload_slot();
+    end
+end
+
 function editor.refresh()
     -- Logged in as the character being viewed: go back to the live data.
     if (ed.view ~= nil and ed.view == ctx.char_name()) then ed.view, ed.other = nil, nil; end
@@ -685,6 +695,30 @@ function editor.draw()
         if (imgui.Checkbox('Y three times targets the Clamming Point##xm_clam_x', ed.clam_x)) then
             th.clam_x = ed.clam_x[1];
             th.save();
+        end
+        -- Keep every character's macros the same.
+        local sync_box = { th.sync == true or ed.sync_confirm == true };
+        if (imgui.Checkbox("Keep all characters' macros the same##xm_sync", sync_box)) then
+            if (sync_box[1]) then
+                ed.sync_confirm = true;
+            else
+                ed.sync_confirm = false;
+                if (ctx.sync_off ~= nil) then ctx.sync_off(); end
+            end
+        end
+        if (imgui.IsItemHovered()) then
+            imgui.SetTooltip("Any change to one character's macros (books, sets, extra row) is copied to every other character.\nEach character keeps its own settings, like chat delay and auto waits.");
+        end
+        if (ed.sync_confirm) then
+            local from = ed.view or ctx.char_name();
+            imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, ("This replaces every other character's macros with %s's. Their old files are kept as .presync.bak."):format(from));
+            if (imgui.Button(('Yes, copy %s to everyone##xm_sync_yes'):format(from))) then
+                pcall(flush, false);
+                ed.sync_confirm = false;
+                if (ctx.sync_on ~= nil) then ctx.sync_on(from, D()); end
+            end
+            imgui.SameLine();
+            if (imgui.Button('Cancel##xm_sync_no')) then ed.sync_confirm = false; end
         end
         -- Label first, then its box: "Bar position:  X [  ]  Y [  ]".
         local function pos_input(label, id, key)

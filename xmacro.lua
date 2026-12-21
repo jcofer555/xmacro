@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '7.0';
+addon.version = '7.1';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1699,6 +1699,9 @@ end);
 -- Saving, importing and the editor
 ----------------------------------------------------------------------------
 
+-- Set further down: copies a saved character's macros to the others.
+local sync_from;
+
 -- Saves to macros\<CharacterName>.lua (default.lua is left as a template).
 local function save_macros()
     if (xm.data == nil) then return; end
@@ -1716,6 +1719,7 @@ local function save_macros()
         xm.book = storage.book_list(xm.data)[1];
     end
     save_state();
+    if (xm.char ~= '' and sync_from ~= nil) then pcall(sync_from, xm.char, xm.data); end
 end
 
 local pending_replace = false;
@@ -2107,7 +2111,77 @@ end
 
 local function save_char(name, data)
     local ok, e = storage.save(data, ('%s%s.lua'):fmt(macro_dir(), name));
-    if (not ok) then err(('Could not save %s: %s'):fmt(name, tostring(e))); end
+    if (not ok) then err(('Could not save %s: %s'):fmt(name, tostring(e))); return; end
+    pcall(sync_from, name, data);
+end
+
+-- "Keep all characters' macros the same" (settings.txt sync=1): after a
+-- character's macros are saved, their books, sets, job links and extra row
+-- are copied to every other character's file. Each character keeps its own
+-- settings (chat delay, auto waits, reply, markers...).
+local SYNC_KEYS = { 'books', 'book_order', 'jobs', 'extra', 'game_books', 'default_book' };
+local syncing = false;
+
+-- A separate copy of the macro parts of data (via the file format, so
+-- nothing is shared between characters).
+local function macro_copy(data)
+    local chunk = loadstring(storage.serialize(data));
+    if (chunk == nil) then return nil; end
+    setfenv(chunk, {});
+    local ok, t = pcall(chunk);
+    return (ok and type(t) == 'table') and t or nil;
+end
+
+-- force: copy even when sync is off (turning it on copies once).
+sync_from = function (src_name, src_data, force)
+    if ((not themes.sync and not force) or syncing or src_name == nil or src_name == '') then return 0; end
+    syncing = true;
+    local n = 0;
+    local ok, e = pcall(function ()
+        for _, name in ipairs(list_chars()) do
+            if (name:lower() ~= src_name:lower()) then
+                local copy = macro_copy(src_data);
+                local live = (name == xm.char);
+                local target = live and xm.data or load_char(name);
+                if (copy ~= nil and target ~= nil) then
+                    if (force and not live) then
+                        -- First copy: keep their old file as <name>.presync.bak.
+                        pcall(storage.save, target, ('%s%s.presync.bak'):fmt(macro_dir(), name));
+                    elseif (force and live) then
+                        pcall(storage.save, target, ('%s%s.presync.bak'):fmt(macro_dir(), name));
+                    end
+                    for _, k in ipairs(SYNC_KEYS) do target[k] = copy[k]; end
+                    target.books = target.books or {};
+                    local okw = storage.save(target, ('%s%s.lua'):fmt(macro_dir(), name));
+                    if (okw) then n = n + 1; end
+                    if (live) then
+                        if (xm.book == nil or target.books[xm.book] == nil) then
+                            xm.book = storage.book_list(target)[1];
+                            xm.set = 1;
+                        end
+                    end
+                    pcall(editor.synced, name, live and nil or target);
+                end
+            end
+        end
+    end);
+    syncing = false;
+    if (not ok) then err('Sync: ' .. tostring(e)); end
+    return n;
+end
+
+-- Turns sync on: copies `from`'s macros to everyone else first.
+local function sync_on(from, data)
+    themes.sync = true;
+    themes.save();
+    local n = sync_from(from, data, true);
+    msg(('Sync is on. Copied %s\'s macros to %d other character(s); their old files are saved as <name>.presync.bak.'):fmt(from, n));
+end
+
+local function sync_off()
+    themes.sync = false;
+    themes.save();
+    msg('Sync is off. Each character keeps its own macros from now on.');
 end
 
 -- Shared macro files: everything in the exports folder ending in .lua
@@ -2191,6 +2265,8 @@ editor.init({
     delete_export = delete_export,
     char_name    = function () return xm.char; end,
     list_chars   = list_chars,
+    sync_on      = sync_on,
+    sync_off     = sync_off,
     load_char    = load_char,
     save_char    = save_char,
     book_list_of = function (d) return storage.book_list(d); end,
@@ -2393,6 +2469,19 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     if (sub == 'stop') then stop_macro(false); return; end
+    if (sub == 'sync') then
+        local v = (args[3] or ''):lower();
+        if (v == 'on') then
+            if (xm.char == '' or xm.data == nil) then err('Log in first.'); return; end
+            save_macros();
+            sync_on(xm.char, xm.data);
+        elseif (v == 'off') then
+            sync_off();
+        else
+            msg(('Sync is %s. /xm sync on copies your macros to every other character and keeps them the same; /xm sync off stops it.'):fmt(themes.sync and 'on' or 'off'));
+        end
+        return;
+    end
     if (sub == 'use') then
         -- Typed by hand: run it on its own, like an extra-row macro.
         local line = e.command:gsub('^%s+', '');
