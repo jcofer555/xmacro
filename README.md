@@ -278,3 +278,6 @@ To find a phrase, open **Auto-translate phrases** under the macro lines in the e
 Items and key items aren't in the built-in list. To use one, type `/xm at ` in the game's chat line, press **Tab**, pick it, and press **Enter**. xmacro says `Learned {Name}`, and you can then type that tag. Phrases in your imported game macros are learned automatically. Learned codes are kept in `addons\xmacro\autotranslate.txt`. If xmacro can't name a code, its tag looks like `{AT-02020109}`, which still works. If you save a tag xmacro doesn't know, it says so and keeps your text as typed.
 
 The phrase list comes from Windower's public game resource data. A few later phrases may not exist on HorizonXI's era of the game.
+
+## Window snapping
+While you drag a window, its edges snap to the edges of other windows within 10 pixels: this addon's own windows, the windows of jcofer555's other addons that have it (eventtracker, mapnotes, xmacro, infomanager), and the edges of the screen. Side by side windows also line up their tops or bottoms, and stacked windows line up their left or right sides. It lives in `winsnap.lua`, which is the same file in each of those addons.

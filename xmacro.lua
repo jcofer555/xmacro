@@ -35,6 +35,7 @@ require 'common';
 
 local chat  = require 'chat';
 local imgui = require 'imgui';
+local winsnap = require('winsnap').install('xmacro'); -- snap windows to the other addons' windows
 local ffi   = require 'ffi';
 local storage = require 'storage';
 local editor  = require 'editor';
@@ -1151,6 +1152,9 @@ local function draw_extra()
                     if (type(dx) == 'table') then dx, dy = dx.x or dx[1], dx.y or dx[2]; end
                     themes.extra_x = math.max(0, math.floor(extra_drag.x + (dx or 0)));
                     themes.extra_y = math.max(0, math.floor(extra_drag.y + (dy or 0)));
+                    -- Snap its edges to other windows (ours and the other addons'), so it stays there when saved.
+                    local sx, sy = winsnap.snap('xmacro_extra', themes.extra_x, themes.extra_y);
+                    themes.extra_x, themes.extra_y = math.max(0, math.floor(sx + 0.5)), math.max(0, math.floor(sy + 0.5));
                 elseif (extra_drag ~= nil) then
                     extra_drag = nil;
                     themes.save();
