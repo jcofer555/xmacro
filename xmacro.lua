@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '6.8';
+addon.version = '6.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1252,6 +1252,7 @@ local function focus_tick()
     local oke, ed_f = pcall(editor.is_focused);
     local mine = ui_focus.ours or (oke and ed_f == true);
     ui_focus.other = okf and any == true and not mine;
+    ui_focus.ours_last = mine;
     ui_focus.ours = false;
 end
 
@@ -1262,6 +1263,20 @@ local function other_ui_has_keys()
     if (ok and io_ ~= nil) then
         local ok2, w = pcall(function () return io_.WantTextInput; end);
         if (ok2 and w == true) then return true; end
+    end
+    return false;
+end
+
+-- While another addon's window has the keyboard, the game doesn't take
+-- Ctrl/Alt shortcuts anyway, and hiding Ctrl/Alt from it then made Ctrl+R
+-- pop up the game's chat-mode bar. So xmacro stops hiding them until that
+-- window loses focus. xmacro's own Ctrl/Alt macros still work.
+local function other_ui_keyboard()
+    if (ui_focus.other) then return true; end
+    local ok, io_ = pcall(imgui.GetIO);
+    if (ok and io_ ~= nil) then
+        local ok2, w = pcall(function () return io_.WantCaptureKeyboard; end);
+        if (ok2 and w == true and not ui_focus.ours_last) then return true; end
     end
     return false;
 end
@@ -1342,7 +1357,7 @@ ashita.events.register('key_data', 'xmacro_key_data', function (e)
 
     -- Ctrl / Alt: hide from the game and work out if it was a tap.
     if (is_mod(e.key)) then
-        if (xm.hide_palette) then e.blocked = true; end
+        if (xm.hide_palette and not other_ui_keyboard()) then e.blocked = true; end
         local row = mod_row(e.key);
         if (e.down) then
             if (palette.tap_mod == nil) then
@@ -1436,7 +1451,9 @@ ashita.events.register('key_state', 'xmacro_key_state', function (e)
         pass_mods = false;
     end
     if (typing()) then return; end
-    if (xm.hide_palette) then
+    if (xm.hide_palette and other_ui_keyboard()) then
+        pass_mods, pass_hold = false, {};
+    elseif (xm.hide_palette) then
         -- Ctrl/Alt + another key (Ctrl+R to reply to a tell, Alt+Tab...):
         -- let the game see Ctrl/Alt until they're let go, so the shortcut
         -- works on the first try. Only Ctrl/Alt alone, or with 1-0 and the
