@@ -111,6 +111,29 @@ function storage.clean(data)
     return fixed;
 end
 
+-- Extra row r (1 = data.extra, 2+ = data.extra_rows[r]). With create,
+-- an empty table is made when it doesn't exist yet.
+function storage.extra_row(data, r, create)
+    if (data == nil) then return nil; end
+    r = tonumber(r) or 1;
+    if (r <= 1) then
+        if (type(data.extra) ~= 'table') then
+            if (not create) then return nil; end
+            data.extra = {};
+        end
+        return data.extra;
+    end
+    if (type(data.extra_rows) ~= 'table') then
+        if (not create) then return nil; end
+        data.extra_rows = {};
+    end
+    if (type(data.extra_rows[r]) ~= 'table') then
+        if (not create) then return nil; end
+        data.extra_rows[r] = {};
+    end
+    return data.extra_rows[r];
+end
+
 function storage.serialize(data)
     local o = {};
     local function w(s) o[#o + 1] = s; end
@@ -148,21 +171,43 @@ function storage.serialize(data)
         end
         w('    },\n');
     end
-    -- The extra row (same in every book and set).
-    if (type(data.extra) == 'table' and next(data.extra) ~= nil) then
-        w('    extra = {\n');
-        for _, slot in ipairs(sorted_keys(data.extra)) do
-            local m = storage.normalize(data.extra[slot]);
+    -- The extra rows (same in every book and set). Row 1 is "extra",
+    -- rows 2 and up are in "extra_rows".
+    local function write_row(t, indent)
+        for _, slot in ipairs(sorted_keys(t)) do
+            local m = storage.normalize(t[slot]);
             if (m ~= nil and type(slot) == 'number') then
                 local col = m.color and (' color = { %.3f, %.3f, %.3f },'):format(m.color[1], m.color[2], m.color[3]) or '';
-                w(('        [%d] = { name = %q,%s lines = {\n'):format(slot, m.name, col));
+                w(('%s[%d] = { name = %q,%s lines = {\n'):format(indent, slot, m.name, col));
                 for _, l in ipairs(m.lines) do
-                    w(('            %q,\n'):format(l));
+                    w(('%s    %q,\n'):format(indent, l));
                 end
-                w('        }},\n');
+                w(indent .. '}},\n');
             end
         end
+    end
+    if (type(data.extra) == 'table' and next(data.extra) ~= nil) then
+        w('    extra = {\n');
+        write_row(data.extra, '        ');
         w('    },\n');
+    end
+    if (type(data.extra_rows) == 'table') then
+        local any = false;
+        for r, t in pairs(data.extra_rows) do
+            if (type(r) == 'number' and r >= 2 and type(t) == 'table' and next(t) ~= nil) then any = true; end
+        end
+        if (any) then
+            w('    extra_rows = {\n');
+            for _, r in ipairs(sorted_keys(data.extra_rows)) do
+                local t = data.extra_rows[r];
+                if (type(r) == 'number' and r >= 2 and type(t) == 'table' and next(t) ~= nil) then
+                    w(('        [%d] = {\n'):format(r));
+                    write_row(t, '            ');
+                    w('        },\n');
+                end
+            end
+            w('    },\n');
+        end
     end
     data.books = data.books or {};
     local order = storage.book_list(data);

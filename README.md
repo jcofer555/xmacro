@@ -93,6 +93,8 @@ Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros
 - **Always show it** keeps the row on screen all the time. Untick it to show the row only when it's open.
 - To edit it, pick **Extra row** next to Ctrl/Alt above the slots.
 - Drag the **Extra** box at the left end of the row to move it (or use the Position boxes).
+- **More extra rows:** in `/xmacro`, the Layout section has **Extra rows** (1-4) and **Macros per row** (1-10) for the extra rows, like the Ctrl/Alt layout. Rows are stacked and labelled Extra 1, Extra 2, and so on.
+- Ctrl+Alt+1-0 runs the macros of the extra row in use (the highlighted label). While the extra rows are open, Up/Down moves through the lines and on to the next extra row. Holding a bumper (or Ctrl/Alt) with Up/Down, or X/Y in the editor, jumps a whole row. Click an "Extra N" label to make it the row in use. `/xm run extra <1-10> <row>` runs one directly.
 - Extra-row macros run side by side. Press Sneak and then Invisible and both keep going, each with its own waits. A Ctrl/Alt macro doesn't stop them either. When two running macros both want to do something, the second one waits a moment (3s after an item) so they don't cancel each other. Pressing the same extra box again restarts it, and `/xm stop` stops them all.
 
 ## Position

@@ -77,7 +77,9 @@ function share.encode(data, what, normalize)
     local o = { 'K\t' .. what.kind };
     if (what.kind == 'macro' and what.row == 'extra') then
         o[#o + 1] = 'B\t-';
-        pack_macro(o, 'extra', what.slot, normalize(data.extra and data.extra[what.slot]));
+        local xt = data.extra;
+        if ((what.xrow or 1) > 1) then xt = type(data.extra_rows) == 'table' and data.extra_rows[what.xrow] or nil; end
+        pack_macro(o, 'extra', what.slot, normalize(xt and xt[what.slot]));
     else
         local book = data.books and data.books[what.book];
         if (book == nil) then return nil, 'no such book'; end

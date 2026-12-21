@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '7.1';
+addon.version = '7.2';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -66,6 +66,7 @@ local DIK_RMENU    = 0xB8; -- right Alt
 local MOD_KEYS     = { DIK_LCONTROL, DIK_RCONTROL, DIK_LMENU, DIK_RMENU };
 
 local xm = {
+    xrow         = 1,     -- extra row in use (1-4): Ctrl+Alt+1-0 runs its macros
     data         = nil,   -- loaded macro file table
     file         = nil,   -- path of the loaded macro file
     char         = '',    -- character name the file was loaded for
@@ -155,8 +156,10 @@ local function get_macro(row, slot, set_no)
     if (xm.data == nil) then return nil; end
     local m;
     if (row == 'extra') then
-        -- The extra row: one row of 10, the same in every book and set.
-        m = type(xm.data.extra) == 'table' and xm.data.extra[slot] or nil;
+        -- The extra rows: 10 each, the same in every book and set. set_no
+        -- picks the extra row (default: the one in use, xm.xrow).
+        local t = storage.extra_row(xm.data, set_no or xm.xrow);
+        m = t and t[slot] or nil;
     else
         if (xm.book == nil) then return nil; end
         local book = xm.data.books[xm.book];
@@ -386,7 +389,8 @@ local function run_macro(row, slot)
 
     local label = ('%s %d (%s)'):fmt(row, slot, m.name);
     if (row == 'extra') then
-        xm.side[slot] = { queue = build_queue(m.lines), next_time = 0, running = label };
+        if ((xm.xrow or 1) > 1) then label = ('extra %d-%d (%s)'):fmt(xm.xrow, slot, m.name); end
+        xm.side[('%d:%d'):fmt(xm.xrow or 1, slot)] = { queue = build_queue(m.lines), next_time = 0, running = label };
         return;
     end
     -- Like the game, pressing a new macro replaces one that is still waiting.
@@ -799,6 +803,24 @@ end
 local function move_sel(dir)
     if (dir == 'left')  then palette.sel = (palette.sel + 8) % 10 + 1; end
     if (dir == 'right') then palette.sel = palette.sel % 10 + 1; end
+    if ((dir == 'up' or dir == 'down') and palette.row == 'extra') then
+        -- Lines of the extra row (extra_cols per line), then the next extra row.
+        local cols  = themes.extra_cols or 10;
+        local lines = math.ceil(10 / cols);
+        local nrows = themes.extra_rows or 1;
+        local col   = (palette.sel - 1) % cols;
+        local r     = math.floor((palette.sel - 1) / cols);
+        local step  = (dir == 'down') and 1 or -1;
+        r = r + step;
+        if (r < 0 or r >= lines) then
+            local n = (xm.xrow or 1) + step;
+            if (n > nrows) then n = 1; end
+            if (n < 1) then n = nrows; end
+            xm.xrow = n;
+            r = (step > 0) and 0 or lines - 1;
+        end
+        palette.sel = math.min(10, r * cols + col + 1);
+    end
     if ((dir == 'up' or dir == 'down') and palette.row ~= 'extra') then
         local cols, per = layout();
         local rows = math.ceil(10 / cols);
@@ -826,7 +848,15 @@ end
 
 -- Moves one page (sets_shown sets) at a time, staying on the same row of the page.
 local function change_set(delta)
-    if (palette.open and palette.row == 'extra') then return; end   -- the extra row has no sets
+    if (palette.open and palette.row == 'extra') then
+        -- No sets on the extra rows: go to the next/previous extra row.
+        local nrows = themes.extra_rows or 1;
+        local n = (xm.xrow or 1) + ((delta > 0) and 1 or -1);
+        if (n > nrows) then n = 1; end
+        if (n < 1) then n = nrows; end
+        xm.xrow = n;
+        return;
+    end
     local max = max_sets();
     local _, per = layout();
     local base   = page_base();
@@ -1079,10 +1109,15 @@ local function draw_extra()
     local active = (palette.open and palette.row == 'extra') or held_extra();
     if (not active and not themes.extra_always and not editor.preview_on()) then return; end
     local sel_slot = (palette.open and palette.row == 'extra') and palette.sel or (xm.last.extra or 1);
+    local nrows = themes.extra_rows or 1;
+    local cols  = themes.extra_cols or 10;
+    if ((xm.xrow or 1) > nrows) then xm.xrow = 1; end
+    local lines = math.ceil(10 / cols);
 
     local slot_w, slot_h, gap = 100, 42, 4;
     local label_w = 70;
-    local total_w = label_w + gap + 10 * slot_w + 9 * gap;
+    local total_w = label_w + gap + cols * slot_w + (cols - 1) * gap;
+    local total_h = nrows * lines * (slot_h + gap) + (nrows - 1) * gap - gap;
 
     imgui.SetNextWindowPos({ themes.extra_x, themes.extra_y }, ImGuiCond_Always);
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
@@ -1098,51 +1133,73 @@ local function draw_extra()
         local hint  = themes.u32(t.hint);
         local _, th = imgui.CalcTextSize('A');
 
-        draw_box(dl, x0, y0, x0 + label_w, y0 + slot_h, false);
-        dl:AddText({ x0 + 8, y0 + (slot_h - th) / 2 }, white, 'Extra');
-        -- Drag the "Extra" box to move the row. Saved when you let go.
-        imgui.SetCursorScreenPos({ x0, y0 });
-        imgui.InvisibleButton('xm_extra_drag', { label_w, slot_h });
-        if (imgui.IsItemActive()) then
-            if (extra_drag == nil) then extra_drag = { x = themes.extra_x, y = themes.extra_y }; end
-            local dx, dy = imgui.GetMouseDragDelta(0);
-            if (type(dx) == 'table') then dx, dy = dx.x or dx[1], dx.y or dx[2]; end
-            themes.extra_x = math.max(0, math.floor(extra_drag.x + (dx or 0)));
-            themes.extra_y = math.max(0, math.floor(extra_drag.y + (dy or 0)));
-        elseif (extra_drag ~= nil) then
-            extra_drag = nil;
-            themes.save();
-        end
-        if (imgui.IsItemHovered()) then imgui.SetTooltip('Drag to move the extra row'); end
-        for i = 1, 10 do
-            local sx = x0 + label_w + gap + (i - 1) * (slot_w + gap);
-            local m  = get_macro('extra', i);
-            local selected = active and i == sel_slot;
-            draw_box(dl, sx, y0, sx + slot_w, y0 + slot_h, selected, m and m.color or nil);
-            if (selected and m ~= nil and m.color ~= nil) then
-                dl:AddRect({ sx - 1, y0 - 1 }, { sx + slot_w + 1, y0 + slot_h + 1 }, rgba(255, 255, 255, 1.0), 3.0, ImDrawFlags_None, 2.0);
+        for r = 1, nrows do
+            local ry = y0 + (r - 1) * (lines * (slot_h + gap) + gap);
+            local current = (r == (xm.xrow or 1));
+            -- Label box: "Extra" (or "Extra 2"...). The first one also moves the rows.
+            draw_box(dl, x0, ry, x0 + label_w, ry + slot_h, current and nrows > 1);
+            dl:AddText({ x0 + 8, ry + (slot_h - th) / 2 }, (current or nrows == 1) and white or dim,
+                       nrows > 1 and ('Extra %d'):fmt(r) or 'Extra');
+            imgui.SetCursorScreenPos({ x0, ry });
+            imgui.PushID(('xm_extra_lbl_%d'):fmt(r));
+            if (r == 1) then
+                -- Drag the first label box to move the rows. Saved when you let go.
+                imgui.InvisibleButton('xm_extra_drag', { label_w, slot_h });
+                if (imgui.IsItemActive()) then
+                    if (extra_drag == nil) then extra_drag = { x = themes.extra_x, y = themes.extra_y }; end
+                    local dx, dy = imgui.GetMouseDragDelta(0);
+                    if (type(dx) == 'table') then dx, dy = dx.x or dx[1], dx.y or dx[2]; end
+                    themes.extra_x = math.max(0, math.floor(extra_drag.x + (dx or 0)));
+                    themes.extra_y = math.max(0, math.floor(extra_drag.y + (dy or 0)));
+                elseif (extra_drag ~= nil) then
+                    extra_drag = nil;
+                    themes.save();
+                end
+                if (imgui.IsItemHovered()) then imgui.SetTooltip('Drag to move the extra rows'); end
+            else
+                if (imgui.InvisibleButton('xm_extra_pick', { label_w, slot_h })) then xm.xrow = r; end
+                if (imgui.IsItemHovered()) then imgui.SetTooltip('Use this row for Ctrl+Alt+1-0'); end
             end
-            local can = (m == nil or not themes.grey_out or usable.macro(m));
-            if (not can) then
-                dl:AddRectFilled({ sx + 2, y0 + 2 }, { sx + slot_w - 2, y0 + slot_h - 2 }, rgba(20, 20, 20, 0.55), 3.0);
-            end
-            if (m ~= nil) then
-                dl:AddText({ sx + 7, y0 + 4 }, (active and can) and white or dim, fit(at.to_tags(m.name), slot_w - 14));
-            end
-            local h = 'C+A' .. KEYS[i];
-            local hw = imgui.CalcTextSize(h);
-            dl:AddText({ sx + slot_w - hw - 6, y0 + slot_h - th - 3 }, hint, h);
-            if (selected) then
-                local cx, cy = sx - 1, y0 + 10;
-                dl:AddTriangleFilled({ cx, cy }, { cx, cy + 12 }, { cx + 8, cy + 6 }, rgba(255, 255, 255, 1.0));
-            end
-            imgui.SetCursorScreenPos({ sx, y0 });
-            imgui.PushID(('xm_extra_%d'):fmt(i));
-            if (imgui.InvisibleButton('slot', { slot_w, slot_h }) and m ~= nil) then fire('extra', i); end
             imgui.PopID();
+
+            for i = 1, 10 do
+                local line = math.floor((i - 1) / cols);
+                local col  = (i - 1) % cols;
+                local sx = x0 + label_w + gap + col * (slot_w + gap);
+                local sy = ry + line * (slot_h + gap);
+                local m  = get_macro('extra', i, r);
+                local selected = active and current and i == sel_slot;
+                draw_box(dl, sx, sy, sx + slot_w, sy + slot_h, selected, m and m.color or nil);
+                if (selected and m ~= nil and m.color ~= nil) then
+                    dl:AddRect({ sx - 1, sy - 1 }, { sx + slot_w + 1, sy + slot_h + 1 }, rgba(255, 255, 255, 1.0), 3.0, ImDrawFlags_None, 2.0);
+                end
+                local can = (m == nil or not themes.grey_out or usable.macro(m));
+                if (not can) then
+                    dl:AddRectFilled({ sx + 2, sy + 2 }, { sx + slot_w - 2, sy + slot_h - 2 }, rgba(20, 20, 20, 0.55), 3.0);
+                end
+                if (m ~= nil) then
+                    dl:AddText({ sx + 7, sy + 4 }, (active and can and current) and white or dim, fit(at.to_tags(m.name), slot_w - 14));
+                end
+                if (current) then
+                    local h = 'C+A' .. KEYS[i];
+                    local hw = imgui.CalcTextSize(h);
+                    dl:AddText({ sx + slot_w - hw - 6, sy + slot_h - th - 3 }, hint, h);
+                end
+                if (selected) then
+                    local cx, cy = sx - 1, sy + 10;
+                    dl:AddTriangleFilled({ cx, cy }, { cx, cy + 12 }, { cx + 8, cy + 6 }, rgba(255, 255, 255, 1.0));
+                end
+                imgui.SetCursorScreenPos({ sx, sy });
+                imgui.PushID(('xm_extra_%d_%d'):fmt(r, i));
+                if (imgui.InvisibleButton('slot', { slot_w, slot_h }) and m ~= nil) then
+                    xm.xrow = r;
+                    fire('extra', i);
+                end
+                imgui.PopID();
+            end
         end
         imgui.SetCursorScreenPos({ x0, y0 });
-        imgui.Dummy({ total_w, slot_h });
+        imgui.Dummy({ total_w, total_h });
     end
     imgui.End();
 end
@@ -1739,10 +1796,10 @@ local function share_what(kind)
     local sel = editor.selection();
     if (sel == nil) then
         local row = (palette.open and palette.row) or 'ctrl';
-        sel = { data = xm.data, book = xm.book, set = xm.set, row = row, slot = xm.last[row] or 1 };
+        sel = { data = xm.data, book = xm.book, set = xm.set, row = row, slot = xm.last[row] or 1, xrow = xm.xrow };
     end
     if (sel.data == nil) then return nil, nil, 'no macros loaded'; end
-    local what = { kind = kind, book = sel.book, set = sel.set, row = sel.row, slot = sel.slot };
+    local what = { kind = kind, book = sel.book, set = sel.set, row = sel.row, slot = sel.slot, xrow = sel.xrow };
     if (sel.row == 'extra' and kind ~= 'macro') then return nil, nil, 'the extra row can only be shared one macro at a time'; end
     return sel.data, what, nil;
 end
@@ -2119,7 +2176,7 @@ end
 -- character's macros are saved, their books, sets, job links and extra row
 -- are copied to every other character's file. Each character keeps its own
 -- settings (chat delay, auto waits, reply, markers...).
-local SYNC_KEYS = { 'books', 'book_order', 'jobs', 'extra', 'game_books', 'default_book' };
+local SYNC_KEYS = { 'books', 'book_order', 'jobs', 'extra', 'extra_rows', 'game_books', 'default_book' };
 local syncing = false;
 
 -- A separate copy of the macro parts of data (via the file format, so
@@ -2440,6 +2497,9 @@ ashita.events.register('command', 'xmacro_command', function (e)
         local row  = args[3]:lower();
         local slot = tonumber(args[4]);
         if ((row == 'ctrl' or row == 'alt' or row == 'extra') and slot ~= nil) then
+            -- /xm run extra <slot> [extra row]
+            local xr = tonumber(args[5]);
+            if (row == 'extra' and xr ~= nil and xr >= 1 and xr <= 4) then xm.xrow = xr; end
             run_macro(row, slot);
         end
         return;

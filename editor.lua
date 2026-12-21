@@ -41,6 +41,7 @@ local ed = {
     extra_always = { true },
     clam_x    = { true },
     grey_out  = { true },
+    xpage     = 1,         -- extra row being edited (1-4)
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
     pad_del   = nil,       -- time Back was first pressed (delete confirm)
@@ -93,14 +94,37 @@ local function move_book(delta)
     end
 end
 
-local function slot_table(create)
-    if (ed.row == 'extra') then
-        local d = D();
+-- Extra row r of data (1 = data.extra, 2+ = data.extra_rows[r]).
+local function xrow_tbl(d, r, create)
+    if (d == nil) then return nil; end
+    r = r or 1;
+    if (r <= 1) then
         if (type(d.extra) ~= 'table') then
             if (not create) then return nil; end
             d.extra = {};
         end
         return d.extra;
+    end
+    if (type(d.extra_rows) ~= 'table') then
+        if (not create) then return nil; end
+        d.extra_rows = {};
+    end
+    if (type(d.extra_rows[r]) ~= 'table') then
+        if (not create) then return nil; end
+        d.extra_rows[r] = {};
+    end
+    return d.extra_rows[r];
+end
+
+local function xrows()
+    local th = ctx.themes or {};
+    return th.extra_rows or 1, th.extra_cols or 10;
+end
+
+local function slot_table(create)
+    if (ed.row == 'extra') then
+        if (ed.xpage > xrows()) then ed.xpage = 1; end
+        return xrow_tbl(D(), ed.xpage, create);
     end
     local books = D().books;
     if (ed.book == nil or books[ed.book] == nil) then return nil; end
@@ -144,7 +168,7 @@ local function mark_dirty()
     if (D() == nil or (ed.book == nil and ed.row ~= 'extra')) then return; end
     ed.dirty = { at = os.clock(), data = D(), view = ed.view,
                  color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil,
-                 book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
+                 book = ed.book, set = ed.set, row = ed.row, slot = ed.slot, xpage = ed.xpage };
 end
 
 local function flush(warn)
@@ -158,11 +182,11 @@ local function flush(warn)
         ctx.err(('Not a known auto-translate phrase: {%s}. It was saved as plain text. Type /xm at, then Tab to pick the phrase, to teach it.'):format(table.concat(unknown, '}, {')));
     end
     if (d.row == 'extra') then
-        d.data.extra = type(d.data.extra) == 'table' and d.data.extra or {};
+        local xt = xrow_tbl(d.data, d.xpage, true);
         if (#lines == 0 and name == '') then
-            d.data.extra[d.slot] = nil;
+            xt[d.slot] = nil;
         else
-            d.data.extra[d.slot] = { name = name, lines = lines, color = d.color };
+            xt[d.slot] = { name = name, lines = lines, color = d.color };
         end
         if (d.view == nil) then ctx.save(); else ctx.save_char(d.view, d.data); end
         return;
@@ -305,7 +329,7 @@ end
 function editor.selection()
     if (not ed.open[1] or D() == nil) then return nil; end
     flush(false);   -- include what was just typed
-    return { data = D(), book = ed.book, set = ed.set, row = ed.row, slot = ed.slot };
+    return { data = D(), book = ed.book, set = ed.set, row = ed.row, slot = ed.slot, xrow = ed.xpage };
 end
 
 -- Sync wrote this character's macros. data: their new data if the editor
@@ -367,7 +391,7 @@ end
 local ACT = { 'Run', 'Copy', 'Paste' };
 
 local function cursor_to_selected()
-    ed.cur.sec, ed.cur.set, ed.cur.slot = 'grid', ed.set, ed.slot;
+    ed.cur.sec, ed.cur.set, ed.cur.slot = 'grid', (ed.row == 'extra') and ed.xpage or ed.set, ed.slot;
 end
 
 local function is_cur(sec, i)
@@ -393,10 +417,28 @@ local function pad_move(dir)
     local max  = ctx.max_sets();
     local cur  = ed.cur;
     if (cur.sec == 'grid' and ed.row == 'extra') then
-        cur.set = ed.set;
+        -- cur.set is the extra row here.
+        local nx, xc = xrows();
+        if (cur.set == nil or cur.set > nx) then cur.set = ed.xpage; end
         if (dir == 'Left') then cur.slot = (cur.slot + 8) % 10 + 1;
         elseif (dir == 'Right') then cur.slot = cur.slot % 10 + 1;
-        elseif (dir == 'Down') then cur.sec, cur.i = 'del', 1;
+        elseif (dir == 'Down') then
+            if (cur.slot + xc <= 10) then
+                cur.slot = cur.slot + xc;
+            elseif (cur.set < nx) then
+                cur.set  = cur.set + 1;
+                cur.slot = (cur.slot - 1) % xc + 1;
+            else
+                cur.sec, cur.i = 'del', 1;
+            end
+        elseif (dir == 'Up') then
+            if (cur.slot - xc >= 1) then
+                cur.slot = cur.slot - xc;
+            elseif (cur.set > 1) then
+                cur.set = cur.set - 1;
+                local col = (cur.slot - 1) % xc;
+                cur.slot = math.min(math.floor(9 / xc) * xc + col + 1, 10);
+            end
         end
     elseif (cur.sec == 'grid') then
         local base = page_of(cur.set);
@@ -441,7 +483,8 @@ end
 local function pad_press()
     local cur = ed.cur;
     if (cur.sec == 'grid') then
-        ed.set, ed.slot = cur.set, cur.slot;
+        if (ed.row == 'extra') then ed.xpage, ed.slot = cur.set, cur.slot;
+        else ed.set, ed.slot = cur.set, cur.slot; end
         ed.confirm_all = false;
         reload_slot();
     elseif (cur.sec == 'del') then
@@ -527,6 +570,11 @@ function editor.pad(name)
         else ed.row = (name == 'LB') and 'ctrl' or 'alt'; end
         ed.confirm_all = false;
         reload_slot();
+    elseif ((name == 'X' or name == 'Y') and ed.row == 'extra') then
+        local nx = xrows();
+        ed.xpage = (ed.xpage - 1 + (name == 'X' and -1 or 1)) % nx + 1;
+        reload_slot();
+        cursor_to_selected();
     elseif (name == 'X' or name == 'Y') then
         pad_page(name == 'X' and -1 or 1);
     elseif (name == 'Back') then
@@ -877,6 +925,18 @@ function editor.draw()
             imgui.SetNextItemWidth(110);
             local s_buf = { per };
             if (imgui.InputInt('Sets shown##xm_sets', s_buf)) then th.set_layout(nil, s_buf[1]); end
+            if (th.extra_on) then
+                -- Extra rows: how many, and macros per line (like the Ctrl/Alt layout).
+                imgui.Text('Extra rows:');
+                imgui.SameLine();
+                local xr_buf = { th.extra_rows or 1 };
+                imgui.SetNextItemWidth(95);
+                if (imgui.InputInt('Rows (1-4)##xm_xrows', xr_buf)) then th.set_extra_layout(xr_buf[1], nil); end
+                imgui.SameLine();
+                local xc_buf = { th.extra_cols or 10 };
+                imgui.SetNextItemWidth(95);
+                if (imgui.InputInt('Macros per row (1-10)##xm_xcols', xc_buf)) then th.set_extra_layout(nil, xc_buf[1]); end
+            end
             imgui.SameLine();
             imgui.TextDisabled('(1-10 per row, 1-4 sets)');
             cols, per = th.cols or 10, th.sets_shown or 2;
@@ -914,21 +974,24 @@ function editor.draw()
             local book = D().books[ed.book];
             local extra = (ed.row == 'extra');
             local bar_prefix = extra and 'C+A' or (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
-            for r = 1, extra and 1 or per do
-                local set_no = extra and ed.set or (base + r - 1);
-                if (set_no > ctx.max_sets()) then break; end
+            local nx, xc = xrows();
+            if (extra and ed.xpage > nx) then ed.xpage = 1; end
+            local gcols = extra and xc or cols;
+            for r = 1, extra and nx or per do
+                local set_no = extra and r or (base + r - 1);
+                if (not extra and set_no > ctx.max_sets()) then break; end
                 local t;
-                if (extra) then t = D().extra;
+                if (extra) then t = xrow_tbl(D(), r, false);
                 else t = book and book[set_no] and book[set_no][ed.row] or nil; end
                 for i = 1, 10 do
-                    if ((i - 1) % cols == 0) then
+                    if ((i - 1) % gcols == 0) then
                         -- Start of a row: the set's label, or blank space to line up.
-                        imgui.Text((i == 1) and (extra and 'Extra ' or ('Set %2d'):format(set_no)) or '      ');
+                        imgui.Text((i == 1) and (extra and ('Extra %d'):format(r) or ('Set %2d'):format(set_no)) or '       ');
                     end
                     imgui.SameLine();
                     local m = t and ctx.normalize(t[i]) or nil;
                     local label = m and (m.name ~= '' and ctx.at.to_tags(m.name) or '(no name)') or '';
-                    local sel = (set_no == ed.set and i == ed.slot);
+                    local sel = (set_no == (extra and ed.xpage or ed.set) and i == ed.slot);
                     local here = editor.wants_pad() and ed.cur.sec == 'grid' and ed.cur.set == set_no and ed.cur.slot == i;
                     if (here) then
                         imgui.PushStyleColor(ImGuiCol_Button, CUR);
@@ -950,7 +1013,7 @@ function editor.draw()
                     local pushed = here or sel or (m ~= nil and m.color ~= nil);
                     imgui.PushID(('xm_edit_%d_%d'):format(r, i));
                     if (imgui.Button(('%s\n%s%s'):format(label, bar_prefix, KEYS[i]), { 82, 40 })) then
-                        ed.set  = set_no;
+                        if (extra) then ed.xpage = set_no; else ed.set = set_no; end
                         ed.slot = i;
                         ed.confirm_all = false;
                         reload_slot();
@@ -961,7 +1024,7 @@ function editor.draw()
                 end
             end
             -- Delete buttons for the macros, right under the slots.
-            if (pad_btn(extra and ('Delete selected macro (Extra %s)'):format(KEYS[ed.slot])
+            if (pad_btn(extra and ('Delete selected macro (Extra %d, %s)'):format(ed.xpage, KEYS[ed.slot])
                             or ('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]), 'del', 1)) then clear_slot(); end
             if (extra) then
                 -- no sets to delete on the extra row

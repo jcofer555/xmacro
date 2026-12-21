@@ -89,6 +89,8 @@ themes.extra_on     = false;  -- the extra row of 10 special macros
 themes.extra_always = true;   -- show the extra row all the time (else only when opened)
 themes.grey_out     = true;   -- grey out macros that can't be used right now
 themes.sync         = false;  -- keep every character's macros the same
+themes.extra_rows   = 1;      -- how many extra rows (1-4)
+themes.extra_cols   = 10;     -- extra macros per line (1-10)
 themes.clam_x       = true;   -- Y three times quickly targets the Clamming Point
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
@@ -131,6 +133,10 @@ function themes.load()
         if (line == 'clamx=0') then themes.clam_x = false; end
         if (line == 'greyout=0') then themes.grey_out = false; end
         if (line == 'sync=1') then themes.sync = true; end
+        local xr = line:match('^extrarows=(%d+)$');
+        if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(4, tonumber(xr))); end
+        local xc = line:match('^extracols=(%d+)$');
+        if (xc ~= nil) then themes.extra_cols = math.max(1, math.min(10, tonumber(xc))); end
     end
     f:close();
 end
@@ -149,6 +155,8 @@ function themes.save()
     if (not themes.clam_x) then f:write('clamx=0\n'); end
     if (not themes.grey_out) then f:write('greyout=0\n'); end
     if (themes.sync) then f:write('sync=1\n'); end
+    if (themes.extra_rows ~= 1) then f:write(('extrarows=%d\n'):format(themes.extra_rows)); end
+    if (themes.extra_cols ~= 10) then f:write(('extracols=%d\n'):format(themes.extra_cols)); end
     f:close();
 end
 
@@ -180,6 +188,13 @@ function themes.set(name)
     themes.current = n;
     themes.save();
     return n;
+end
+
+-- Extra rows: how many rows (1-4) and macros per line (1-10). Saved.
+function themes.set_extra_layout(rows, cols)
+    if (rows ~= nil) then themes.extra_rows = math.max(1, math.min(4, math.floor(rows))); end
+    if (cols ~= nil) then themes.extra_cols = math.max(1, math.min(10, math.floor(cols))); end
+    themes.save();
 end
 
 -- Sets the layout: macros per row (1-10) and sets shown (1-4). Saved.
