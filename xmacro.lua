@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '6.7';
+addon.version = '6.8';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -713,6 +713,13 @@ local DIK_LEFT   = 0xCB;
 local DIK_RIGHT  = 0xCD;
 local NAV_KEYS   = { DIK_ESCAPE, DIK_RETURN, DIK_NUMPADENTER, DIK_UP, DIK_DOWN, DIK_LEFT, DIK_RIGHT };
 
+-- Which imgui window has the keyboard. Another addon's window (Info
+-- Manager's /info, for one) gets keys first, so xmacro's Ctrl+R reply
+-- keeps out of the way while it's focused.
+-- ours: one of xmacro's windows was focused last frame.
+-- other: some window is focused and it isn't one of xmacro's.
+local ui_focus = { ours = false, other = false };
+
 local palette = {
     open     = false,  -- sticky palette showing
     row      = 'ctrl', -- 'ctrl' or 'alt'
@@ -976,6 +983,7 @@ local function draw_overlay()
                           ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoMove);
     if (not editor.is_open()) then pcall(themes.keep_on_top); end
     if (imgui.Begin('xmacro_bar', xm.overlay, flags)) then
+        if (imgui.IsWindowFocused()) then ui_focus.ours = true; end
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
         local t     = themes.get();
@@ -1081,6 +1089,7 @@ local function draw_extra()
                           ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoMove);
     if (not editor.is_open()) then pcall(themes.keep_on_top); end
     if (imgui.Begin('xmacro_extra', xm.overlay, flags)) then
+        if (imgui.IsWindowFocused()) then ui_focus.ours = true; end
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
         local t     = themes.get();
@@ -1237,6 +1246,26 @@ local function input_is_open()
     return ok and v ~= nil and v ~= false and v ~= 0;
 end
 
+-- Run at the start of each frame, before xmacro draws its windows.
+local function focus_tick()
+    local okf, any = pcall(imgui.IsWindowFocused, ImGuiFocusedFlags_AnyWindow or 4);
+    local oke, ed_f = pcall(editor.is_focused);
+    local mine = ui_focus.ours or (oke and ed_f == true);
+    ui_focus.other = okf and any == true and not mine;
+    ui_focus.ours = false;
+end
+
+-- Another addon's window has the keyboard, or an imgui text box is active.
+local function other_ui_has_keys()
+    if (ui_focus.other) then return true; end
+    local ok, io_ = pcall(imgui.GetIO);
+    if (ok and io_ ~= nil) then
+        local ok2, w = pcall(function () return io_.WantTextInput; end);
+        if (ok2 and w == true) then return true; end
+    end
+    return false;
+end
+
 -- Called from key_data for the R key (before the typing check).
 local function reply_key(e)
     if (e.key ~= DIK_R) then return; end
@@ -1245,6 +1274,7 @@ local function reply_key(e)
     reply.r_down = true;
     if (xm.data == nil or xm.data.reply_last == false or #tells == 0) then return; end
     if (not key_down(VK_CONTROL) or key_down(VK_MENU) or key_down(VK_SHIFT)) then return; end
+    if (other_ui_has_keys()) then reply.pending = nil; return; end   -- e.g. Info Manager's window is focused
     local cur = tells[reply.idx];
     local open = input_is_open();
     if (open and cur ~= nil and input_text():lower():find('/tell ' .. cur:lower(), 1, true) == 1) then
@@ -1261,8 +1291,13 @@ local function reply_tick()
     if (p == nil) then return; end
     if (os.clock() > p.till) then reply.pending = nil; return; end
     if (not input_is_open()) then return; end
+    if (other_ui_has_keys()) then reply.pending = nil; return; end
+    -- Only fix up a tell line the game itself opened with Ctrl+R; never
+    -- write into the chat line otherwise.
+    local cur = input_text();
+    if (type(cur) ~= 'string' or not cur:lower():find('^/t%a*%s')) then return; end
     local want = '/tell ' .. p.name .. ' ';
-    if (input_text() ~= want) then
+    if (cur ~= want) then
         pcall(function () AshitaCore:GetChatManager():SetInputText(want); end);
     end
     p.n = p.n + 1;
@@ -2200,6 +2235,7 @@ ashita.events.register('unload', 'xmacro_unload', function ()
 end);
 
 ashita.events.register('d3d_present', 'xmacro_present', function ()
+    pcall(focus_tick);
     poll_player();
     process_queue();
     pad_repeat_tick();

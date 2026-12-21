@@ -290,6 +290,8 @@ function editor.preview_on()
     return ed.open[1] == true and ed.preview_bar == true;
 end
 
+function editor.is_focused() return ed.focused == true; end
+
 function editor.is_open()
     return ed.open[1];
 end
