@@ -287,6 +287,41 @@ function usable.worn(name)
     return t ~= nil and t.equipped == true;
 end
 
+-- Status effects by name. The common ones are fixed; others are looked up
+-- in the game's own list of names once.
+local BUFF_IDS = { sneak = 71, invisible = 69, reraise = 113 };
+local buff_names = nil;
+local function buff_id(name)
+    local low = name:lower();
+    if (BUFF_IDS[low] ~= nil) then return BUFF_IDS[low]; end
+    if (buff_names == nil) then
+        buff_names = {};
+        pcall(function ()
+            for i = 0, 1023 do
+                local n = res():GetString('buffs.names', i);
+                if (n ~= nil and n ~= '' and buff_names[n:lower()] == nil) then buff_names[n:lower()] = i; end
+            end
+        end);
+    end
+    return buff_names[low];
+end
+
+-- Is this status effect on you right now (Sneak, Invisible, Reraise...)?
+function usable.has_buff(name)
+    if (name == nil or name == '') then return false; end
+    local id = buff_id(name);
+    if (id == nil) then return false; end
+    local ok, r = pcall(function ()
+        local buffs = mm():GetPlayer():GetBuffs();
+        if (buffs == nil) then return false; end
+        for _, b in pairs(buffs) do
+            if (b == id) then return true; end
+        end
+        return false;
+    end);
+    return ok and r == true;
+end
+
 -- Your main job's short name (WHM, PLD...), or nil.
 function usable.main_job()
     local ok, s = pcall(function ()
@@ -338,13 +373,13 @@ end
 
 -- Picks the lines that run, following
 --   /xm if [not]have|[not]ready|[not]worn <item>, /xm if [not]cast <spell>,
---   /xm if [not]job PLD (or several: job RDM WHM),
+--   /xm if [not]job PLD (or several: job RDM WHM), /xm if [not]buff Sneak,
 --   /xm elseif <same conditions>, /xm else, /xm end.
 function usable.select(lines, has, ready, cast, job)
     has = has or usable.has_item;
     ready = ready or usable.ready;
     cast = cast or usable.can_cast;
-    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn };
+    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff };
     local out, stack = {}, {};
     -- "not have" / "nothave", "ready", "cast" ... -> true/false, or nil if it isn't a condition.
     local function cond(text)
@@ -413,7 +448,11 @@ function usable.macro(m)
     local c = macro_cache[key];
     if (c ~= nil and now() - c.at < 0.25) then return c.ok; end
     local any_checked, any_ok = false, false;
-    for _, l in ipairs(usable.select(m.lines)) do
+    local picked = usable.select(m.lines);
+    -- Conditions picked nothing (Sneak is already on, no food for this
+    -- job...): the macro would do nothing, so grey it out.
+    if (#picked == 0 and #m.lines > 0) then any_checked = true; end
+    for _, l in ipairs(picked) do
         if (type(l) == 'string') then
             local r = usable.line((l:gsub('^%s+', '')));
             if (r ~= nil) then

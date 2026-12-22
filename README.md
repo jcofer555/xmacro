@@ -126,7 +126,7 @@ A macro on the bar is greyed out when none of its action lines can be used right
 - `/ma` (and `/nin`, `/song`): you know the spell, your job and level can cast it, you have the MP, and the recast is ready.
 - `/ws`: you have 100% TP.
 
-Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked lines is always active. Turn this off with **Grey out unusable macros** in `/xmacro`.
+Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked lines is always active. A macro whose `/xm if` lines pick nothing (Sneak already on, no food set up for your job) is greyed out too. Turn this off with **Grey out unusable macros** in `/xmacro`.
 
 ## Leaving out lines that can't be used
 
@@ -167,6 +167,7 @@ The first condition that's true picks its lines; `/xm else` is used when none ar
 - `/xm if ready "Item"` / `/xm if notready "Item"`: you carry it and, for gear, its recast is over (the wait after equipping doesn't count). So with the mittens on their 2-hour recast, the macro above uses Prism Powder instead.
 - `/xm if cast "Spell"` / `/xm if notcast "Spell"`: you can cast it now (you know it, your main or support job is high enough, you have the MP, its recast is over, and for ninjutsu you have the tool, e.g. Shinobi-Tabi for Tonko).
 - `/xm if worn "Item"` / `/xm if notworn "Item"`: you're wearing it right now.
+- `/xm if buff "Sneak"` / `/xm if notbuff "Sneak"`: that status effect is on you right now (Sneak, Invisible, Reraise, or any other by its in-game name). Wrap a whole macro in `/xm if notbuff "Sneak"` ... `/xm end` and it does nothing while Sneak is up.
 - `/xm if job PLD` / `/xm if notjob PLD`: your main job is PLD. Several jobs work too: `/xm if job RDM WHM`.
 - `/xm elseif <condition>` tries another condition when the ones before it were false.
 
