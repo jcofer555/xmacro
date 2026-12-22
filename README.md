@@ -31,6 +31,7 @@ These are mockups drawn to match xmacro's layout (v8.2), not in-game captures.
 - Greys out macros you can't use right now, and leaves out single lines that can't work (missing item, spell you don't know, gear already worn).
 - `/xm if` conditions: have, ready, cast, worn, buff, pet, ja, canequip, job, each with a `not` form, so one macro can try several options in order.
 - Knows Ready charges (3 charges, 45s each) and moves that cost 2 or 3.
+- A recast countdown in a small circle on macros that are waiting (corner, size and colour can be changed).
 - `/xm waitbuff` (for example Invisible waits for Sneak), `/xm use` (gear as soon as its delay is over).
 - Skillchain and magic burst markers, themes, layouts, window snapping, auto-translate, sharing, import/export with the game's own macros, and keeping every character's macros the same.
 
@@ -164,6 +165,12 @@ A macro on the bar is greyed out when none of its action lines can be used right
 
 Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked lines is always active. A macro whose `/xm if` lines pick nothing (Sneak already on, no food set up for your job) is greyed out too. Turn this off with **Grey out unusable macros** in `/xmacro`.
 
+## Recast countdown
+
+A macro that is waiting for a recast shows how long is left in a small circle on its box: seconds up to 99, then minutes (`3m`), then hours (`1h`). It counts spells, job abilities, pet commands, Ready charges (a 2-charge move counts down to when you'll have 2 charges) and gear such as Warp Cudgel. It only shows on a macro that can't be used right now, so a macro with another option that works (Warp spell on recast but the Cudgel ready) shows no number. For tiered macros it also looks at the `/xm if ja/pet/cast/ready` lines, so the Biscuit macro counts down Reward.
+
+Set it up in `/xmacro` next to **Grey out unusable macros**: **Recast countdown** turns it on or off, **Where** picks the corner (top left, top right, bottom left, bottom right or centre), **Size** is small, medium or large, and **Circle colour** sets the colour (the number turns dark or white to stay readable). The same settings are in `/xm recast`. They are saved in `settings.txt` for every character.
+
 ## Leaving out lines that can't be used
 
 Just before each line of a macro is sent, xmacro checks it and leaves it out if it can't work right now:
@@ -296,6 +303,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
 | `/xm charges ["Move"]` | Show Ready's timer, charges left, and what a move needs |
+| `/xm recast [on\|off]` / `/xm recast pos tl\|tr\|bl\|br\|c` / `/xm recast size 1-3` | Recast countdown circles on macros: on/off, which corner, how big |
 | `/xm skip [on\|off]` | Leave out macro lines whose spell, ability or item can't be used right now (on by default) |
 | `/xm reply [on\|off]` | Ctrl+R starts at the last person who sent you a tell (on by default) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws, equip) |

@@ -91,6 +91,12 @@ themes.grey_out     = true;   -- grey out macros that can't be used right now
 themes.sync         = false;  -- keep every character's macros the same
 themes.extra_rows   = 1;      -- how many extra rows (1-4)
 themes.extra_cols   = 10;     -- extra macros per line (1-10)
+themes.recast       = true;   -- recast countdown circle on macros that are waiting
+themes.recast_pos   = 'bl';   -- tl, tr, bl, br or c (corner of the box, or centre)
+themes.recast_size  = 2;      -- 1 small, 2 medium, 3 large
+themes.recast_color = { 1.0, 0.55, 0.1 };   -- circle colour (0-1)
+themes.RECAST_POS   = { 'tl', 'tr', 'bl', 'br', 'c' };
+themes.RECAST_POS_NAMES = { tl = 'Top left', tr = 'Top right', bl = 'Bottom left', br = 'Bottom right', c = 'Centre' };
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()
@@ -131,6 +137,13 @@ function themes.load()
         if (line == 'extraalways=0') then themes.extra_always = false; end
         if (line == 'greyout=0') then themes.grey_out = false; end
         if (line == 'sync=1') then themes.sync = true; end
+        if (line == 'recast=0') then themes.recast = false; end
+        local rp = line:match('^recastpos=(%a+)$');
+        if (rp ~= nil and themes.RECAST_POS_NAMES[rp] ~= nil) then themes.recast_pos = rp; end
+        local rs = tonumber(line:match('^recastsize=(%d)$') or '');
+        if (rs ~= nil and rs >= 1 and rs <= 3) then themes.recast_size = rs; end
+        local rr, rg, rb = line:match('^recastcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
+        if (rr ~= nil) then themes.recast_color = { tonumber(rr), tonumber(rg), tonumber(rb) }; end
         local xr = line:match('^extrarows=(%d+)$');
         if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(4, tonumber(xr))); end
         local xc = line:match('^extracols=(%d+)$');
@@ -152,6 +165,9 @@ function themes.save()
     if (not themes.extra_always) then f:write('extraalways=0\n'); end
     if (not themes.grey_out) then f:write('greyout=0\n'); end
     if (themes.sync) then f:write('sync=1\n'); end
+    if (not themes.recast) then f:write('recast=0\n'); end
+    f:write(('recastpos=%s\nrecastsize=%d\n'):format(themes.recast_pos, themes.recast_size));
+    f:write(('recastcolor=%.3f,%.3f,%.3f\n'):format(themes.recast_color[1], themes.recast_color[2], themes.recast_color[3]));
     if (themes.extra_rows ~= 1) then f:write(('extrarows=%d\n'):format(themes.extra_rows)); end
     if (themes.extra_cols ~= 10) then f:write(('extracols=%d\n'):format(themes.extra_cols)); end
     f:close();

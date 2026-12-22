@@ -42,6 +42,8 @@ local ed = {
     extra_on  = { false },
     extra_always = { true },
     grey_out  = { true },
+    recast    = { true },
+    recast_col = { 1.0, 0.55, 0.1 },
     xpage     = 1,         -- extra row being edited (1-4)
     pad_on    = { true },  -- use the controller in the editor
     focused   = false,     -- the editor window has focus this frame
@@ -726,6 +728,48 @@ function editor.draw()
         end
         if (imgui.IsItemHovered()) then
             imgui.SetTooltip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
+        end
+        -- Recast countdown: a number in a circle on macros waiting for a recast.
+        ed.recast[1] = (th.recast == true);
+        if (imgui.Checkbox('Recast countdown##xm_recast', ed.recast)) then
+            th.recast = ed.recast[1];
+            th.save();
+        end
+        if (imgui.IsItemHovered()) then
+            imgui.SetTooltip('Shows how long until a macro can be used again, in a small circle on its box\n(seconds, then minutes like "3m"). Only on macros that are waiting for a spell,\nability, Ready charge or gear recast.');
+        end
+        if (th.recast) then
+            imgui.SameLine();
+            imgui.SetNextItemWidth(120);
+            if (begin_combo('Where##xm_recast_pos', th.RECAST_POS_NAMES[th.recast_pos] or th.recast_pos)) then
+                for _, p in ipairs(th.RECAST_POS) do
+                    if (imgui.Selectable(th.RECAST_POS_NAMES[p] .. '##xm_rp_' .. p, th.recast_pos == p)) then
+                        th.recast_pos = p;
+                        th.save();
+                    end
+                end
+                imgui.EndCombo();
+            end
+            imgui.SameLine();
+            local SIZES = { 'Small', 'Medium', 'Large' };
+            imgui.SetNextItemWidth(90);
+            if (begin_combo('Size##xm_recast_size', SIZES[th.recast_size] or 'Medium')) then
+                for i, n in ipairs(SIZES) do
+                    if (imgui.Selectable(n .. '##xm_rs_' .. i, th.recast_size == i)) then
+                        th.recast_size = i;
+                        th.save();
+                    end
+                end
+                imgui.EndCombo();
+            end
+            imgui.SameLine();
+            local rc = th.recast_color;
+            ed.recast_col[1], ed.recast_col[2], ed.recast_col[3] = rc[1], rc[2], rc[3];
+            imgui.SetNextItemWidth(200);
+            if (imgui.ColorEdit3('Circle colour##xm_recast_col', ed.recast_col)) then
+                th.recast_color = { ed.recast_col[1], ed.recast_col[2], ed.recast_col[3] };
+                ed.sel_dirty = os.clock();
+            end
         end
         -- Keep every character's macros the same.
         local sync_box = { th.sync == true or ed.sync_confirm == true };

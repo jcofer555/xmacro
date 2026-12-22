@@ -602,6 +602,98 @@ function usable.select(lines, has, ready, cast, job)
     return out;
 end
 
+-- Seconds until an ability's timer lets it be used (0 = ready now). For
+-- charged timers (Ready), until there are enough charges for this move.
+local function ability_wait(ab, name)
+    local rc = mm():GetRecast();
+    local charged = CHARGED[ab.RecastTimerId];
+    for i = 0, 31 do
+        if (rc:GetAbilityTimerId(i) == ab.RecastTimerId and (ab.RecastTimerId ~= 0 or i == 0)) then
+            local t = rc:GetAbilityTimer(i) or 0;
+            if (t <= 0) then return 0; end
+            if (charged == nil) then return t / 60; end
+            local full = 60 * (charged.secs + timer_mod(rc, i));
+            if (full <= 0) then return 0; end
+            local per  = full / charged.charges;
+            local need = charge_cost(ab, charged, name);
+            -- Enough charges once the timer is down to full - need * per.
+            return math.max(0, t - (full - need * per)) / 60;
+        end
+    end
+    return 0;
+end
+
+-- Seconds until this line's spell, ability, pet command or gear is off
+-- recast, or nil when it has no timer (or you can't use it at all).
+function usable.line_wait(line)
+    local cmd, rest = line:match('^(/%S+)%s+(.+)$');
+    if (cmd == nil) then return nil; end
+    cmd = cmd:lower();
+    local ok, r = pcall(function ()
+        if (cmd == '/xm' or cmd == '/xmacro') then
+            -- "/xm use X", and the conditions "/xm if|elseif ja|pet|cast|ready X":
+            -- the thing they wait for.
+            local u = rest:match('^[uU][sS][eE]%s+(.+)$');
+            if (u ~= nil) then cmd, rest = '/item', u;
+            else
+                local low = rest:lower();
+                local kind = low:match('^if%s+(%a+)%s') or low:match('^elseif%s+(%a+)%s');
+                local map = { ja = '/ja', pet = '/pet', cast = '/ma', ready = '/item' };
+                if (kind == nil or map[kind] == nil) then return nil; end
+                cmd, rest = map[kind], rest:match('^%S+%s+%S+%s+(.+)$');
+            end
+        end
+        local name = action_name(rest or '');
+        if (name == nil) then return nil; end
+        if (cmd == '/item' or cmd == '/i') then
+            if (not usable.has_item(name)) then return nil; end
+            local t = usable.item_timer(name);
+            return t and t.use_left or nil;
+        elseif (cmd == '/ja' or cmd == '/jobability') then
+            local ab = res():GetAbilityByName(name, 0);
+            if (ab == nil or not mm():GetPlayer():HasAbility(ab.Id)) then return nil; end
+            return ability_wait(ab, name);
+        elseif (cmd == '/pet') then
+            local ab = res():GetAbilityByName(name, 0);
+            if (ab == nil or not has_pet()) then return nil; end
+            return ability_wait(ab, name);
+        elseif (SPELL_CMDS[cmd]) then
+            local sp = res():GetSpellByName(name, 0);
+            if (sp == nil or not mm():GetPlayer():HasSpell(sp.Index)) then return nil; end
+            return (mm():GetRecast():GetSpellTimer(sp.Index) or 0) / 60;
+        end
+        return nil;
+    end);
+    if (not ok) then return nil; end
+    return r;
+end
+
+-- Seconds until a macro that can't be used now becomes usable because a
+-- recast ends: the soonest timer among its lines. nil when the macro can be
+-- used now, or nothing in it is waiting on a timer. Cached briefly.
+local wait_cache, wait_size = {}, 0;
+function usable.macro_wait(m)
+    if (m == nil or type(m.lines) ~= 'table' or #m.lines == 0) then return nil; end
+    local key = table.concat(m.lines, '\n');
+    local c = wait_cache[key];
+    if (c ~= nil and now() - c.at < 0.2) then return c.w; end
+    local best = nil;
+    if (not usable.macro(m)) then
+        for _, l in ipairs(m.lines) do
+            if (type(l) == 'string') then
+                local w = usable.line_wait((l:gsub('^%s+', '')));
+                if (w ~= nil and w > 0 and (best == nil or w < best)) then best = w; end
+            end
+        end
+    end
+    if (c == nil) then
+        wait_size = wait_size + 1;
+        if (wait_size > 500) then wait_cache, wait_size = {}, 1; end
+    end
+    wait_cache[key] = { at = now(), w = best };
+    return best;
+end
+
 -- Can this macro be used now? Cached briefly per macro.
 function usable.macro(m)
     if (m == nil or type(m.lines) ~= 'table') then return true; end

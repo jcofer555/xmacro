@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '8.2';
+addon.version  = '8.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1073,6 +1073,36 @@ local function draw_marker(dl, x, y, kind, level)
     end
 end
 
+-- Recast countdown: a small number in a circle on a macro that is waiting
+-- for a recast (seconds up to 99, then minutes "3m", then hours "1h"). Its corner,
+-- size and colour are set in /xmacro (or /xm recast ...).
+local RECAST_R = { 8, 10, 13 };
+local function recast_text(secs)
+    if (secs < 99.5) then return tostring(math.ceil(secs)); end
+    if (secs < 3600) then return ('%dm'):fmt(math.ceil(secs / 60)); end
+    return ('%dh'):fmt(math.ceil(secs / 3600));
+end
+
+local function draw_recast(dl, sx, sy, w, h, m)
+    if (not themes.recast or m == nil) then return; end
+    local okw, secs = pcall(usable.macro_wait, m);
+    if (not okw or secs == nil or secs <= 0) then return; end
+    pcall(function ()
+        local text = recast_text(secs);
+        local tw, th = imgui.CalcTextSize(text);
+        local r = math.max(RECAST_R[themes.recast_size] or 10, tw / 2 + 3);
+        local pos = themes.recast_pos;
+        local cx = (pos == 'tl' or pos == 'bl') and (sx + r + 3) or ((pos == 'c') and (sx + w / 2) or (sx + w - r - 3));
+        local cy = (pos == 'tl' or pos == 'tr') and (sy + r + 3) or ((pos == 'c') and (sy + h / 2) or (sy + h - r - 3));
+        local c = themes.recast_color or { 1.0, 0.55, 0.1 };
+        dl:AddCircleFilled({ cx, cy }, r, imgui.GetColorU32({ c[1], c[2], c[3], 1.0 }));
+        dl:AddCircle({ cx, cy }, r, rgba(0, 0, 0, 0.95), 0, 1.5);
+        -- Dark text on a light circle, white on a dark one.
+        local light = (0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3]) > 0.55;
+        dl:AddText({ cx - tw / 2, cy - th / 2 }, light and rgba(0, 0, 0, 1.0) or rgba(255, 255, 255, 1.0), text);
+    end);
+end
+
 local function draw_overlay()
     if (not xm.overlay[1] or xm.data == nil or not xm.enabled) then return; end
     if (xm.data.overlay == false) then return; end
@@ -1152,6 +1182,7 @@ local function draw_overlay()
                 end
                 if (m ~= nil) then
                     dl:AddText({ sx + 7, sy + 4 }, (is_active and can) and white or dim, fit(at.to_tags(m.name), slot_w - 16));
+                    draw_recast(dl, sx, sy, slot_w, slot_h, m);
                     if (tid ~= nil) then
                         local kind, aname = macro_action(m);
                         if (kind == 'ws') then
@@ -1274,6 +1305,7 @@ local function draw_extra()
                 end
                 if (m ~= nil) then
                     dl:AddText({ sx + 7, sy + 4 }, (active and can and current) and white or dim, fit(at.to_tags(m.name), slot_w - 14));
+                    draw_recast(dl, sx, sy, slot_w, slot_h, m);
                 end
                 if (current) then
                     local h = 'C+A' .. KEYS[i];
@@ -2714,6 +2746,26 @@ ashita.events.register('command', 'xmacro_command', function (e)
             save_macros();
         end
         msg(('Skillchain / magic burst markers are %s.'):fmt((xm.data.sc_markers == false) and 'OFF' or 'on'));
+        return;
+    end
+
+    -- /xm recast [on|off] | pos tl|tr|bl|br|c | size 1-3   recast countdown circles
+    if (sub == 'recast') then
+        local v = args[3] and args[3]:lower() or nil;
+        local w = args[4] and args[4]:lower() or nil;
+        if (v == 'on' or v == 'off') then
+            themes.recast = (v == 'on');
+        elseif (v == 'pos' and w ~= nil and themes.RECAST_POS_NAMES[w] ~= nil) then
+            themes.recast_pos = w;
+        elseif (v == 'size' and tonumber(w or '') ~= nil and tonumber(w) >= 1 and tonumber(w) <= 3) then
+            themes.recast_size = math.floor(tonumber(w));
+        elseif (v ~= nil) then
+            err('Use /xm recast on|off, /xm recast pos tl|tr|bl|br|c, or /xm recast size 1-3.');
+            return;
+        end
+        if (v ~= nil) then themes.save(); end
+        msg(('Recast countdown is %s (%s, size %d).'):fmt(themes.recast and 'on' or 'OFF',
+            themes.RECAST_POS_NAMES[themes.recast_pos] or themes.recast_pos, themes.recast_size));
         return;
     end
 
