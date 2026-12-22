@@ -3,6 +3,8 @@
 --]]
 
 local imgui = require 'imgui';
+local winsnap_ok, winsnap = pcall(require, 'winsnap');   -- the editor snaps to other windows
+if (not winsnap_ok or type(winsnap) ~= 'table') then winsnap = { Before = function () end, After = function () end }; end
 
 local editor = {};
 
@@ -634,7 +636,9 @@ function editor.draw()
     local body_err = nil;
     ed.focused = false;
     if (ctx.themes ~= nil) then pcall(ctx.themes.keep_on_top); end
+    winsnap.Before('xmacro:editor');
     if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_AlwaysAutoResize)) then
+      winsnap.After('xmacro:editor');
       local fok, f = pcall(imgui.IsWindowFocused, ImGuiFocusedFlags_RootAndChildWindows or 3);
       if (not fok) then fok, f = pcall(imgui.IsWindowFocused); end
       ed.focused = fok and f == true;

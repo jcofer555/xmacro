@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '7.2';
+addon.version = '7.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -35,7 +35,11 @@ require 'common';
 
 local chat  = require 'chat';
 local imgui = require 'imgui';
-local winsnap = require('winsnap').install('xmacro'); -- snap windows to the other addons' windows
+-- Windows snap to each other and to mapnotes, eventtracker and infomanager windows (winsnap.lua).
+local winsnap_ok, winsnap = pcall(require, 'winsnap');
+if (not winsnap_ok or type(winsnap) ~= 'table') then
+    winsnap = { Snap = function (_, x, y) return x, y; end, Publish = function () end, Before = function () end, After = function () end };
+end
 local ffi   = require 'ffi';
 local storage = require 'storage';
 local editor  = require 'editor';
@@ -1017,6 +1021,8 @@ local function draw_overlay()
         if (imgui.IsWindowFocused()) then ui_focus.ours = true; end
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
+        -- Other windows (any addon's) snap to the boxes you see.
+        winsnap.Publish('xmacro:bar', x0, y0, total_w, total_h);
         local t     = themes.get();
         local white = themes.u32(t.text);
         local dim   = themes.u32(t.dim);
@@ -1128,6 +1134,7 @@ local function draw_extra()
         if (imgui.IsWindowFocused()) then ui_focus.ours = true; end
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
+        winsnap.Publish('xmacro:extra', x0, y0, total_w, total_h);
         local t     = themes.get();
         local white = themes.u32(t.text);
         local dim   = themes.u32(t.dim);
@@ -1150,11 +1157,12 @@ local function draw_extra()
                     if (extra_drag == nil) then extra_drag = { x = themes.extra_x, y = themes.extra_y }; end
                     local dx, dy = imgui.GetMouseDragDelta(0);
                     if (type(dx) == 'table') then dx, dy = dx.x or dx[1], dx.y or dx[2]; end
-                    themes.extra_x = math.max(0, math.floor(extra_drag.x + (dx or 0)));
-                    themes.extra_y = math.max(0, math.floor(extra_drag.y + (dy or 0)));
-                    -- Snap its edges to other windows (ours and the other addons'), so it stays there when saved.
-                    local sx, sy = winsnap.snap('xmacro_extra', themes.extra_x, themes.extra_y);
-                    themes.extra_x, themes.extra_y = math.max(0, math.floor(sx + 0.5)), math.max(0, math.floor(sy + 0.5));
+                    -- Snap the boxes you see to other windows (any addon's) and the screen edges,
+                    -- so the rows stay there when saved. px/py: window padding around the boxes.
+                    local px, py = x0 - themes.extra_x, y0 - themes.extra_y;
+                    local sx, sy = winsnap.Snap('xmacro:extra', extra_drag.x + (dx or 0) + px, extra_drag.y + (dy or 0) + py, total_w, total_h);
+                    themes.extra_x = math.max(0, math.floor(sx - px + 0.5));
+                    themes.extra_y = math.max(0, math.floor(sy - py + 0.5));
                 elseif (extra_drag ~= nil) then
                     extra_drag = nil;
                     themes.save();
