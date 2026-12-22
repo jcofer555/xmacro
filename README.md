@@ -122,7 +122,7 @@ A macro on the bar is greyed out when none of its action lines can be used right
 
 - `/item` and `/xm use`: you have the item (inventory, temporary items or a wardrobe), and for gear such as Warp Cudgel its recast is over.
 - `/ja`: you have the ability and its recast is ready.
-- `/pet`: you have a pet and the command's recast is ready. BST Ready moves (Sheep Charge, Whirl Claws...) share 3 charges on HorizonXI (45s each), so they stay lit until the last charge is used. A move that needs 2 charges (Sheep Song, Rage, Wild Carrot...) greys out once fewer than 2 are left; the charge cost comes from the game's own ability data.
+- `/pet`: you have a pet and the command's recast is ready. BST Ready moves (Sheep Charge, Whirl Claws...) share 3 charges on HorizonXI (45s each), so they stay lit until the last charge is used. A move that needs 2 charges (Sheep Song, Rage, Wild Carrot...) greys out once fewer than 2 are left; the charge cost comes from a built-in list of moves that use 2 or 3 charges (and the game's own data). `/xm charges "Sheep Song"` shows what xmacro sees: the timer, charges left and what the move needs.
 - `/ma` (and `/nin`, `/song`): you know the spell, your job and level can cast it, you have the MP, and the recast is ready.
 - `/ws`: you have 100% TP.
 
@@ -258,6 +258,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
+| `/xm charges ["Move"]` | Show Ready's timer, charges left, and what a move needs |
 | `/xm skip [on\|off]` | Leave out macro lines whose spell, ability or item can't be used right now (on by default) |
 | `/xm reply [on\|off]` | Ctrl+R starts at the last person who sent you a tell (on by default) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws, equip) |

@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '7.8';
+addon.version = '7.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -2678,6 +2678,17 @@ ashita.events.register('command', 'xmacro_command', function (e)
         return;
     end
     if (sub == 'paste') then share_paste(args[3]); return; end
+
+    -- /xm charges ["Move"]   show what xmacro sees for Ready's charges
+    if (sub == 'charges') then
+        local name = table.concat(args, ' ', 3):gsub('"', '');
+        local ok, d = pcall(usable.ready_debug, name);
+        if (not ok) then err(tostring(d)); return; end
+        msg(('Ready: timer %d (%.1fs), modifier %s (used %d), charges left %d%s'):fmt(
+            d.timer, d.timer / 60, tostring(d.raw_mod), d.mod, d.left,
+            d.cost and (', %s needs %d (game data says %s)'):fmt(name, d.cost, tostring(d.data_cost)) or ''));
+        return;
+    end
 
     -- /xm skip [on|off]   leave out lines whose spell, ability or item isn't available
     if (sub == 'skip') then

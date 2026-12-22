@@ -200,16 +200,69 @@ function usable.charges_left(timer, mod, info)
     return math.max(0, math.floor((full - timer) / per + 1e-6));
 end
 
--- Charges a move uses. The game's ability data keeps it where other
--- abilities keep their MP cost (Sheep Song, Rage, Wild Carrot... use 2).
-local function charge_cost(ab, info)
-    local c = tonumber(ab.ManaCost) or 1;
-    if (c < 1) then c = 1; end
+-- Ready moves that use more than one charge (from Windower's ability
+-- resources, where the charge count is kept as the move's MP cost). The
+-- game's own ability data is checked too, and the higher number wins.
+local READY_COST = {
+    ['??? needles'] = 3, ['acid mist'] = 2, ['aqua breath'] = 3, ['blaster'] = 2,
+    ['bubble curtain'] = 3, ['charged whisker'] = 2, ['chomp rush'] = 3, ['corrosive ooze'] = 3,
+    ['crossthrash'] = 2, ['dark spore'] = 3, ['dream flower'] = 2, ['extirpating salvo'] = 2,
+    ['fantod'] = 2, ['filamented hold'] = 2, ['fluid spread'] = 2, ['foul waters'] = 2,
+    ['gloeosuccus'] = 2, ['gloom spray'] = 2, ['hi-freq field'] = 2, ['hoof volley'] = 3,
+    ['infrasonics'] = 2, ['intimidate'] = 2, ['jettatura'] = 3, ['mega scissors'] = 2,
+    ['nectarous deluge'] = 2, ['nepenthic plunge'] = 3, ['noisome powder'] = 2, ['numbshroom'] = 2,
+    ['pentapeck'] = 3, ['pestilent plume'] = 2, ['predatory glare'] = 2, ['purulent ooze'] = 2,
+    ['queasyshroom'] = 2, ['rage'] = 2, ['rhinowrecker'] = 2, ['roar'] = 2, ['sandblast'] = 2,
+    ['scissor guard'] = 2, ['shakeshroom'] = 2, ['sheep song'] = 2, ['silence gas'] = 3,
+    ['spider web'] = 2, ['stink bomb'] = 2, ['swooping frenzy'] = 2, ['tegmina buffet'] = 2,
+    ['toxic spit'] = 2, ['tp drainkiss'] = 3, ['venom shower'] = 2, ['venom spray'] = 2,
+    ['water wall'] = 3, ['wild carrot'] = 2, ['wing slap'] = 2, ['zealous snort'] = 3,
+};
+
+local function charge_cost(ab, info, name)
+    local c = READY_COST[(name or ''):lower()] or 1;
+    local okm, m = pcall(function () return tonumber(ab.ManaCost); end);
+    if (okm and m ~= nil and m > c and m <= info.charges) then c = m; end
     if (c > info.charges) then c = info.charges; end
     return c;
 end
 
-local function ability_ready(ab)
+-- The timer's modifier, in seconds. Merits and gear only shorten Ready, so
+-- anything outside -60..0 is taken as not being a modifier at all.
+local function timer_mod(rc, i)
+    local okm, mod = pcall(function () return rc:GetAbilityCalc2(i); end);
+    mod = okm and tonumber(mod) or 0;
+    if (mod > 0 or mod < -60) then mod = 0; end
+    return mod;
+end
+
+-- For /xm charges: what xmacro sees for Ready right now.
+function usable.ready_debug(name)
+    local rc = mm():GetRecast();
+    local info = CHARGED[102];
+    local out = { timer = 0, raw_mod = nil, mod = 0 };
+    for i = 0, 31 do
+        if (rc:GetAbilityTimerId(i) == 102) then
+            out.timer = rc:GetAbilityTimer(i) or 0;
+            local okm, m = pcall(function () return rc:GetAbilityCalc2(i); end);
+            out.raw_mod = okm and m or 'n/a';
+            out.mod = timer_mod(rc, i);
+            break;
+        end
+    end
+    out.left = usable.charges_left(out.timer, out.mod, info);
+    if (name ~= nil and name ~= '') then
+        local ab = res():GetAbilityByName(name, 0);
+        if (ab ~= nil) then
+            out.cost = charge_cost(ab, info, name);
+            local okm, m = pcall(function () return ab.ManaCost; end);
+            out.data_cost = okm and m or 'n/a';
+        end
+    end
+    return out;
+end
+
+local function ability_ready(ab, name)
     local rc = mm():GetRecast();
     local charged = CHARGED[ab.RecastTimerId];
     if (charged ~= nil) then
@@ -217,9 +270,7 @@ local function ability_ready(ab)
             if (rc:GetAbilityTimerId(i) == ab.RecastTimerId) then
                 local t = rc:GetAbilityTimer(i);
                 if (t ~= nil and t > 0) then
-                    local okm, mod = pcall(function () return rc:GetAbilityCalc2(i); end);
-                    if (not okm) then mod = 0; end
-                    return usable.charges_left(t, mod, charged) >= charge_cost(ab, charged);
+                    return usable.charges_left(t, timer_mod(rc, i), charged) >= charge_cost(ab, charged, name);
                 end
             end
         end
@@ -304,7 +355,7 @@ function usable.line(line)
             local ab = res():GetAbilityByName(name, 0);
             if (ab == nil) then return nil; end
             if (not has_pet()) then return false; end
-            return ability_ready(ab);
+            return ability_ready(ab, name);
         elseif (SPELL_CMDS[cmd]) then
             local sp = res():GetSpellByName(name, 0);
             if (sp == nil) then return nil; end
