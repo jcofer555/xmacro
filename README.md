@@ -122,7 +122,7 @@ A macro on the bar is greyed out when none of its action lines can be used right
 
 - `/item` and `/xm use`: you have the item (inventory, temporary items or a wardrobe), and for gear such as Warp Cudgel its recast is over.
 - `/ja`: you have the ability and its recast is ready.
-- `/pet`: you have a pet and the command's recast is ready. BST Ready moves (Sheep Charge, Whirl Claws...) share 3 charges on HorizonXI (45s each), so they stay lit until the last charge is used.
+- `/pet`: you have a pet and the command's recast is ready. BST Ready moves (Sheep Charge, Whirl Claws...) share 3 charges on HorizonXI (45s each), so they stay lit until the last charge is used. A move that needs 2 charges (Sheep Song, Rage, Wild Carrot...) greys out once fewer than 2 are left; the charge cost comes from the game's own ability data.
 - `/ma` (and `/nin`, `/song`): you know the spell, your job and level can cast it, you have the MP, and the recast is ready.
 - `/ws`: you have 100% TP.
 

@@ -200,6 +200,15 @@ function usable.charges_left(timer, mod, info)
     return math.max(0, math.floor((full - timer) / per + 1e-6));
 end
 
+-- Charges a move uses. The game's ability data keeps it where other
+-- abilities keep their MP cost (Sheep Song, Rage, Wild Carrot... use 2).
+local function charge_cost(ab, info)
+    local c = tonumber(ab.ManaCost) or 1;
+    if (c < 1) then c = 1; end
+    if (c > info.charges) then c = info.charges; end
+    return c;
+end
+
 local function ability_ready(ab)
     local rc = mm():GetRecast();
     local charged = CHARGED[ab.RecastTimerId];
@@ -210,7 +219,7 @@ local function ability_ready(ab)
                 if (t ~= nil and t > 0) then
                     local okm, mod = pcall(function () return rc:GetAbilityCalc2(i); end);
                     if (not okm) then mod = 0; end
-                    return usable.charges_left(t, mod, charged) > 0;
+                    return usable.charges_left(t, mod, charged) >= charge_cost(ab, charged);
                 end
             end
         end
