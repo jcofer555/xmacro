@@ -6,15 +6,51 @@ An Ashita v4 addon that takes over the Ctrl+1..0 and Alt+1..0 macro keys so each
 
 ## Screenshots
 
-These are mockups drawn to match xmacro's layout, not in-game captures.
+These are mockups drawn to match xmacro's layout (v8.2), not in-game captures.
+
+**The Ctrl bar.** Two sets shown at once. The dots are skillchain levels, the purple diamond is a magic burst, and dark boxes can't be used right now (no MP, on recast, missing item, not enough Ready charges).
 
 ![Ctrl bar](docs/screenshots/xmacro_bar.png)
-![Extra row](docs/screenshots/xmacro_extra_row.png)
+
+**Extra rows.** Up to 4 rows that are the same in every book and set. Sneak is dark here because Sneak is already on you.
+
+![Extra rows](docs/screenshots/xmacro_extra_row.png)
+
+**The editor** (`/xmacro`), showing the tiered Biscuit macro.
+
 ![Editor](docs/screenshots/xmacro_editor.png)
+
+**Smart macros.** Invisible waits for Sneak and picks the best way you have. Food picks by job.
+
+![Smart macros](docs/screenshots/xmacro_smart_macros.png)
+
+## What it does
+
+- Ctrl and Alt macros with as many lines as you like, `/wait` anywhere, and a bar that works with keyboard, mouse or an Xbox controller.
+- Up to 4 extra rows (Ctrl+Alt+1-0, or LB+RB) whose macros run side by side.
+- Greys out macros you can't use right now, and leaves out single lines that can't work (missing item, spell you don't know, gear already worn).
+- `/xm if` conditions: have, ready, cast, worn, buff, pet, ja, canequip, job, each with a `not` form, so one macro can try several options in order.
+- Knows Ready charges (3 charges, 45s each) and moves that cost 2 or 3.
+- `/xm waitbuff` (for example Invisible waits for Sneak), `/xm use` (gear as soon as its delay is over).
+- Skillchain and magic burst markers, themes, layouts, window snapping, auto-translate, sharing, import/export with the game's own macros, and keeping every character's macros the same.
 
 ## Files
 
-Copy the whole `xmacro` folder: `xmacro.lua`, `editor.lua`, `storage.lua`, `gamefiles.lua` and the `macros` folder.
+Copy the whole `xmacro` folder:
+
+| File | What it is |
+|---|---|
+| `xmacro.lua` | The addon: keys, controller, bar, running macros, commands |
+| `editor.lua` | The `/xmacro` editor window |
+| `storage.lua` | Loading and saving your macro files and settings |
+| `usable.lua` | Checks whether a spell, ability, item or gear can be used, and the `/xm if` conditions |
+| `themes.lua` | Themes, layout and extra-row settings |
+| `gamefiles.lua` | Reading and writing the game's own macro files |
+| `share.lua` | Share codes and sending macros to other players |
+| `sc.lua`, `scdata.lua` | Skillchain and magic burst markers |
+| `at.lua`, `atlist.lua` | Auto-translate `{Name}` phrases |
+| `winsnap.lua` | Window snapping |
+| `macros\` | Your macros, one file per character |
 
 ## Install
 
@@ -85,7 +121,7 @@ While the editor is open, the controller drives it (the macro bar stays closed).
 
 ## Extra row
 
-Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros for special things such as Warp Cudgel, Reraise Earring or Reraise Hairpin. The extra row is the same in every book and set.
+Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros for special things such as Warp, Reraise, Food, Sneak and Invisible. The extra row is the same in every book and set.
 
 - **Keyboard:** Ctrl+Alt+1-0 runs a macro. Tap Ctrl+Alt together to open the row like a bar (arrows and Enter, Esc closes).
 - **Controller:** press LB and RB together to open it. Left/Right move, A runs, B closes.
@@ -254,7 +290,6 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm set 3` | Switch to set 3 of the current book |
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
 
-**Changing book or set from inside a macro.** Put `/xm set 3` or `/xm set SMN 2` on a macro line (for example after summoning, to jump to that avatar's set). xmacro does it quietly, with no chat message. The game's own `/macro set N` and `/macro book N` lines also work inside xmacro macros; `/macro book N` picks the Nth book in your list, so prefer `/xm set <name>`, which keeps working if you reorder your books.
 | `/xm next` / `/xm prev` | Next / previous set |
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
@@ -270,6 +305,8 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm overlay` | Turn the Ctrl/Alt bar on or off |
 | `/xm palette` | Hide or show the game's own Ctrl/Alt macro popup |
 | `/xm off` / `/xm on` | Give Ctrl/Alt + 1-0 back to the game / take them again |
+
+**Changing book or set from inside a macro.** Put `/xm set 3` or `/xm set SMN 2` on a macro line (for example after summoning, to jump to that avatar's set). xmacro does it quietly, with no chat message. The game's own `/macro set N` and `/macro book N` lines also work inside xmacro macros; `/macro book N` picks the Nth book in your list, so prefer `/xm set <name>`, which keeps working if you reorder your books.
 
 To switch sets with keys like the game, bind them yourself, for example `/bind ^up /xm prev` and `/bind ^down /xm next`.
 
