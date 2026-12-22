@@ -169,6 +169,7 @@ The first condition that's true picks its lines; `/xm else` is used when none ar
 - `/xm if worn "Item"` / `/xm if notworn "Item"`: you're wearing it right now.
 - `/xm if buff "Sneak"` / `/xm if notbuff "Sneak"`: that status effect is on you right now (Sneak, Invisible, Reraise, or any other by its in-game name). Wrap a whole macro in `/xm if notbuff "Sneak"` ... `/xm end` and it does nothing while Sneak is up.
 - `/xm if pet "Sheep Song"` / `/xm if ja "Provoke"` (and `notpet` / `notja`): you can use that pet command or job ability right now (you have the pet, the recast is ready, and for Ready moves you have enough charges). Handy to keep a party message from going out when the move can't.
+- `/xm if canequip "Item"` / `/xm if notcanequip "Item"`: you carry it and your main job and level can wear it (so a level 60 BST skips Pet Food Zeta and uses Epsilon).
 - `/xm if job PLD` / `/xm if notjob PLD`: your main job is PLD. Several jobs work too: `/xm if job RDM WHM`.
 - `/xm elseif <condition>` tries another condition when the ones before it were false.
 

@@ -460,6 +460,23 @@ function usable.skip(line)
     return nil;
 end
 
+-- You carry it and your main job and level can wear it.
+function usable.can_equip(name)
+    if (not usable.has_item(name)) then return false; end
+    local ok, r = pcall(function ()
+        local item = res():GetItemByName(name, 0);
+        local player = mm():GetPlayer();
+        local job, lvl = player:GetMainJob(), player:GetMainJobLevel();
+        local need = tonumber(item.Level) or 0;
+        if (lvl ~= nil and lvl > 0 and need > lvl) then return false; end
+        local jobs = tonumber(item.Jobs) or 0;
+        if (jobs ~= 0 and job ~= nil and job > 0 and bit.band(jobs, bit.lshift(1, job)) == 0) then return false; end
+        return true;
+    end);
+    if (not ok) then return true; end   -- couldn't tell: carrying it is enough
+    return r;
+end
+
 -- Can you use this pet command / job ability right now (pet, recast,
 -- Ready charges)?
 function usable.can_pet(name)
@@ -474,13 +491,13 @@ end
 -- Picks the lines that run, following
 --   /xm if [not]have|[not]ready|[not]worn <item>, /xm if [not]cast <spell>,
 --   /xm if [not]job PLD (or several: job RDM WHM), /xm if [not]buff Sneak,
---   /xm if [not]pet "Sheep Song", /xm if [not]ja "Provoke",
+--   /xm if [not]pet "Sheep Song", /xm if [not]ja "Provoke", /xm if [not]canequip "Item",
 --   /xm elseif <same conditions>, /xm else, /xm end.
 function usable.select(lines, has, ready, cast, job)
     has = has or usable.has_item;
     ready = ready or usable.ready;
     cast = cast or usable.can_cast;
-    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff, pet = usable.can_pet, ja = usable.can_ja };
+    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff, pet = usable.can_pet, ja = usable.can_ja, canequip = usable.can_equip };
     local out, stack = {}, {};
     -- "not have" / "nothave", "ready", "cast" ... -> true/false, or nil if it isn't a condition.
     local function cond(text)
