@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '8.1';
+addon.version = '8.2';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -527,7 +527,7 @@ local EQUIP_DELAY = {
 };
 local function equip_delay(name)
     local ok, d = pcall(function ()
-        local it = AshitaCore:GetResourceManager():GetItemByName(name, 0);
+        local it = usable.find_item(name);
         return it and tonumber(it.CastDelay) or nil;
     end);
     if (ok and d ~= nil and d > 0 and d < 600) then return d; end

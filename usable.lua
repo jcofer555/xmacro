@@ -34,6 +34,49 @@ local function now() return os.clock(); end
 local function mm() return AshitaCore:GetMemoryManager(); end
 local function res() return AshitaCore:GetResourceManager(); end
 
+-- Finds an item by the name used in a macro. The game's short name
+-- ("Pet Fd. Epsilon") works directly; the full name the game also accepts
+-- ("Pet Food Epsilon", from "pet food epsilon biscuit") is looked up in the
+-- items' long names once, then remembered.
+local item_names, long_names = {}, nil;
+local function scan_long_names()
+    long_names = {};
+    pcall(function ()
+        local r = res();
+        for id = 1, 0x7000 do
+            local it = r:GetItemById(id);
+            if (it ~= nil) then
+                local okn, ln = pcall(function () return it.LogNameSingular[2] or it.LogNameSingular[0]; end);
+                if (okn and type(ln) == 'string' and ln ~= '') then
+                    ln = ln:lower():gsub('^an? ', ''):gsub('^pairs? of ', ''):gsub('^suits? of ', '');
+                    if (long_names[ln] == nil) then long_names[ln] = id; end
+                end
+            end
+        end
+    end);
+end
+function usable.find_item(name)
+    if (name == nil or name == '') then return nil; end
+    local ok, item = pcall(function () return res():GetItemByName(name, 0); end);
+    if (ok and item ~= nil) then return item; end
+    local key = name:lower();
+    local id = item_names[key];
+    if (id == nil) then
+        if (long_names == nil) then scan_long_names(); end
+        id = long_names[key];
+        if (id == nil) then
+            -- "Pet Food Epsilon" for "pet food epsilon biscuit".
+            for ln, lid in pairs(long_names) do
+                if (ln:sub(1, #key + 1) == key .. ' ') then id = lid; break; end
+            end
+        end
+        item_names[key] = id or false;
+    end
+    if (not id) then return nil; end
+    local ok2, it = pcall(function () return res():GetItemById(id); end);
+    return ok2 and it or nil;
+end
+
 -- Item counts by id, refreshed twice a second.
 local function inventory()
     if (now() - inv_at < 0.5) then return inv_cache; end
@@ -116,7 +159,7 @@ function usable.item_timer(name, fresh)
 end
 
 function usable.read_timer(name)
-    local okr, item = pcall(function () return res():GetItemByName(name, 0); end);
+    local okr, item = pcall(usable.find_item, name);
     if (not okr or item == nil) then return nil; end
     local info = { found = false, equipped = false, use_left = 0, equip_left = 0, stamp = 0, gear = is_gear(item) };
     local ok = pcall(function ()
@@ -163,7 +206,7 @@ end
 -- doesn't count: that's what "/xm use" waits out.
 function usable.ready(name)
     if (not usable.has_item(name)) then return false; end
-    local okr, item = pcall(function () return res():GetItemByName(name, 0); end);
+    local okr, item = pcall(usable.find_item, name);
     if (not okr or item == nil or not is_gear(item)) then return true; end
     local t = usable.item_timer(name);
     if (t == nil) then return true; end
@@ -180,7 +223,7 @@ end
 
 function usable.has_item(name)
     if (name == nil or name == '') then return false; end
-    local ok, item = pcall(function () return res():GetItemByName(name, 0); end);
+    local ok, item = pcall(usable.find_item, name);
     if (not ok or item == nil) then return false; end
     return (inventory()[item.Id] or 0) > 0;
 end
@@ -446,7 +489,7 @@ function usable.skip(line)
     if (slot ~= nil) then
         local name = action_name(rest);
         if (name == nil) then return nil; end
-        local ok, item = pcall(function () return res():GetItemByName(name, 0); end);
+        local ok, item = pcall(usable.find_item, name);
         if (not ok or item == nil) then return nil; end
         if (not usable.has_item(name)) then return 'missing'; end
         if (usable.worn(name)) then return 'worn'; end
@@ -464,7 +507,7 @@ end
 function usable.can_equip(name)
     if (not usable.has_item(name)) then return false; end
     local ok, r = pcall(function ()
-        local item = res():GetItemByName(name, 0);
+        local item = usable.find_item(name);
         local player = mm():GetPlayer();
         local job, lvl = player:GetMainJob(), player:GetMainJobLevel();
         local need = tonumber(item.Level) or 0;
