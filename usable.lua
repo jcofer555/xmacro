@@ -280,14 +280,71 @@ function usable.line(line)
     return r;
 end
 
+-- Are you wearing this item right now?
+function usable.worn(name)
+    if (name == nil or name == '') then return false; end
+    local t = usable.read_timer(name);
+    return t ~= nil and t.equipped == true;
+end
+
+-- Your main job's short name (WHM, PLD...), or nil.
+function usable.main_job()
+    local ok, s = pcall(function ()
+        local id = mm():GetPlayer():GetMainJob();
+        if (id == nil or id == 0) then return nil; end
+        return res():GetString('jobs.names_abbr', id);
+    end);
+    return ok and s or nil;
+end
+
+-- "PLD", "RDM WHM", "RDM/WHM" or "RDM, WHM": is your main job one of them?
+function usable.is_job(list, job)
+    job = job or usable.main_job();
+    if (job == nil or list == nil) then return false; end
+    job = job:upper();
+    for w in list:gmatch('[%a]+') do
+        if (w:upper() == job) then return true; end
+    end
+    return false;
+end
+
+-- Should the macro runner leave this line out? Checked just before the line
+-- is sent. Returns a reason ('missing', 'worn', 'unavailable') or nil.
+--   /equip <slot> "Item": you don't have it, or you're already wearing it
+--                         (equipping it again would take it off)
+--   /item, /ja, /pet, /ma, /ws: the same check that greys out a macro (you
+--                         don't have it, can't use it on this job, recast,
+--                         MP, TP)
+-- Anything it can't tell about is sent as usual.
+function usable.skip(line)
+    if (type(line) ~= 'string') then return nil; end
+    local slot, rest = line:match('^/[eE][qQ][uU][iI][pP]%s+(%S+)%s+(.+)$');
+    if (slot ~= nil) then
+        local name = action_name(rest);
+        if (name == nil) then return nil; end
+        local ok, item = pcall(function () return res():GetItemByName(name, 0); end);
+        if (not ok or item == nil) then return nil; end
+        if (not usable.has_item(name)) then return 'missing'; end
+        if (usable.worn(name)) then return 'worn'; end
+        return nil;
+    end
+    local cmd = line:match('^(/%S+)');
+    if (cmd == nil) then return nil; end
+    cmd = cmd:lower();
+    if (cmd == '/xm' or cmd == '/xmacro') then return nil; end   -- "/xm use" waits for its item itself
+    if (usable.line(line) == false) then return 'unavailable'; end
+    return nil;
+end
+
 -- Picks the lines that run, following
---   /xm if [not]have|[not]ready <item>, /xm if [not]cast <spell>,
+--   /xm if [not]have|[not]ready|[not]worn <item>, /xm if [not]cast <spell>,
+--   /xm if [not]job PLD (or several: job RDM WHM),
 --   /xm elseif <same conditions>, /xm else, /xm end.
-function usable.select(lines, has, ready, cast)
+function usable.select(lines, has, ready, cast, job)
     has = has or usable.has_item;
     ready = ready or usable.ready;
     cast = cast or usable.can_cast;
-    local CONDS = { have = has, ready = ready, cast = cast };
+    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn };
     local out, stack = {}, {};
     -- "not have" / "nothave", "ready", "cast" ... -> true/false, or nil if it isn't a condition.
     local function cond(text)
@@ -300,8 +357,13 @@ function usable.select(lines, has, ready, cast)
             local w2, r2 = rest:match('^(%a+)%s+(.+)$');
             if (w2 == nil) then return nil; end
             w, rest, neg = w2:lower(), r2, true;
-        elseif (w:sub(1, 3) == 'not' and CONDS[w:sub(4)] ~= nil) then
+        elseif (w:sub(1, 3) == 'not' and (CONDS[w:sub(4)] ~= nil or w == 'notjob')) then
             w, neg = w:sub(4), true;
+        end
+        if (w == 'job') then
+            local yes = (job or usable.is_job)(rest);
+            if (neg) then yes = not yes; end
+            return yes and true or false;
         end
         local f = CONDS[w];
         if (f == nil) then return nil; end

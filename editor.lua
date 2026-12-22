@@ -41,7 +41,6 @@ local ed = {
     share_to  = { '' },
     extra_on  = { false },
     extra_always = { true },
-    clam_x    = { true },
     grey_out  = { true },
     xpage     = 1,         -- extra row being edited (1-4)
     pad_on    = { true },  -- use the controller in the editor
@@ -741,12 +740,6 @@ function editor.draw()
         end
         if (imgui.IsItemHovered()) then
             imgui.SetTooltip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
-        end
-        imgui.SameLine();
-        ed.clam_x[1] = (th.clam_x == true);
-        if (imgui.Checkbox('Y three times targets the Clamming Point##xm_clam_x', ed.clam_x)) then
-            th.clam_x = ed.clam_x[1];
-            th.save();
         end
         -- Keep every character's macros the same.
         local sync_box = { th.sync == true or ed.sync_confirm == true };

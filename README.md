@@ -101,10 +101,6 @@ Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros
 
 The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra row (Extra row X / Extra row Y) separately, in screen pixels. **Preview bar** shows both while you adjust them. The positions are saved in settings.txt.
 
-## Clamming
-
-Press Y on the controller three times quickly (within 1 second) to target the nearest Clamming Point (within 50 yalms). It only sets your target, the same as tabbing to it; it doesn't move you, dig or open any menu. The first two Y presses still reach the game. If none is near, nothing happens. Turn it off with the **Y three times targets the Clamming Point** checkbox in `/xmacro`.
-
 ## Keeping all characters' macros the same
 
 Tick **Keep all characters' macros the same** in `/xmacro` (or type `/xm sync on`). xmacro first asks before it copies the character you're looking at in the editor to every other character. Each of their old files is kept as `macros\<name>.presync.bak`.
@@ -132,6 +128,18 @@ A macro on the bar is greyed out when none of its action lines can be used right
 
 Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked lines is always active. Turn this off with **Grey out unusable macros** in `/xmacro`.
 
+## Leaving out lines that can't be used
+
+Just before each line of a macro is sent, xmacro checks it and leaves it out if it can't work right now:
+
+- `/ma` (and `/nin`, `/song`): you don't know the spell, your job or level can't cast it, you don't have the MP, or its recast isn't over.
+- `/ja` and `/pet`: you don't have the ability (or a pet), or its recast isn't over.
+- `/item`: you don't have the item (or, for gear, its recast isn't over).
+- `/ws`: you have less than 100% TP.
+- `/equip <slot> "Item"`: you don't have it, or you're already wearing it (equipping it again would take it off). When it was already on, a later `/equip <slot>` in the same macro (the line that takes it off again) is left out too, so it stays on.
+
+So a BLM macro with `/ma "Stone IV"`, `/ma "Stone III"`, `/ma "Stone II"`, `/ma "Stone"` only sends the ones you can cast. The automatic wait after a line that was left out is skipped too. Lines it can't check (chat, `/wait`, `/attack`...) are sent as usual. Turn this off with `/xm skip off`.
+
 ## "If you have it" lines
 
 A macro can pick its lines based on what you carry:
@@ -158,6 +166,8 @@ The first condition that's true picks its lines; `/xm else` is used when none ar
 - `/xm if have "Item"` / `/xm if nothave "Item"`: you carry it (or don't).
 - `/xm if ready "Item"` / `/xm if notready "Item"`: you carry it and, for gear, its recast is over (the wait after equipping doesn't count). So with the mittens on their 2-hour recast, the macro above uses Prism Powder instead.
 - `/xm if cast "Spell"` / `/xm if notcast "Spell"`: you can cast it now (you know it, your main or support job is high enough, you have the MP, its recast is over, and for ninjutsu you have the tool, e.g. Shinobi-Tabi for Tonko).
+- `/xm if worn "Item"` / `/xm if notworn "Item"`: you're wearing it right now.
+- `/xm if job PLD` / `/xm if notjob PLD`: your main job is PLD. Several jobs work too: `/xm if job RDM WHM`.
 - `/xm elseif <condition>` tries another condition when the ones before it were false.
 
 The choice is made when the macro starts.
@@ -167,7 +177,7 @@ The choice is made when the macro starts.
 `/xm use "Item" <target>` waits until enchanted gear can be used, then uses it:
 
 - It waits out the gear's recast and the delay after equipping it (30s for Dream Boots +1), read from the item itself, so there's no need to guess a `/wait`.
-- After it equips the gear, it also waits the gear's own equip delay (from the game's item data, or the wiki's numbers for Warp Cudgel, Reraise Earring/Hairpin and Dream Boots/Mittens +1), so it doesn't fire too early.
+- After it equips the gear, it also waits the gear's own equip delay (from the game's item data, or the wiki's numbers for Warp Cudgel, Reraise Earring/Hairpin and Dream Boots/Mittens +1 and Treat Staff II), so it doesn't fire too early.
 - If the use didn't go off, it tries again 4s later, up to 3 tries. The game's "Unable to use item." lines from these tries are hidden, so they don't fill your chat. If all tries fail, xmacro says so once.
 - If the gear won't be ready for more than 3 minutes, or you don't have it, it says so and the macro goes on.
 - For a normal item (food, scrolls, oils) it's the same as `/item`.
@@ -238,6 +248,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
+| `/xm skip [on\|off]` | Leave out macro lines whose spell, ability or item can't be used right now (on by default) |
 | `/xm reply [on\|off]` | Ctrl+R starts at the last person who sent you a tell (on by default) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws, equip) |
 | `/xm list` | Print the macros in the current set |

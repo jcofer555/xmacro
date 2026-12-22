@@ -91,7 +91,6 @@ themes.grey_out     = true;   -- grey out macros that can't be used right now
 themes.sync         = false;  -- keep every character's macros the same
 themes.extra_rows   = 1;      -- how many extra rows (1-4)
 themes.extra_cols   = 10;     -- extra macros per line (1-10)
-themes.clam_x       = true;   -- Y three times quickly targets the Clamming Point
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()
@@ -130,7 +129,6 @@ function themes.load()
         if (ex ~= nil) then themes.extra_x, themes.extra_y = tonumber(ex), tonumber(ey); end
         if (line == 'extra=1') then themes.extra_on = true; end
         if (line == 'extraalways=0') then themes.extra_always = false; end
-        if (line == 'clamx=0') then themes.clam_x = false; end
         if (line == 'greyout=0') then themes.grey_out = false; end
         if (line == 'sync=1') then themes.sync = true; end
         local xr = line:match('^extrarows=(%d+)$');
@@ -152,7 +150,6 @@ function themes.save()
     f:write(('barpos=%d,%d\nextrapos=%d,%d\n'):format(themes.bar_x, themes.bar_y, themes.extra_x, themes.extra_y));
     if (themes.extra_on) then f:write('extra=1\n'); end
     if (not themes.extra_always) then f:write('extraalways=0\n'); end
-    if (not themes.clam_x) then f:write('clamx=0\n'); end
     if (not themes.grey_out) then f:write('greyout=0\n'); end
     if (themes.sync) then f:write('sync=1\n'); end
     if (themes.extra_rows ~= 1) then f:write(('extrarows=%d\n'):format(themes.extra_rows)); end

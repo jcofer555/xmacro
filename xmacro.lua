@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '7.3';
+addon.version = '7.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -403,6 +403,7 @@ local function run_macro(row, slot)
     xm.queue     = build_queue(m.lines);
     xm.running   = label;
     xm.next_time = 0;
+    xm.kept, xm.skipped = nil, false;
 end
 
 -- Runs lines straight from the editor's Test button.
@@ -411,6 +412,7 @@ local function run_lines(name, lines)
     xm.queue     = build_queue(lines);
     xm.running   = ('test (%s)'):fmt(name or '');
     xm.next_time = 0;
+    xm.kept, xm.skipped = nil, false;
 end
 
 -- Chat lines (say, party, tell...) sent too close together get dropped by
@@ -512,7 +514,7 @@ local USE_TRIES, USE_CHECK, USE_MAX_WAIT = 3, 4.0, 180;
 -- has it; these are the wiki's numbers in case it can't be read.
 local EQUIP_DELAY = {
     ['warp cudgel'] = 10, ['reraise earring'] = 30, ['reraise hairpin'] = 30,
-    ['dream boots +1'] = 30, ['dream mittens +1'] = 30,
+    ['dream boots +1'] = 30, ['dream mittens +1'] = 30, ['treat staff ii'] = 30,
 };
 local function equip_delay(name)
     local ok, d = pcall(function ()
@@ -593,6 +595,28 @@ local function use_step(r, step, now)
     return now + 0.25;
 end
 
+-- Leaves out lines that can't work right now (on by default; /xm skip off).
+-- "/equip <slot> <item>" is left out when you don't have the item or are
+-- already wearing it; a later "/equip <slot>" (taking it off again) in the
+-- same macro is then left out too, so gear you had on stays on.
+-- Returns why it was left out, or nil to send it.
+local function skip_line(r, cmd)
+    if (xm.data ~= nil and xm.data.skip_unavailable == false) then return nil; end
+    local bare = cmd:match('^/[eE][qQ][uU][iI][pP]%s+(%S+)%s*$');
+    if (bare ~= nil) then
+        if (r.kept ~= nil and r.kept[bare:lower()]) then return 'kept'; end
+        return nil;
+    end
+    local ok, why = pcall(usable.skip, cmd);
+    if (not ok) then return nil; end
+    if (why == 'worn') then
+        local slot = cmd:match('^/%S+%s+(%S+)');
+        r.kept = r.kept or {};
+        if (slot ~= nil) then r.kept[slot:lower()] = true; end
+    end
+    return why;
+end
+
 -- Sends the lines of one running macro whose time has come.
 local function process_runner(r)
     if (#r.queue == 0) then return; end
@@ -602,9 +626,17 @@ local function process_runner(r)
 
     while (#r.queue > 0 and now >= r.next_time) do
         local step = table.remove(r.queue, 1);
-        if (step.wait ~= nil) then
+        local why = (step.cmd ~= nil) and skip_line(r, step.cmd) or nil;
+        if (step.wait ~= nil and step.auto and r.skipped) then
+            -- The automatic wait after a line that was left out isn't needed.
+        elseif (step.wait ~= nil) then
             r.next_time = now + step.wait;
+            r.skipped = false;
+        elseif (why ~= nil) then
+            -- Not available right now (or the gear is already on): leave it out.
+            r.skipped = true;
         elseif (step.use ~= nil) then
+            r.skipped = false;
             local ok, again = pcall(use_step, r, step, now);
             if (not ok) then
                 err('Use ' .. tostring(step.use) .. ': ' .. tostring(again));
@@ -614,6 +646,7 @@ local function process_runner(r)
                 break;
             end
         else
+            r.skipped = false;
             local chat_line = is_chat(step.cmd);
             local ready = xm.last_chat and (xm.last_chat + chat_delay()) or 0;
             local kind = action_kind(step.cmd);
@@ -1570,31 +1603,6 @@ end);
 -- one step at once, then after a short pause it repeats quickly.
 local PAD_REPEAT_DELAY = 0.35;   -- seconds before repeating starts
 local PAD_REPEAT_RATE  = 0.07;   -- seconds between repeats
-local y_presses = {};             -- recent Y presses, for Y x3 (Clamming Point)
-local Y_TRIPLE_TIME = 1.0;        -- three presses within this many seconds
--- Targets the nearest entity with this name (within 50 yalms).
-local function target_named(name)
-    local mm  = AshitaCore:GetMemoryManager();
-    local ent = mm:GetEntity();
-    local best, best_d = nil, 50 * 50;
-    local want = name:lower();
-    for i = 1, 0x8FF do
-        local ok, n = pcall(function () return ent:GetName(i); end);
-        if (ok and n ~= nil and n:lower() == want) then
-            local d = ent:GetDistance(i);   -- squared distance
-            local flags = ent:GetRenderFlags0(i);
-            if (d ~= nil and d < best_d and bit.band(flags or 0, 0x200) ~= 0) then
-                best, best_d = i, d;
-            end
-        end
-    end
-    if (best == nil) then
-        return false;   -- none nearby: do nothing, quietly
-    end
-    mm:GetTarget():SetTarget(best, false);
-    return true;
-end
-
 local b_presses = {};            -- recent B presses, for B x3 closing the editor
 local B_CLOSE_TIME = 1.0;        -- three presses within this many seconds
 local pad_repeat = nil;          -- { name = 'Left'|'Right', next = time, editor = bool }
@@ -1684,18 +1692,6 @@ local function pad_button(name, down)
             open_palette(bumper_row);
         end
         handled = true;
-    elseif (name == 'Y' and not palette.open and holding == nil and themes.clam_x) then
-        -- Y three times quickly: target the nearest Clamming Point. The first
-        -- two Y presses still reach the game; the third is kept from it.
-        local now, t = os.clock(), {};
-        for _, p in ipairs(y_presses) do if (now - p <= Y_TRIPLE_TIME) then t[#t + 1] = p; end end
-        t[#t + 1] = now;
-        y_presses = t;
-        if (#t >= 3) then
-            y_presses = {};
-            pcall(target_named, 'Clamming Point');
-            handled = true;
-        end
     elseif (holding ~= nil and (name == 'Up' or name == 'Down')) then
         -- Holding a bumper + D-pad up/down changes macro set, like the game.
         change_set(name == 'Up' and -1 or 1);
@@ -2632,6 +2628,18 @@ ashita.events.register('command', 'xmacro_command', function (e)
         return;
     end
     if (sub == 'paste') then share_paste(args[3]); return; end
+
+    -- /xm skip [on|off]   leave out lines whose spell, ability or item isn't available
+    if (sub == 'skip') then
+        if (xm.data == nil) then return; end
+        local v = (args[3] or ''):lower();
+        if (v == 'on' or v == 'off') then
+            xm.data.skip_unavailable = (v == 'on') and nil or false;
+            save_macros();
+        end
+        msg(('Leaving out lines that can\'t be used right now: %s.'):fmt((xm.data.skip_unavailable == false) and 'OFF' or 'on'));
+        return;
+    end
 
     if (sub == 'reply') then
         if (xm.data == nil) then return; end
