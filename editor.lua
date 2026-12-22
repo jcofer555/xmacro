@@ -1297,6 +1297,13 @@ function editor.draw()
 
             -- Import -----------------------------------------------------------
             if (imgui.Button('Import my game macros')) then ctx.import(nil); end
+            imgui.SameLine();
+            if (imgui.Button('Import from XIUI')) then
+                if (ctx.import_xiui ~= nil) then pcall(flush, false); ctx.import_xiui(nil); end
+            end
+            if (imgui.IsItemHovered()) then
+                imgui.SetTooltip("Copies XIUI's hotbars and crossbar for this character's XIUI profile into books named\n\"XIUI <job>\" (hotbar N = set N, slots 1-10 on Ctrl, 11-20 on Alt; crossbar L2/R2 in its own book).\nBooks with the same name are replaced. XIUI's files are only read. /xm xiui <profile> picks another profile.");
+            end
             imgui.TextDisabled('Replaces books with the same name and puts them in the game\'s order.');
             imgui.TextDisabled('Your game macro files are only read, never changed.');
             imgui.TextDisabled('In game macros are only updated after a logoff and log back in to a character.');

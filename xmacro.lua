@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '8.3';
+addon.version  = '8.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -49,6 +49,7 @@ local at        = require 'at';
 local sc        = require 'sc';
 local share     = require 'share';
 local usable    = require 'usable';
+local xiui      = require 'xiui';
 
 ffi.cdef[[
     short __stdcall GetAsyncKeyState(int vKey);
@@ -1997,6 +1998,30 @@ local function share_paste(code)
     share_accept();
 end
 
+-- Copies XIUI's hotbar and crossbar macros into books named "XIUI ...",
+-- replacing books with the same name (see xiui.lua). profile: an XIUI
+-- profile name, or nil for this character's current XIUI profile.
+local function import_xiui(profile)
+    if (xm.data == nil) then xm.data = { books = {} }; end
+    local okp, sid = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0); end);
+    local cfg, from = xiui.read(xm.char ~= '' and xm.char or 'default', okp and sid or nil, profile);
+    if (cfg == nil) then err('XIUI import: ' .. tostring(from) .. '.'); return; end
+    local books = xiui.books(cfg);
+    if (#books == 0) then err(('XIUI import: no hotbar or crossbar macros in "%s".'):fmt(tostring(from))); return; end
+    local n = 0;
+    xm.data.books = xm.data.books or {};
+    xm.data.book_order = xm.data.book_order or storage.book_list(xm.data);
+    for _, b in ipairs(books) do
+        local had = (xm.data.books[b.title] ~= nil);
+        xm.data.books[b.title] = b.sets;
+        if (not had) then table.insert(xm.data.book_order, b.title); end
+        n = n + b.count;
+    end
+    save_macros();
+    editor.refresh();
+    msg(('Imported %d macro(s) into %d book(s) from XIUI profile "%s" (books named XIUI ...).'):fmt(n, #books, tostring(from)));
+end
+
 -- A game book always replaces the xmacro book with the same name, so
 -- there is only ever one book per name (never "WHM (game)"), and the
 -- game's books come first, in the game's order.
@@ -2422,6 +2447,7 @@ editor.init({
     book_list  = function () return storage.book_list(xm.data); end,
     run_lines  = run_lines,
     import     = import_game_macros,
+    import_xiui = import_xiui,
     export     = export_macros,
     game_export  = export_to_game,
     game_restore = restore_game,
@@ -2522,6 +2548,18 @@ ashita.events.register('command', 'xmacro_command', function (e)
         for _, n in ipairs(found) do
             msg(('Learned {%s}. Type {%s} in a macro to use it.'):fmt(n, n));
         end
+        return;
+    end
+
+    -- /xm xiui [profile] | /xm xiui list   import XIUI's hotbar / crossbar macros
+    if (sub == 'xiui') then
+        local p = args[3] and table.concat(args, ' ', 3):gsub('^"(.*)"$', '%1') or nil;
+        if (p ~= nil and p:lower() == 'list') then
+            local names = xiui.profiles();
+            msg(#names > 0 and ('XIUI profiles: ' .. table.concat(names, ', ')) or 'No XIUI profiles found.');
+            return;
+        end
+        import_xiui(p);
         return;
     end
 

@@ -33,7 +33,7 @@ These are mockups drawn to match xmacro's layout (v8.2), not in-game captures.
 - Knows Ready charges (3 charges, 45s each) and moves that cost 2 or 3.
 - A recast countdown in a small circle on macros that are waiting (corner, size and colour can be changed).
 - `/xm waitbuff` (for example Invisible waits for Sneak), `/xm use` (gear as soon as its delay is over).
-- Skillchain and magic burst markers, themes, layouts, window snapping, auto-translate, sharing, import/export with the game's own macros, and keeping every character's macros the same.
+- Skillchain and magic burst markers, themes, layouts, window snapping, auto-translate, sharing, import/export with the game's own macros, importing from XIUI, and keeping every character's macros the same.
 
 ## Files
 
@@ -47,6 +47,7 @@ Copy the whole `xmacro` folder:
 | `usable.lua` | Checks whether a spell, ability, item or gear can be used, and the `/xm if` conditions |
 | `themes.lua` | Themes, layout and extra-row settings |
 | `gamefiles.lua` | Reading and writing the game's own macro files |
+| `xiui.lua` | Reading XIUI's hotbar and crossbar macros for the import |
 | `share.lua` | Share codes and sending macros to other players |
 | `sc.lua`, `scdata.lua` | Skillchain and magic burst markers |
 | `at.lua`, `atlist.lua` | Auto-translate `{Name}` phrases |
@@ -274,6 +275,17 @@ Books go into the character picked in the **Character** list, so you can copy bo
 - The game holds 6 lines per macro, 60 characters per line, 8-letter names and 40 books. Macros with more lines or longer lines are not exported: the game keeps what it already had in that slot, and each one is listed (with its full text) in `addons\xmacro\logs\gameexport_<date>.log`. Names over 8 letters are shortened and listed there too. Your xmacro macros are never changed.
 - Log out to the character screen and back in so the game loads them. Don't use the game's own macro editor before that.
 
+## Importing from XIUI
+
+**Import from XIUI** (next to **Import my game macros** in `/xmacro`), or `/xm xiui`, copies the macros on XIUI's hotbars and crossbar into xmacro. It reads the XIUI profile your character uses (`config\addons\XIUI\<character>_<id>\settings.lua` and `profiles\<profile>.lua`). XIUI's files are only read, never changed.
+
+- Each XIUI palette becomes a book named `XIUI <job>`, for example `XIUI WHM/BLM` or `XIUI WHM/BLM Teleports`.
+- Hotbar N goes to set N. Slots 1-10 go on Ctrl and slots 11-20 on Alt.
+- The crossbar gets its own `... crossbar` book. Set 1 has L2 on Ctrl and R2 on Alt, set 2 has L2R2 and R2L2, and set 3 has L2x2 and R2x2.
+- Spells, abilities, weapon skills, items, pet commands and equip actions become one-line macros with XIUI's target. XIUI "macro" actions keep all their lines.
+- Books with the same name are replaced, so you can import again after changing XIUI. Your other books aren't touched.
+- `/xm xiui list` shows XIUI's profiles, and `/xm xiui <profile>` imports from another one.
+
 ## Copying your game macros
 
 `/xm import` (or the **Import my game macros** button) reads the game's macro files in `FINAL FANTASY XI\USER\<your folder>` and copies in all of the game's books (empty ones too, so the list matches the game), using the book names from the game. The game files are only read, never changed. Books keep the game's order. A game book replaces the xmacro book with the same name, so there is only ever one book per name (no "BST (game)" copies). Older "(game)" copies are removed when the addon loads your file. If more than one character folder is found, the editor lists them so you can pick yours. Auto-translate phrases are copied as they are and show in the editor as `{Phrase}` tags (see Auto-translate below).
@@ -284,6 +296,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 |---|---|
 | `/xmacro` or `/xm` | Open the macro editor |
 | `/xm import` | Copy your game macros into xmacro |
+| `/xm xiui [profile]` / `/xm xiui list` | Copy XIUI's hotbar and crossbar macros into "XIUI ..." books (see above) |
 | `/xm export [book]` | Export all books, or one book, to the exports folder |
 | `/xm delexport <file>` / `/xm delexport all` | Delete one export (its .lua and .txt) or every file in the exports folder |
 | `/xm gameexport` | Back up the game's macros, then write xmacro's books into them |
