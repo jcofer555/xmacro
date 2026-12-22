@@ -184,6 +184,13 @@ Just before each line of a macro is sent, xmacro checks it and leaves it out if 
 
 So a BLM macro with `/ma "Stone IV"`, `/ma "Stone III"`, `/ma "Stone II"`, `/ma "Stone"` only sends the ones you can cast. The automatic wait after a line that was left out is skipped too. Lines it can't check (chat, `/wait`, `/attack`...) are sent as usual. Turn this off with `/xm skip off`.
 
+## Gear you can't use, and items in your satchel
+
+- `/xm if ready "X"` is only true for gear you can actually put on (your job and level), so a tiered macro like Warp moves on to the next option instead of trying gear it can't equip.
+- If an `/equip` before `/xm use` doesn't work (you can't change gear right now, for example), xmacro says "Couldn't equip X", doesn't try to use it, and stops that macro so the `/equip <slot>` after it doesn't take off your weapon.
+- When a macro has to skip an item because it's in your Mog Satchel (or Sack, Case, Safe...), xmacro tells you which bag it's in so you can move it to your inventory or a wardrobe. It only mentions items the macro would have tried before the option it used, and at most once every 10 seconds per item.
+- The Warp, Reraise, Sneak and Invisible extra macros end with an `/echo` line ("Couldn't warp: ...") when there's no way to do it. `/echo` only shows to you; change it to `/p` if you want your party to see it.
+
 ## "If you have it" lines
 
 A macro can pick its lines based on what you carry:

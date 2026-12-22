@@ -100,6 +100,33 @@ local function inventory()
     return inv_cache;
 end
 
+-- Bags the game can't use or equip from (anything not in CONTAINERS).
+local STORED = { [5] = 'Mog Satchel', [6] = 'Mog Sack', [7] = 'Mog Case', [1] = 'Mog Safe',
+                 [9] = 'Mog Safe 2', [2] = 'Storage', [4] = 'Mog Locker' };
+local STORED_ORDER = { 5, 6, 7, 1, 9, 2, 4 };
+
+-- Where an item is when you don't have it where it can be used:
+-- 'Mog Satchel', 'Mog Sack'... or nil.
+function usable.stored_in(name)
+    if (usable.has_item(name)) then return nil; end
+    local okr, item = pcall(usable.find_item, name);
+    if (not okr or item == nil) then return nil; end
+    local where = nil;
+    pcall(function ()
+        local inv = mm():GetInventory();
+        for _, c in ipairs(STORED_ORDER) do
+            local okc, max = pcall(function () return inv:GetContainerCountMax(c); end);
+            if (okc and max ~= nil and max > 0) then
+                for i = 0, max do
+                    local it = inv:GetContainerItem(c, i);
+                    if (it ~= nil and it.Id == item.Id and (it.Count or 1) > 0) then where = STORED[c]; return; end
+                end
+            end
+        end
+    end);
+    return where;
+end
+
 ----------------------------------------------------------------------------
 -- Enchanted item timers
 ----------------------------------------------------------------------------
@@ -202,12 +229,14 @@ function usable.read_timer(name)
     return info;
 end
 
--- You have it, and (for gear) its recast is over. The wait after equipping
+-- You have it, and (for gear) you can equip it and its recast is over. The wait after equipping
 -- doesn't count: that's what "/xm use" waits out.
 function usable.ready(name)
     if (not usable.has_item(name)) then return false; end
     local okr, item = pcall(usable.find_item, name);
     if (not okr or item == nil or not is_gear(item)) then return true; end
+    -- Gear you can't put on (level or job) can't be used either.
+    if (not usable.can_equip(name)) then return false; end
     local t = usable.item_timer(name);
     if (t == nil) then return true; end
     return t.use_left <= 0;

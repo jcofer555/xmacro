@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '8.4';
+addon.version  = '8.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -335,10 +335,47 @@ local function add_auto_waits(q)
     return out;
 end
 
+-- Items a macro names (conditions, /equip, /item, /xm use) that are in
+-- the Mog Satchel or another bag the game can't use them from. Only the
+-- options tried before the one picked count, so a Warp Cudgel in the
+-- satchel is mentioned when the macro had to fall back past it.
+local stored_said = {};   -- item -> time last mentioned
+local function warn_stored(raw, picked)
+    local stop = #raw;
+    if (type(picked) == 'table' and #picked > 0) then
+        for i, l in ipairs(raw) do
+            if (l == picked[1]) then stop = i - 1; break; end
+        end
+    end
+    local seen = {};
+    for i = 1, stop do
+        local l = type(raw[i]) == 'string' and raw[i]:gsub('^%s+', '') or '';
+        local low = l:lower();
+        local name = nil;
+        if (low:match('^/xm%s+if%s') or low:match('^/xm%s+elseif%s') or low:match('^/xmacro%s+if%s') or low:match('^/xmacro%s+elseif%s')) then
+            local kind = low:match('if%s+(%a+)%s');
+            if (kind == 'ready' or kind == 'have' or kind == 'canequip') then name = l:match('"([^"]+)"'); end
+        elseif (low:match('^/equip%s+%S+%s+"') or low:match('^/item%s+"') or low:match('^/i%s+"')
+                or low:match('^/xm%s+use%s+"') or low:match('^/xmacro%s+use%s+"')) then
+            name = l:match('"([^"]+)"');
+        end
+        if (name ~= nil and not seen[name:lower()]) then
+            seen[name:lower()] = true;
+            local okw, where = pcall(usable.stored_in, name);
+            local said = stored_said[name:lower()];
+            if (okw and where ~= nil and (said == nil or os.clock() - said > 10)) then
+                stored_said[name:lower()] = os.clock();
+                err(('%s is in your %s, so it can\'t be used. Move it to your inventory or a wardrobe.'):fmt(name, where));
+            end
+        end
+    end
+end
+
 local function build_queue(lines)
     local q = {};
     -- "/xm if have <item>" ... "/xm else" ... "/xm end": keep only the lines that apply.
     local okc, picked = pcall(usable.select, lines);
+    pcall(warn_stored, lines, okc and picked or nil);
     if (okc and type(picked) == 'table') then lines = picked; end
     for _, raw in ipairs(lines) do
         if (type(raw) == 'string') then
@@ -584,6 +621,14 @@ local function use_step(r, step, now)
     end
     if (t.equipped and not step.was_worn and step.worn_at == nil) then step.worn_at = now; end
     if (not t.equipped and now - step.start < 5) then return now + 0.25; end
+    if (not t.equipped) then
+        -- The /equip before it didn't work (wrong job or level, can't change
+        -- gear right now...). Don't try to use it, and stop the rest of the
+        -- macro so the "/equip <slot>" after it doesn't take off your gear.
+        err(('Couldn\'t equip %s, so it wasn\'t used.'):fmt(step.use));
+        r.queue = {};
+        return nil;
+    end
 
     local left = t.use_left;
     if (t.equipped) then left = math.max(left, t.equip_left); end
