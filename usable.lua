@@ -185,8 +185,37 @@ function usable.has_item(name)
     return (inventory()[item.Id] or 0) > 0;
 end
 
+-- Abilities that hold charges share one timer that counts down until all
+-- charges are back. HorizonXI wiki: Ready (BST pet moves, timer 102) has 3
+-- charges, 45s each (2:15 for all three). The timer's modifier (merits,
+-- gear) changes the total by that many seconds. Timers are in 1/60s.
+local CHARGED = { [102] = { secs = 135, charges = 3 } };
+
+-- Charges left for a charged timer, from its remaining time.
+function usable.charges_left(timer, mod, info)
+    if (timer == nil or timer <= 0) then return info.charges; end
+    local full = 60 * (info.secs + (mod or 0));
+    if (full <= 0) then return 0; end
+    local per = full / info.charges;
+    return math.max(0, math.floor((full - timer) / per + 1e-6));
+end
+
 local function ability_ready(ab)
     local rc = mm():GetRecast();
+    local charged = CHARGED[ab.RecastTimerId];
+    if (charged ~= nil) then
+        for i = 0, 31 do
+            if (rc:GetAbilityTimerId(i) == ab.RecastTimerId) then
+                local t = rc:GetAbilityTimer(i);
+                if (t ~= nil and t > 0) then
+                    local okm, mod = pcall(function () return rc:GetAbilityCalc2(i); end);
+                    if (not okm) then mod = 0; end
+                    return usable.charges_left(t, mod, charged) > 0;
+                end
+            end
+        end
+        return true;
+    end
     for i = 0, 31 do
         if (rc:GetAbilityTimerId(i) == ab.RecastTimerId and rc:GetAbilityTimer(i) > 0) then
             -- Slot 0 is the one-hour ability; other empty slots also read id 0 with no timer.
