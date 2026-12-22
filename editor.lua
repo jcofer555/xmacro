@@ -81,20 +81,6 @@ local function sorted_books()
     return BL();
 end
 
-local function move_book(delta)
-    local order = BL();
-    for i, k in ipairs(order) do
-        if (k == ed.book) then
-            local j = i + delta;
-            if (j >= 1 and j <= #order) then
-                order[i], order[j] = order[j], order[i];
-                SAVE();
-            end
-            return;
-        end
-    end
-end
-
 -- Extra row r of data (1 = data.extra, 2+ = data.extra_rows[r]).
 local function xrow_tbl(d, r, create)
     if (d == nil) then return nil; end
@@ -1266,7 +1252,7 @@ function editor.draw()
             imgui.Separator();
 
             -- Import -----------------------------------------------------------
-            if (imgui.Button('Import my game macros')) then ctx.import(nil, true); end
+            if (imgui.Button('Import my game macros')) then ctx.import(nil); end
             imgui.TextDisabled('Replaces books with the same name and puts them in the game\'s order.');
             imgui.TextDisabled('Your game macro files are only read, never changed.');
             imgui.TextDisabled('In game macros are only updated after a logoff and log back in to a character.');

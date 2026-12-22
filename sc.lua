@@ -98,8 +98,6 @@ function sc.spell_element(name)
     return data.spells[name:lower()];
 end
 
-function sc.element_name(el) return ELEMENT_NAMES[el]; end
-function sc.level_of(name) return LEVEL[name] or 1; end
 
 -- The best skillchain closing `props` onto a target resonating with `res`.
 -- Returns the skillchain name and its level (4 for Light II / Darkness II).

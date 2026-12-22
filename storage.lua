@@ -141,7 +141,7 @@ function storage.serialize(data)
     w('-- xmacro macro file. Saved by the in-game editor (/xmacro).\n');
     w('-- You can still edit it by hand; type /xm reload after saving.\n');
     w('return {\n');
-    for _, k in ipairs({ 'default_book', 'line_delay', 'chat_delay', 'auto_wait', 'sets', 'controller', 'overlay', 'bar_scale', 'sc_markers', 'reply_last', 'skip_unavailable' }) do
+    for _, k in ipairs({ 'default_book', 'line_delay', 'chat_delay', 'auto_wait', 'sets', 'controller', 'overlay', 'sc_markers', 'reply_last', 'skip_unavailable' }) do
         if (data[k] ~= nil) then
             w(('    %s = %s,\n'):format(k, val_str(data[k])));
         end
@@ -291,7 +291,7 @@ function storage.merge_game_copies(data)
     end
     if (rename[data.default_book] ~= nil) then data.default_book = rename[data.default_book]; end
     if (type(data.game_books) == 'table') then
-        for k, n in pairs(rename) do data.game_books[k] = nil; end
+        for k in pairs(rename) do data.game_books[k] = nil; end
     end
     return changed;
 end
@@ -450,7 +450,6 @@ function storage.find_char_dir(server_id)
 end
 
 local read_titles;
-function storage.read_titles(dir) return read_titles(dir); end
 
 read_titles = function (dir)
     local titles = {};

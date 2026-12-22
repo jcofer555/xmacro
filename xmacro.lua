@@ -1837,8 +1837,6 @@ local function save_macros()
     if (xm.char ~= '' and sync_from ~= nil) then pcall(sync_from, xm.char, xm.data); end
 end
 
-local pending_replace = false;
-
 ----------------------------------------------------------------------------
 -- Sharing macros with other xmacro players (share.lua)
 ----------------------------------------------------------------------------
@@ -1950,7 +1948,7 @@ local function share_accept()
     local p = share_pending;
     share_pending = nil;
     pcall(editor.flush);
-    local text, key = share.apply(xm.data, p.s, p.from);
+    local text = share.apply(xm.data, p.s, p.from);
     save_macros();
     pcall(editor.refresh);
     msg(text);
@@ -1967,12 +1965,10 @@ local function share_paste(code)
     share_accept();
 end
 
--- replace = true overwrites books with the same name and puts the
--- game's books first, in the game's order.
-local function import_game_macros(dir, replace)
-    -- A game book always replaces the xmacro book with the same name, so
-    -- there is only ever one book per name (never "WHM (game)").
-    replace = true;
+-- A game book always replaces the xmacro book with the same name, so
+-- there is only ever one book per name (never "WHM (game)"), and the
+-- game's books come first, in the game's order.
+local function import_game_macros(dir)
     if (xm.data == nil) then xm.data = { books = {} }; end
     if (dir == nil) then
         local sid = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0);
@@ -2017,7 +2013,7 @@ local function import_game_macros(dir, replace)
         table.insert(xm.data.book_order, name);
         count = count + 1;
     end
-    if (replace) then
+    do
         -- Game books first in the game's order, then any other books after.
         local order, seen = {}, {};
         for _, b in ipairs(books) do
@@ -2028,7 +2024,6 @@ local function import_game_macros(dir, replace)
         end
         xm.data.book_order = order;
     end
-    pending_replace = false;
     save_macros();
     editor.refresh();
     pcall(at.learn_data, xm.data);
@@ -2499,11 +2494,8 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     if (sub == 'import') then
-        local replace = false;
-        if (args[3] ~= nil and args[3]:lower() == 'replace') then
-            replace = true;
-            table.remove(args, 3);
-        end
+        -- "replace" is still accepted (old habit) but always applies.
+        if (args[3] ~= nil and args[3]:lower() == 'replace') then table.remove(args, 3); end
         local dir = args[3] and table.concat(args, ' ', 3) or nil;
         if (dir ~= nil and not dir:find('[\\/]')) then
             -- A bare folder name from the list: look it up.
@@ -2512,7 +2504,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
                 if (c.name:lower() == dir:lower()) then dir = c.path; end
             end
         end
-        import_game_macros(dir, replace);
+        import_game_macros(dir);
         return;
     end
 
