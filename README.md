@@ -173,6 +173,14 @@ The first condition that's true picks its lines; `/xm else` is used when none ar
 
 The choice is made when the macro starts.
 
+## Waiting for Sneak before Invisible (`/xm waitbuff`)
+
+`/xm waitbuff "Sneak" 60` holds the rest of the macro until Sneak is on you. Your Invisible macro starts with it, so pressing Sneak and then Invisible puts Invisible up only after Sneak has landed, even when Sneak is waiting 30s for Dream Boots +1.
+
+- While another macro is still running (the Sneak one), it keeps waiting. Once nothing else is running, it gives the effect 6 seconds to land (a spell still casting) and then goes on without it.
+- Pressed on its own with nothing else running, it doesn't wait at all.
+- It never waits longer than the seconds given (60 if left out).
+
 ## Using gear as soon as it's ready (`/xm use`)
 
 `/xm use "Item" <target>` waits until enchanted gear can be used, then uses it:
@@ -240,6 +248,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm sync on` / `/xm sync off` | Keep every character's macros the same (copies yours to the others first) |
 | `/xm run ctrl\|alt\|extra <1-10>` | Run a macro from the bar |
 | `/xm use "Item" <me>` | Use gear as soon as it's ready (see above) |
+| `/xm waitbuff "Sneak" [seconds]` | In a macro: wait until that effect is on you before going on (see above) |
 | `/xm set 3` | Switch to set 3 of the current book |
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
 

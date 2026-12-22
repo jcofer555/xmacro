@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version = '7.5';
+addon.version = '7.6';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -306,6 +306,8 @@ local function add_auto_waits(q)
         if (step.wait ~= nil) then
             pending = math.max(0, pending - step.wait);
             pending_equip = math.max(0, pending_equip - step.wait);
+        elseif (step.waitbuff ~= nil) then
+            -- Waiting for a status effect: the wait before it still counts.
         elseif (step.use ~= nil) then
             -- "/xm use" waits for the gear by itself; it only waits out the
             -- action before it.
@@ -350,7 +352,14 @@ local function build_queue(lines)
                         line = line:gsub('%s*<wait%s+[%d%.]+>%s*$', '');
                     end
                     local use = line:match('^/[xX][mM][aA]?[cC]?[rR]?[oO]?%s+[uU][sS][eE]%s+(.+)$');
-                    if (use ~= nil) then
+                    local wb = line:match('^/[xX][mM][aA]?[cC]?[rR]?[oO]?%s+[wW][aA][iI][tT][bB][uU][fF][fF]%s+(.+)$');
+                    if (wb ~= nil) then
+                        -- /xm waitbuff "Sneak" [seconds]: wait until it's on you.
+                        local name = wb:match('^"([^"]+)"') or wb:gsub('%s+[%d%.]+%s*$', '');
+                        name = name:gsub('%s+$', '');
+                        local secs = tonumber(wb:match('([%d%.]+)%s*$')) or 60;
+                        if (name ~= '') then table.insert(q, { waitbuff = name, max = secs }); end
+                    elseif (use ~= nil) then
                         -- /xm use "Item" <target>: wait until it's ready, then /item it.
                         local name = use:match('^"([^"]+)"') or use:match('^([^<]+)');
                         name = name and name:gsub('%s+$', '') or '';
@@ -617,6 +626,39 @@ local function skip_line(r, cmd)
     return why;
 end
 
+-- "/xm waitbuff <effect> [secs]": wait until the effect is on you, so
+-- Invisible goes up after Sneak. While another macro is still running (the
+-- Sneak macro waiting on its boots), it keeps waiting; once nothing else is
+-- running it gives the effect a few seconds to land (a spell's cast), then
+-- goes on without it. It never waits longer than secs (default 60).
+-- Returns the time to look again, or nil when the step is finished.
+local WAITBUFF_GRACE = 6;
+local function others_running(r)
+    if (r ~= xm and #xm.queue > 0) then return true; end
+    for _, o in pairs(xm.side) do
+        if (o ~= r and #o.queue > 0) then return true; end
+    end
+    return false;
+end
+local function waitbuff_step(r, step, now)
+    if (usable.has_buff(step.waitbuff)) then return nil; end
+    if (step.start == nil) then
+        step.start = now;
+        step.others_at = now;
+        -- Nothing else running, or just finished (a spell may still be
+        -- casting), and it isn't on: don't hold this macro up.
+        if (not others_running(r)) then
+            local e = xm.last_end;
+            if (e == nil or e.runner == r or now - e.at >= WAITBUFF_GRACE) then return nil; end
+            step.others_at = e.at;
+        end
+    end
+    if (others_running(r)) then step.others_at = now; end
+    if (now - step.start >= (step.max or 60)) then return nil; end
+    if (now - step.others_at >= WAITBUFF_GRACE) then return nil; end
+    return now + 0.25;
+end
+
 -- Sends the lines of one running macro whose time has come.
 local function process_runner(r)
     if (#r.queue == 0) then return; end
@@ -635,6 +677,13 @@ local function process_runner(r)
         elseif (why ~= nil) then
             -- Not available right now (or the gear is already on): leave it out.
             r.skipped = true;
+        elseif (step.waitbuff ~= nil) then
+            local ok, again = pcall(waitbuff_step, r, step, now);
+            if (ok and again ~= nil) then
+                table.insert(r.queue, 1, step);
+                r.next_time = again;
+                break;
+            end
         elseif (step.use ~= nil) then
             r.skipped = false;
             local ok, again = pcall(use_step, r, step, now);
@@ -675,6 +724,7 @@ local function process_runner(r)
     end
 
     if (#r.queue == 0) then
+        if (r.running ~= nil) then xm.last_end = { at = now, runner = r }; end
         r.running = nil;
     end
 end
