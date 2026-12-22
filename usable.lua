@@ -460,15 +460,27 @@ function usable.skip(line)
     return nil;
 end
 
+-- Can you use this pet command / job ability right now (pet, recast,
+-- Ready charges)?
+function usable.can_pet(name)
+    if (name == nil or name == '') then return false; end
+    return usable.line('/pet "' .. name .. '" <t>') == true;
+end
+function usable.can_ja(name)
+    if (name == nil or name == '') then return false; end
+    return usable.line('/ja "' .. name .. '" <me>') == true;
+end
+
 -- Picks the lines that run, following
 --   /xm if [not]have|[not]ready|[not]worn <item>, /xm if [not]cast <spell>,
 --   /xm if [not]job PLD (or several: job RDM WHM), /xm if [not]buff Sneak,
+--   /xm if [not]pet "Sheep Song", /xm if [not]ja "Provoke",
 --   /xm elseif <same conditions>, /xm else, /xm end.
 function usable.select(lines, has, ready, cast, job)
     has = has or usable.has_item;
     ready = ready or usable.ready;
     cast = cast or usable.can_cast;
-    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff };
+    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff, pet = usable.can_pet, ja = usable.can_ja };
     local out, stack = {}, {};
     -- "not have" / "nothave", "ready", "cast" ... -> true/false, or nil if it isn't a condition.
     local function cond(text)
