@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.3';
+addon.version  = '9.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 

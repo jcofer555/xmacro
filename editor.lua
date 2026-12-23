@@ -895,6 +895,48 @@ function editor.draw()
             imgui.SameLine();
             imgui.TextDisabled('(1-10 per row, 1-4 sets)');
 
+            -- Auto-translate phrase finder --------------------------------
+            if (imgui.CollapsingHeader('Auto-translate phrases')) then
+                imgui.SetNextItemWidth(220);
+                imgui.InputText('Search##xm_at_search', ed.at_search, 64);
+                tip('Search the auto-translate phrases.');
+                imgui.SameLine();
+                imgui.SetNextItemWidth(200);
+                local cat_label = 'All categories';
+                local cat_list = ctx.at.categories();
+                for _, c in ipairs(cat_list) do
+                    if (c[1] == ed.at_cat) then cat_label = c[2]; end
+                end
+                if (T(begin_combo('##xm_at_cat', cat_label), 'Only show one category of phrases.')) then
+                    if (imgui.Selectable('All categories', ed.at_cat == nil)) then ed.at_cat = nil; end
+                    for i, c in ipairs(cat_list) do
+                        imgui.PushID(('xm_at_cat_%d'):format(i));
+                        if (imgui.Selectable(c[2], c[1] == ed.at_cat)) then ed.at_cat = c[1]; end
+                        imgui.PopID();
+                    end
+                    imgui.EndCombo();
+                end
+                imgui.TextDisabled('Click a phrase to copy its {tag}, then press Ctrl+V in a macro\'s lines box on the Macros tab.');
+                local found = ctx.at.search(ed.at_search[1], ed.at_cat, 200);
+                local in_child = begin_child('xm_at_list', 160);
+                for i, e in ipairs(found) do
+                    if (not in_child and i > 25) then break; end
+                    imgui.PushID(('xm_at_%d'):format(i));
+                    if (T(imgui.Selectable(e[1], false), 'Click to copy this phrase\'s {tag}, then paste it into a macro line.')) then
+                        local tag = '{' .. e[1] .. '}';
+                        local ok = pcall(imgui.SetClipboardText, tag);
+                        if (ok) then
+                            ctx.msg(('Copied %s. Press Ctrl+V in the lines box to paste it.'):format(tag));
+                        else
+                            -- No clipboard: add it to the end of the lines instead.
+                            ed.lines[1] = ed.lines[1] .. tag;
+                        end
+                    end
+                    imgui.PopID();
+                end
+                if (#found == 0) then imgui.TextDisabled('No phrases match.'); end
+                if (in_child) then imgui.EndChild(); end
+            end
             -- Tooltips on or off (this setting's own tooltip always shows).
             local tt = { th.tooltips ~= false };
             if (imgui.Checkbox('Show tooltips##xm_tooltips', tt)) then th.tooltips = tt[1]; th.save(); end
@@ -926,6 +968,19 @@ function editor.draw()
                 end
                 imgui.SameLine();
             end
+            -- Export (works for whichever character is picked in the list).
+            local who = ed.view or ((ctx.char_name() ~= '') and ctx.char_name() or nil);
+            local whose = who and (who .. '\'s') or 'your';
+            if (T(imgui.Button('Export this book'), 'Saves this book as a readable .txt and a .lua file in addons\\xmacro\\exports.')) then
+                ctx.export(ed.book, D(), ed.view);
+                ed.imp_files = ctx.list_exports();
+            end
+            imgui.SameLine();
+            if (T(imgui.Button('Export all books'), ('Saves all %s books as a readable .txt and a .lua file in addons\\xmacro\\exports.'):format(whose))) then
+                ctx.export(nil, D(), ed.view);
+                ed.imp_files = ctx.list_exports();
+            end
+            -- Second row: deleting books.
             if (ed.confirm_books) then
                 if (T(imgui.Button('Really delete ALL books?'), 'Deletes every book for this character. This can\'t be undone.')) then
                     data.books = {};
@@ -1345,49 +1400,6 @@ function editor.draw()
                     imgui.TextDisabled(('Sending to %s %d/%d...'):format(busy.to, busy.i - 1, #busy.pieces));
                 end
             end
-
-            -- Auto-translate phrase finder --------------------------------
-            if (imgui.CollapsingHeader('Auto-translate phrases')) then
-                imgui.SetNextItemWidth(220);
-                imgui.InputText('Search##xm_at_search', ed.at_search, 64);
-                tip('Search the auto-translate phrases.');
-                imgui.SameLine();
-                imgui.SetNextItemWidth(200);
-                local cat_label = 'All categories';
-                local cat_list = ctx.at.categories();
-                for _, c in ipairs(cat_list) do
-                    if (c[1] == ed.at_cat) then cat_label = c[2]; end
-                end
-                if (T(begin_combo('##xm_at_cat', cat_label), 'Only show one category of phrases.')) then
-                    if (imgui.Selectable('All categories', ed.at_cat == nil)) then ed.at_cat = nil; end
-                    for i, c in ipairs(cat_list) do
-                        imgui.PushID(('xm_at_cat_%d'):format(i));
-                        if (imgui.Selectable(c[2], c[1] == ed.at_cat)) then ed.at_cat = c[1]; end
-                        imgui.PopID();
-                    end
-                    imgui.EndCombo();
-                end
-                imgui.TextDisabled('Click a phrase to copy its {tag}, then press Ctrl+V in the lines box.');
-                local found = ctx.at.search(ed.at_search[1], ed.at_cat, 200);
-                local in_child = begin_child('xm_at_list', 160);
-                for i, e in ipairs(found) do
-                    if (not in_child and i > 25) then break; end
-                    imgui.PushID(('xm_at_%d'):format(i));
-                    if (T(imgui.Selectable(e[1], false), 'Click to copy this phrase\'s {tag}, then paste it into a macro line.')) then
-                        local tag = '{' .. e[1] .. '}';
-                        local ok = pcall(imgui.SetClipboardText, tag);
-                        if (ok) then
-                            ctx.msg(('Copied %s. Press Ctrl+V in the lines box to paste it.'):format(tag));
-                        else
-                            -- No clipboard: add it to the end of the lines instead.
-                            ed.lines[1] = ed.lines[1] .. tag;
-                        end
-                    end
-                    imgui.PopID();
-                end
-                if (#found == 0) then imgui.TextDisabled('No phrases match.'); end
-                if (in_child) then imgui.EndChild(); end
-            end
         end
 
         imgui.Separator();
@@ -1461,22 +1473,6 @@ function editor.draw()
         end
         imgui.TextDisabled('To copy to another character or share: Export, then import the .lua file (put shared files in xmacro\\exports).');
         imgui.Separator();
-
-        -- Export (works for whichever character is picked in the list) ------
-        if (T(imgui.Button('Export all books'), 'Saves every book as a readable .txt and a .lua file in addons\\xmacro\\exports.')) then
-            ctx.export(nil, D(), ed.view);
-            ed.imp_files = ctx.list_exports();
-        end
-        if (ed.book ~= nil) then
-            imgui.SameLine();
-            if (T(imgui.Button('Export this book'), 'Saves just this book to the exports folder.')) then
-                ctx.export(ed.book, D(), ed.view);
-                ed.imp_files = ctx.list_exports();
-            end
-        end
-        imgui.SameLine();
-        local who = ed.view or ((ctx.char_name() ~= '') and ctx.char_name() or nil);
-        imgui.TextDisabled(('Saves %s books as a readable .txt and a .lua copy in the xmacro\\exports folder.'):format(who and (who .. '\'s') or 'your'));
 
         if (is_current()) then
 

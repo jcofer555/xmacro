@@ -91,7 +91,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - The **Character** list at the top shows every character that has an xmacro file. Pick one to view or edit their macros (changes save to their file). If that character has a book with the same name as the one you were looking at (for example BST), the editor stays on that book and set. Export to a file and import from a file work on whichever character is picked. Importing your in-game macros only works for the character you're logged in as.
 - The bar and the editor are hidden at the character select screen.
 - Resize the editor by dragging any edge or the bottom-right corner. It remembers the size. If everything doesn't fit, the window scrolls.
-- Two tabs at the top: **Macros** (books, sets, macros, copy/paste, delete, sharing, import and export) and **Settings** (theme, colours, always on top, extra row, grey out, recast countdown, keeping characters the same, positions, layout and tooltips).
+- Two tabs at the top: **Macros** (books, sets, macros, copy/paste, delete, sharing, import and export) and **Settings** (theme, colours, always on top, extra row, grey out, recast countdown, keeping characters the same, positions, layout, the auto-translate phrase finder and tooltips).
 - Hover over any button or box to see what it does. Untick **Show tooltips** on the Settings tab to turn them off.
 
 - Pick a book, the Ctrl or Alt bar, and a pair of sets (1-2, 3-4, ...). Like the in-game bar, the first set of the pair is the top row and the second the bottom row. Click a slot to edit it.
@@ -268,7 +268,7 @@ The macro's first `/ws` or `/ma` line is the one that counts. The weapon skill w
 
 ## Exporting
 
-**Export all books** or **Export this book** in the editor (or `/xm export`, `/xm export WHM`) writes two files to `addons\xmacro\exports\`: a readable `.txt` listing every macro, and a `.lua` copy in xmacro's own format that you can keep as a backup or copy into `macros\<CharacterName>.lua` to load it.
+**Export this book** or **Export all books** (next to **Use this book now**, above the delete buttons) in the editor (or `/xm export`, `/xm export WHM`) writes two files to `addons\xmacro\exports\`: a readable `.txt` listing every macro, and a `.lua` copy in xmacro's own format that you can keep as a backup or copy into `macros\<CharacterName>.lua` to load it.
 
 Exports use plain book names (one book per job name, such as "BST"), so when you import the file it replaces the matching book, because **Replace books with the same name** is ticked by default.
 
@@ -362,7 +362,7 @@ The editor shows auto-translate phrases as tags in curly brackets, like `{Provok
 
 Every English auto-translate phrase in the game is built in (2,537 of them, listed in [AUTOTRANSLATE.md](AUTOTRANSLATE.md)), so you can type any of them straight into a macro line, like `/p {Provoke} on <t>!`. Upper or lower case doesn't matter. A name the game uses more than once has its category added, like `{Fire (General Terms)}`.
 
-To find a phrase, open **Auto-translate phrases** under the macro lines in the editor. Search by name or pick a category, then click a phrase to copy its tag. Paste it with Ctrl+V where you want it in the lines box.
+To find a phrase, open **Auto-translate phrases** on the Settings tab of the editor. Search by name or pick a category, then click a phrase to copy its tag. Paste it with Ctrl+V where you want it in the lines box.
 
 Items and key items aren't in the built-in list. To use one, type `/xm at ` in the game's chat line, press **Tab**, pick it, and press **Enter**. xmacro says `Learned {Name}`, and you can then type that tag. Phrases in your imported game macros are learned automatically. Learned codes are kept in `addons\xmacro\autotranslate.txt`. If xmacro can't name a code, its tag looks like `{AT-02020109}`, which still works. If you save a tag xmacro doesn't know, it says so and keeps your text as typed.
 
