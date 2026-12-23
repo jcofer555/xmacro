@@ -97,6 +97,8 @@ themes.recast_size  = 2;      -- 1 small, 2 medium, 3 large
 themes.recast_color = { 1.0, 0.55, 0.1 };   -- circle colour (0-1)
 themes.RECAST_POS   = { 'tl', 'tr', 'bl', 'br', 'c' };
 themes.RECAST_POS_NAMES = { tl = 'Top left', tr = 'Top right', bl = 'Bottom left', br = 'Bottom right', c = 'Centre' };
+themes.editor_w = 0;   -- macro editor window size (0 = not resized yet)
+themes.editor_h = 0;
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
 local function settings_path()
@@ -144,6 +146,8 @@ function themes.load()
         if (rs ~= nil and rs >= 1 and rs <= 3) then themes.recast_size = rs; end
         local rr, rg, rb = line:match('^recastcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
         if (rr ~= nil) then themes.recast_color = { tonumber(rr), tonumber(rg), tonumber(rb) }; end
+        local ew, eh = line:match('^editorsize=(%d+),(%d+)$');
+        if (ew ~= nil) then themes.editor_w, themes.editor_h = tonumber(ew), tonumber(eh); end
         local xr = line:match('^extrarows=(%d+)$');
         if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(4, tonumber(xr))); end
         local xc = line:match('^extracols=(%d+)$');
@@ -170,6 +174,7 @@ function themes.save()
     f:write(('recastcolor=%.3f,%.3f,%.3f\n'):format(themes.recast_color[1], themes.recast_color[2], themes.recast_color[3]));
     if (themes.extra_rows ~= 1) then f:write(('extrarows=%d\n'):format(themes.extra_rows)); end
     if (themes.extra_cols ~= 10) then f:write(('extracols=%d\n'):format(themes.extra_cols)); end
+    if (themes.editor_w > 0) then f:write(('editorsize=%d,%d\n'):format(themes.editor_w, themes.editor_h)); end
     f:close();
 end
 

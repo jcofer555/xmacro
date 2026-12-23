@@ -10,7 +10,9 @@
 *       or { macroRef = id, macroPaletteKey = key } pointing into macroDB
 *   hotbarCrossbar.slotActions[key][L2 | R2 | L2R2 | R2L2 | L2x2 | R2x2][slot] = the same
 *
-* Files are only read (as data, in an empty environment), never changed.
+* The import only reads files (as data, in an empty environment). The export
+* (xiui.export / xiui.write_profile) writes a new profiles\xmacro.lua and adds
+* that name to profilelist.lua (after copying it to profilelist.lua.xmacro.bak).
 * Each XIUI palette becomes a book named "XIUI <JOB>/<SUB> <palette>":
 *   hotbar N  -> set N, slots 1-10 on Ctrl, slots 11-20 on Alt
 *   crossbar  -> its own "... crossbar" book: set 1 L2 (Ctrl) / R2 (Alt),
@@ -234,6 +236,274 @@ function xiui.books(cfg)
         if (by_name[t].count > 0) then out[#out + 1] = by_name[t]; end
     end
     return out;
+end
+
+----------------------------------------------------------------------------
+-- Export: xmacro books -> a new XIUI profile
+----------------------------------------------------------------------------
+
+local function job_id(abbr)
+    if (abbr == nil) then return nil; end
+    for i, j in ipairs(JOBS) do if (j == abbr:upper()) then return i; end end
+    return nil;
+end
+
+-- Palette keys used anywhere in the settings (hotbars and crossbar).
+local function used_keys(cfg)
+    local keys = {};
+    for bar = 1, 10 do
+        local bs = cfg['hotbarBar' .. bar];
+        if (type(bs) == 'table' and type(bs.slotActions) == 'table') then
+            for k in pairs(bs.slotActions) do keys[k] = true; end
+        end
+    end
+    local cb = cfg.hotbarCrossbar;
+    if (type(cb) == 'table' and type(cb.slotActions) == 'table') then
+        for k in pairs(cb.slotActions) do keys[k] = true; end
+    end
+    return keys;
+end
+
+-- Book name -> XIUI palette key and whether it's a crossbar book, or nil.
+-- "XIUI WHM/BLM Teleports", "XIUI BST crossbar", "BST", "WHM/BLM" ...
+function xiui.book_key(cfg, title)
+    local t = tostring(title):gsub('^XIUI%s+', '');
+    local cross = false;
+    if (t:lower():match('%s+crossbar$')) then cross = true; t = t:gsub('%s+[cC][rR][oO][sS][sS][bB][aA][rR]$', ''); end
+    if (t:lower() == 'global') then return 'global', cross; end
+    local job, sub, rest = t:match('^(%a%a%a)/(%a%a%a)%s*(.*)$');
+    if (job == nil) then job, sub = t:match('^(%a%a%a)(%a%a%a)$'); rest = ''; end   -- "SMNWHM"
+    if (job == nil or job_id(job) == nil or (sub ~= nil and job_id(sub) == nil)) then
+        sub = nil;
+        job, rest = t:match('^(%a%a%a)%s*(.*)$');
+    end
+    local j, sj = job_id(job), sub and job_id(sub) or 0;
+    if (j == nil or (sub ~= nil and sj == nil)) then return nil; end
+    local keys = used_keys(cfg);
+    local cands = {};
+    if (rest ~= nil and rest ~= '') then
+        cands[#cands + 1] = ('%d:%d:palette:%s'):format(j, sj, rest);
+        cands[#cands + 1] = ('%d:%d:%s'):format(j, sj, rest);   -- pet palettes ("wyvern")
+    else
+        if (sub ~= nil) then cands[#cands + 1] = ('%d:%d:palette:%s/%s'):format(j, sj, JOBS[j], JOBS[sj]); end
+        cands[#cands + 1] = ('%d:%d:palette:Default'):format(j, sj);
+    end
+    for _, k in ipairs(cands) do if (keys[k]) then return k, cross; end end
+    return cands[1]:find(':palette:') and cands[1] or cands[#cands], cross;
+end
+
+local ACTIONS = { ['/ma'] = 'ma', ['/magic'] = 'ma', ['/ja'] = 'ja', ['/jobability'] = 'ja', ['/ws'] = 'ws',
+                  ['/weaponskill'] = 'ws', ['/item'] = 'item', ['/pet'] = 'pet' };
+
+-- One xmacro macro -> an XIUI slot. A single spell/ability/WS/item/pet/equip
+-- line becomes XIUI's own action (so XIUI shows its icon and recast); other
+-- macros become an XIUI macro that asks xmacro to run it
+-- (play = "/xm play ..." for this slot), so fallbacks and /xm lines still work.
+local function to_slot(m, play)
+    if (type(m) ~= 'table' or type(m.lines) ~= 'table' or #m.lines == 0) then return nil; end
+    local lines = {};
+    for _, l in ipairs(m.lines) do
+        if (type(l) == 'string') then
+            local t = l:gsub('^%s+', ''):gsub('%s+$', '');
+            if (t ~= '') then lines[#lines + 1] = t; end
+        end
+    end
+    if (#lines == 0) then return nil; end
+    local name = (type(m.name) == 'string' and m.name ~= '') and m.name or nil;
+    if (#lines == 1) then
+        local cmd, rest = lines[1]:match('^(/%S+)%s+(.+)$');
+        local kind = cmd and ACTIONS[cmd:lower()];
+        if (kind ~= nil) then
+            local a, tgt = rest:match('^"([^"]+)"%s*(.*)$');
+            if (a == nil) then a, tgt = rest:match('^([^<]-)%s*(<.*)$'); end
+            if (a == nil) then a, tgt = rest, ''; end
+            a = a:gsub('%s+$', '');
+            local tg = (tgt or ''):match('^<([^>]+)>%s*$');
+            if (a ~= '' and (tgt == nil or tgt == '' or tg ~= nil)) then
+                return { actionType = kind, action = a, target = tg or ((kind == 'item' or kind == 'pet') and 'me' or 't'), displayName = name or a };
+            end
+        end
+        local slot, a = lines[1]:match('^/[eE][qQ][uU][iI][pP]%s+(%S+)%s+"([^"]+)"%s*$');
+        if (slot ~= nil) then return { actionType = 'equip', action = a, equipSlot = slot:lower(), displayName = name or a }; end
+    end
+    -- Anything else (several lines, /xm if, fallbacks like Stone IV > III > II,
+    -- waits, gear swaps) runs through xmacro so it works exactly the same.
+    return { actionType = 'macro', action = name or lines[1], displayName = name, macroText = play };
+end
+
+local function deep_copy(t)
+    if (type(t) ~= 'table') then return t; end
+    local c = {};
+    for k, v in pairs(t) do c[k] = deep_copy(v); end
+    return c;
+end
+
+-- Builds the settings for the new profile: a copy of `base` (so the look and
+-- positions stay) with each exported book's palette replaced.
+-- books: { [title] = sets }, titles: list of book names to export.
+-- Returns cfg, exported { title, key, count }, skipped { title }.
+function xiui.export(base, books, titles)
+    local cfg = deep_copy(base);
+    local done, skipped = {}, {};
+    for _, title in ipairs(titles) do
+        local sets = books[title];
+        local key, cross = xiui.book_key(cfg, title);
+        if (type(sets) ~= 'table' or key == nil) then
+            skipped[#skipped + 1] = title;
+        else
+            local count = 0;
+            local function play(set, row, slot)
+                return ('/xm play "%s" %d %s %d'):format(title, set, row, slot);
+            end
+            if (cross) then
+                cfg.hotbarCrossbar = cfg.hotbarCrossbar or {};
+                cfg.hotbarCrossbar.slotActions = cfg.hotbarCrossbar.slotActions or {};
+                local modes = {};
+                for set, pair in ipairs(CROSS) do
+                    local s = sets[set];
+                    for r, mode in ipairs(pair) do
+                        local row = (r == 1) and 'ctrl' or 'alt';
+                        local t = s and s[row];
+                        if (type(t) == 'table') then
+                            for i = 1, 8 do
+                                local sl = to_slot(t[i], play(set, row, i));
+                                if (sl ~= nil) then
+                                    modes[mode] = modes[mode] or {};
+                                    modes[mode][i] = sl;
+                                    count = count + 1;
+                                end
+                            end
+                        end
+                    end
+                end
+                if (count > 0) then cfg.hotbarCrossbar.slotActions[key] = modes; end
+            else
+                local bars = {};
+                for bar = 1, 10 do
+                    local s = sets[bar];
+                    local slots = {};
+                    if (type(s) == 'table') then
+                        for r, row in ipairs({ 'ctrl', 'alt' }) do
+                            local t = s[row];
+                            if (type(t) == 'table') then
+                                for i = 1, 10 do
+                                    local sl = to_slot(t[i], play(bar, row, i));
+                                    if (sl ~= nil) then slots[(r - 1) * 10 + i] = sl; count = count + 1; end
+                                end
+                            end
+                        end
+                    end
+                    bars[bar] = slots;
+                end
+                for bar = 1, 10 do
+                    local bk = 'hotbarBar' .. bar;
+                    local had = type(cfg[bk]) == 'table' and type(cfg[bk].slotActions) == 'table' and cfg[bk].slotActions[key] ~= nil;
+                    if (count > 0 and (next(bars[bar]) ~= nil or had)) then
+                        cfg[bk] = cfg[bk] or {};
+                        cfg[bk].slotActions = cfg[bk].slotActions or {};
+                        cfg[bk].slotActions[key] = bars[bar];
+                    end
+                end
+            end
+            if (count > 0) then
+                done[#done + 1] = { title = title, key = key, count = count, cross = cross };
+            else
+                skipped[#skipped + 1] = title;
+            end
+        end
+    end
+    return cfg, done, skipped;
+end
+
+-- Lua text for a table of plain data (strings, numbers, booleans, tables).
+local function serialize(v, indent)
+    local tv = type(v);
+    if (tv == 'string') then return ('%q'):format(v); end
+    if (tv == 'number') then
+        if (v ~= v or v == math.huge or v == -math.huge) then return '0'; end
+        return (math.floor(v) == v) and ('%d'):format(v) or ('%.17g'):format(v);
+    end
+    if (tv == 'boolean') then return tostring(v); end
+    if (tv ~= 'table') then return 'nil'; end
+    indent = indent or '';
+    local inner = indent .. '    ';
+    local keys = {};
+    for k in pairs(v) do
+        if (type(k) == 'string' or type(k) == 'number') then keys[#keys + 1] = k; end
+    end
+    table.sort(keys, function (a, b)
+        if (type(a) == type(b)) then return a < b; end
+        return type(a) == 'number';
+    end);
+    local out = { '{\n' };
+    for _, k in ipairs(keys) do
+        local ks = (type(k) == 'number') and ('[%s]'):format(serialize(k)) or ('[%q]'):format(k);
+        out[#out + 1] = ('%s%s = %s,\n'):format(inner, ks, serialize(v[k], inner));
+    end
+    out[#out + 1] = indent .. '}';
+    return table.concat(out);
+end
+
+-- XIUI's own file layout: settings["a"]["b"] = value; one line each.
+local function legacy(prefix, v, out)
+    if (type(v) == 'table') then
+        out[#out + 1] = prefix .. ' = {};';
+        local keys = {};
+        for k in pairs(v) do
+            if (type(k) == 'string' or type(k) == 'number') then keys[#keys + 1] = k; end
+        end
+        table.sort(keys, function (a, b)
+            if (type(a) == type(b)) then return a < b; end
+            return type(a) == 'number';
+        end);
+        for _, k in ipairs(keys) do
+            legacy(('%s[%s]'):format(prefix, serialize(k)), v[k], out);
+        end
+    elseif (type(v) == 'string' or type(v) == 'number' or type(v) == 'boolean') then
+        out[#out + 1] = ('%s = %s;'):format(prefix, serialize(v));
+    end
+end
+
+local function settings_text(t)
+    local out = { 'local settings = {};' };
+    for _, k in ipairs((function () local ks = {}; for k in pairs(t) do ks[#ks + 1] = k; end; table.sort(ks, function (a, b) return tostring(a) < tostring(b); end); return ks; end)()) do
+        legacy(('settings[%s]'):format(serialize(k)), t[k], out);
+    end
+    out[#out + 1] = 'return settings;';
+    return table.concat(out, '\n') .. '\n';
+end
+
+-- Writes profiles\<name>.lua and adds the name to XIUI's profile list.
+-- The list is copied to profilelist.lua.xmacro.bak first. Returns true or nil, why.
+function xiui.write_profile(name, cfg)
+    local dir = base_dir() .. 'profiles\\';
+    local path = dir .. name .. '.lua';
+    local f = io.open(path, 'wb');
+    if (f == nil) then return nil, 'could not write ' .. path; end
+    f:write(settings_text({ userSettings = cfg }));
+    f:close();
+    local listpath = dir .. 'profilelist.lua';
+    local list = read_table(listpath) or { names = {}, order = {} };
+    list.names = list.names or {};
+    list.order = list.order or {};
+    local have = false;
+    for _, n in ipairs(list.names) do if (n == name) then have = true; end end
+    if (not have) then
+        local old = io.open(listpath, 'rb');
+        if (old ~= nil) then
+            local body = old:read('*a');
+            old:close();
+            local b = io.open(listpath .. '.xmacro.bak', 'wb');
+            if (b ~= nil) then b:write(body); b:close(); end
+        end
+        table.insert(list.names, name);
+        table.insert(list.order, name);
+        local lf = io.open(listpath, 'wb');
+        if (lf == nil) then return nil, 'could not update ' .. listpath; end
+        lf:write(settings_text(list));
+        lf:close();
+    end
+    return true;
 end
 
 return xiui;

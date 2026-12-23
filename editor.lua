@@ -619,13 +619,28 @@ function editor.draw()
     end
     sync();
 
-    imgui.SetNextWindowSize({ 760, 0 }, ImGuiCond_FirstUseEver);
+    -- Resizable: drag any edge or the bottom-right corner. The size is kept in settings.txt.
+    local th0 = ctx.themes;
+    local sw = (th0 and th0.editor_w or 0) > 0 and th0.editor_w or 760;
+    local sh = (th0 and th0.editor_h or 0) > 0 and th0.editor_h or 720;
+    imgui.SetNextWindowSize({ sw, sh }, ImGuiCond_FirstUseEver);
+    pcall(imgui.SetNextWindowSizeConstraints, { 480, 260 }, { 4000, 3000 });
     local body_err = nil;
     ed.focused = false;
     if (ctx.themes ~= nil) then pcall(ctx.themes.keep_on_top); end
     winsnap.Before('xmacro:editor');
-    if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_AlwaysAutoResize)) then
+    if (imgui.Begin('xmacro - macro editor', ed.open, ImGuiWindowFlags_None or 0)) then
       winsnap.After('xmacro:editor');
+      -- Remember a new size once the mouse is let go.
+      pcall(function ()
+          local w, h = imgui.GetWindowSize();
+          if (type(w) == 'table') then w, h = w.x or w[1], w.y or w[2]; end
+          w, h = math.floor(tonumber(w) or 0), math.floor(tonumber(h) or 0);
+          if (th0 ~= nil and w > 0 and h > 0 and (w ~= th0.editor_w or h ~= th0.editor_h) and not imgui.IsMouseDown(0)) then
+              th0.editor_w, th0.editor_h = w, h;
+              th0.save();
+          end
+      end);
       local fok, f = pcall(imgui.IsWindowFocused, ImGuiFocusedFlags_RootAndChildWindows or 3);
       if (not fok) then fok, f = pcall(imgui.IsWindowFocused); end
       ed.focused = fok and f == true;
@@ -1353,6 +1368,13 @@ function editor.draw()
             imgui.SameLine();
             if (imgui.Button('Import from XIUI')) then
                 if (ctx.import_xiui ~= nil) then pcall(flush, false); ctx.import_xiui(nil); end
+            end
+            imgui.SameLine();
+            if (imgui.Button('Export to XIUI')) then
+                if (ctx.export_xiui ~= nil) then pcall(flush, false); ctx.export_xiui(nil); end
+            end
+            if (imgui.IsItemHovered()) then
+                imgui.SetTooltip("Writes your books to a new XIUI profile called \"xmacro\" (a copy of your current XIUI profile,\nso your own profile isn't changed). Books named after a job (BST, WHM/BLM, \"XIUI PLD/WAR\") go to that\njob's hotbars: set N = hotbar N, Ctrl = slots 1-10, Alt = slots 11-20. \"... crossbar\" books go to the crossbar.\nMacros that use /xm lines run through xmacro. Then pick the \"xmacro\" profile in XIUI.");
             end
             if (imgui.IsItemHovered()) then
                 imgui.SetTooltip("Copies XIUI's hotbars and crossbar for this character's XIUI profile into books named\n\"XIUI <job>\" (hotbar N = set N, slots 1-10 on Ctrl, 11-20 on Alt; crossbar L2/R2 in its own book).\nBooks with the same name are replaced. XIUI's files are only read. /xm xiui <profile> picks another profile.");

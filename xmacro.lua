@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '8.8';
+addon.version  = '8.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -2067,6 +2067,76 @@ local function import_xiui(profile)
     msg(('Imported %d macro(s) into %d book(s) from XIUI profile "%s" (books named XIUI ...).'):fmt(n, #books, tostring(from)));
 end
 
+-- Writes xmacro's books to a new XIUI profile named "xmacro" (a copy of this
+-- character's current XIUI profile with those palettes replaced), so XIUI's
+-- own profile is never changed. only: one book name, or nil for every book
+-- that names a job ("BST", "WHM/BLM", "XIUI PLD/WAR", "XIUI BST crossbar").
+local XIUI_PROFILE = 'xmacro';
+local function export_xiui(only)
+    if (xm.data == nil or xm.data.books == nil) then err('No macros loaded yet.'); return; end
+    pcall(editor.flush);
+    local okp, sid = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0); end);
+    local base, from = nil, nil;
+    if (only ~= nil) then
+        -- One book: add it to an earlier export so the other books stay.
+        base = xiui.read(nil, nil, XIUI_PROFILE);
+        if (base ~= nil) then from = XIUI_PROFILE; end
+    end
+    if (base == nil) then
+        base, from = xiui.read(xm.char ~= '' and xm.char or 'default', okp and sid or nil, nil);
+        if (base == nil) then from = nil; end
+    end
+    if (base == nil) then
+        base = xiui.read(nil, nil, 'Default');
+        from = base and 'Default' or nil;
+    end
+    base = base or {};
+    local titles = {};
+    if (only ~= nil) then
+        for _, k in ipairs(storage.book_list(xm.data)) do
+            if (k:lower() == only:lower()) then titles[1] = k; end
+        end
+        if (#titles == 0) then err(('No book called %s.'):fmt(only)); return; end
+    else
+        titles = storage.book_list(xm.data);
+    end
+    local cfg, done, skipped = xiui.export(base, xm.data.books, titles);
+    if (#done == 0) then
+        err('Nothing to export: name a book after a job (BST, WHM/BLM, "XIUI PLD/WAR" ...) so XIUI knows where it goes.');
+        return;
+    end
+    local ok, why = xiui.write_profile(XIUI_PROFILE, cfg);
+    if (not ok) then err('XIUI export: ' .. tostring(why)); return; end
+    local n = 0;
+    for _, d in ipairs(done) do n = n + d.count; end
+    local dropped = 0;
+    for _, k in ipairs(titles) do
+        local sets = xm.data.books[k];
+        if (type(sets) == 'table') then
+            for set in pairs(sets) do
+                local st = sets[set];
+                local used = false;
+                if (type(set) == 'number' and set > 10 and type(st) == 'table') then
+                    for _, row in ipairs({ 'ctrl', 'alt' }) do
+                        for _, m in pairs(type(st[row]) == 'table' and st[row] or {}) do
+                            if (type(m) == 'table' and type(m.lines) == 'table' and #m.lines > 0) then used = true; end
+                        end
+                    end
+                end
+                if (used) then dropped = dropped + 1; end
+            end
+        end
+    end
+    msg(('Exported %d macro(s) from %d book(s) to the XIUI profile "%s"%s. Type /addon reload xiui, then pick that profile in XIUI\'s settings.')
+        :fmt(n, #done, XIUI_PROFILE, from and (' (look and layout copied from "%s")'):fmt(from) or ''));
+    if (#skipped > 0) then
+        msg(('Not exported (empty, or the book name isn\'t a job): %s'):fmt(table.concat(skipped, ', ')));
+    end
+    if (dropped > 0) then
+        msg(('XIUI has 10 hotbars, so %d set(s) past set 10 were left out.'):fmt(dropped));
+    end
+end
+
 -- A game book always replaces the xmacro book with the same name, so
 -- there is only ever one book per name (never "WHM (game)"), and the
 -- game's books come first, in the game's order.
@@ -2493,6 +2563,7 @@ editor.init({
     run_lines  = run_lines,
     import     = import_game_macros,
     import_xiui = import_xiui,
+    export_xiui = export_xiui,
     export     = export_macros,
     game_export  = export_to_game,
     game_restore = restore_game,
@@ -2593,6 +2664,27 @@ ashita.events.register('command', 'xmacro_command', function (e)
         for _, n in ipairs(found) do
             msg(('Learned {%s}. Type {%s} in a macro to use it.'):fmt(n, n));
         end
+        return;
+    end
+
+    -- /xm xiuiexport [book]   write books to the XIUI profile "xmacro"
+    if (sub == 'xiuiexport') then
+        local b = args[3] and table.concat(args, ' ', 3):gsub('^"(.*)"$', '%1') or nil;
+        export_xiui(b);
+        return;
+    end
+
+    -- /xm play "<book>" <set> <ctrl|alt> <slot>   run one macro from any book
+    -- (XIUI slots exported from macros that use xmacro's own /xm lines).
+    if (sub == 'play') then
+        local rest = e.command:match('^%S+%s+%S+%s*(.*)$') or '';
+        local book, set, row, slot = rest:match('^"([^"]+)"%s+(%d+)%s+(%a+)%s+(%d+)%s*$');
+        if (book == nil) then book, set, row, slot = rest:match('^(%S+)%s+(%d+)%s+(%a+)%s+(%d+)%s*$'); end
+        local sets = book and xm.data and xm.data.books and xm.data.books[book];
+        local m = sets and sets[tonumber(set)] and sets[tonumber(set)][row:lower()] and sets[tonumber(set)][row:lower()][tonumber(slot)];
+        if (m == nil) then err('Usage: /xm play "<book>" <set> <ctrl|alt> <slot> (no macro there).'); return; end
+        run_lines(m.name, m.lines);
+        xm.running = ('%s %s %s %s (%s)'):fmt(book, set, row, slot, tostring(m.name));
         return;
     end
 

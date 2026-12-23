@@ -33,7 +33,7 @@ These are mockups drawn to match xmacro's layout (v8.2), not in-game captures.
 - Knows Ready charges (3 charges, 45s each) and moves that cost 2 or 3.
 - A recast countdown in a small circle on macros that are waiting (corner, size and colour can be changed).
 - `/xm waitbuff` (for example Invisible waits for Sneak), `/xm use` (gear as soon as its delay is over).
-- Skillchain and magic burst markers, themes, layouts, window snapping, auto-translate, sharing, import/export with the game's own macros, importing from XIUI, and keeping every character's macros the same.
+- Skillchain and magic burst markers, themes, layouts, window snapping, auto-translate, sharing, import/export with the game's own macros, importing from and exporting to XIUI, and keeping every character's macros the same.
 
 ## Files
 
@@ -47,7 +47,7 @@ Copy the whole `xmacro` folder:
 | `usable.lua` | Checks whether a spell, ability, item or gear can be used, and the `/xm if` conditions |
 | `themes.lua` | Themes, layout and extra-row settings |
 | `gamefiles.lua` | Reading and writing the game's own macro files |
-| `xiui.lua` | Reading XIUI's hotbar and crossbar macros for the import |
+| `xiui.lua` | Reading XIUI's hotbar and crossbar macros for the import, and writing the export profile |
 | `share.lua` | Share codes and sending macros to other players |
 | `sc.lua`, `scdata.lua` | Skillchain and magic burst markers |
 | `at.lua`, `atlist.lua` | Auto-translate `{Name}` phrases |
@@ -91,6 +91,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 
 - The **Character** list at the top shows every character that has an xmacro file. Pick one to view or edit their macros (changes save to their file). If that character has a book with the same name as the one you were looking at (for example BST), the editor stays on that book and set. Export to a file and import from a file work on whichever character is picked. Importing or exporting your in-game macros only works for the character you're logged in as.
 - The bar and the editor are hidden at the character select screen.
+- Resize the editor by dragging any edge or the bottom-right corner. It remembers the size (`editorsize` in `settings.txt`). If everything doesn't fit, the window scrolls.
 
 - Pick a book, the Ctrl or Alt bar, and a pair of sets (1-2, 3-4, ...). Like the in-game bar, the first set of the pair is the top row and the second the bottom row. Click a slot to edit it.
 - Type a name and as many lines as you want. Changes save by themselves a moment after you stop typing (and when you pick another slot or close the editor).
@@ -293,6 +294,16 @@ Books go into the character picked in the **Character** list, so you can copy bo
 - Books with the same name are replaced, so you can import again after changing XIUI. Your other books aren't touched.
 - `/xm xiui list` shows XIUI's profiles, and `/xm xiui <profile>` imports from another one.
 
+## Exporting to XIUI
+
+**Export to XIUI** (next to **Import from XIUI**), or `/xm xiuiexport`, puts your xmacro books on XIUI's hotbars. It writes a new XIUI profile called `xmacro`, so your own XIUI profile is never changed. The new profile starts as a copy of the profile your character uses, so the look and bar positions stay the same. Then type `/addon reload xiui` and pick the `xmacro` profile in XIUI's settings. Pick your old profile again any time to go back.
+
+- A book goes to the job its name says: `BST`, `WHM/BLM`, `SMNWHM`, or an imported `XIUI PLD/WAR` or `XIUI WHM/BLM Teleports`. A book with just a job name fills that job's `Default` palette. Books whose name isn't a job, and empty books, are left out, and the chat says which.
+- Set N goes on hotbar N. Ctrl goes on slots 1-10 and Alt on slots 11-20. XIUI has 10 hotbars, so sets past 10 are left out. `... crossbar` books go back on the crossbar (set 1 L2/R2, set 2 L2R2/R2L2, set 3 L2x2/R2x2).
+- A macro that's one spell, ability, weapon skill, item, pet command or `/equip` line becomes XIUI's own action, so XIUI shows its icon and recast. Any other macro becomes an XIUI macro that runs `/xm play "<book>" <set> <ctrl|alt> <slot>`, so xmacro still runs it, with the fallbacks, `/xm if` lines and waits all working. Keep xmacro loaded for those.
+- `/xm xiuiexport <book>` exports just one book and adds it to the `xmacro` profile, keeping books you exported before.
+- XIUI's `profilelist.lua` gets the new name added. A copy of the old list is saved next to it as `profilelist.lua.xmacro.bak`.
+
 ## Copying your game macros
 
 `/xm import` (or the **Import my game macros** button) reads the game's macro files in `FINAL FANTASY XI\USER\<your folder>` and copies in all of the game's books (empty ones too, so the list matches the game), using the book names from the game. The game files are only read, never changed. Books keep the game's order. A game book replaces the xmacro book with the same name, so there is only ever one book per name (no "BST (game)" copies). Older "(game)" copies are removed when the addon loads your file. If more than one character folder is found, the editor lists them so you can pick yours. Auto-translate phrases are copied as they are and show in the editor as `{Phrase}` tags (see Auto-translate below).
@@ -304,6 +315,8 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xmacro` or `/xm` | Open the macro editor |
 | `/xm import` | Copy your game macros into xmacro |
 | `/xm xiui [profile]` / `/xm xiui list` | Copy XIUI's hotbar and crossbar macros into "XIUI ..." books (see above) |
+| `/xm xiuiexport [book]` | Write your books to the XIUI profile `xmacro` (see Exporting to XIUI) |
+| `/xm play "<book>" <set> <ctrl\|alt> <slot>` | Run one macro from any book (what exported XIUI slots use) |
 | `/xm export [book]` | Export all books, or one book, to the exports folder |
 | `/xm delexport <file>` / `/xm delexport all` | Delete one export (its .lua and .txt) or every file in the exports folder |
 | `/xm gameexport` | Back up the game's macros, then write xmacro's books into them |
