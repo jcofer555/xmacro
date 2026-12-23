@@ -4,6 +4,7 @@ macros/*
 *.state
 *.bak
 settings.txt
+settings_*.txt
 exports/
 backups/
 logs/

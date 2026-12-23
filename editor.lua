@@ -588,6 +588,19 @@ local function begin_combo(label, preview, flags)
     return open;
 end
 
+-- Tooltip for the item just drawn, unless tooltips are turned off in Settings.
+local function tip(text)
+    if (ctx.themes ~= nil and ctx.themes.tooltips == false) then return; end
+    if (imgui.IsItemHovered()) then imgui.SetTooltip(text); end
+end
+
+-- Draws nothing: returns r after giving the item just drawn a tooltip, so
+-- "if (T(imgui.Button('X'), 'help')) then" works like the plain button.
+local function T(r, text)
+    tip(text);
+    return r;
+end
+
 local function begin_child(id, height)
     local forms = {
         function () return imgui.BeginChild(id, { 0, height }, ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1); end,
@@ -648,7 +661,7 @@ function editor.draw()
         -- Character -----------------------------------------------------
         local me = ctx.char_name();
         imgui.SetNextItemWidth(220);
-        if (begin_combo('Character', ed.view or ((me ~= '' and me or 'you') .. ' (logged in)'))) then
+        if (T(begin_combo('Character', ed.view or ((me ~= '' and me or 'you') .. ' (logged in)')), 'Pick whose macros to view and edit. Changes save to that character\'s file.')) then
             for i, name in ipairs(ctx.list_chars()) do
                 imgui.PushID(('xm_char_%d'):format(i));
                 local mine = (name == me);
@@ -680,160 +693,214 @@ function editor.draw()
             end
             imgui.EndCombo();
         end
-        -- Theme ----------------------------------------------------------
+        -- Tabs: Macros (books, sets, macros, import/export) and Settings.
         imgui.SameLine();
-        imgui.SetNextItemWidth(130);
-        local th = ctx.themes;
-        if (begin_combo('Theme', th.current)) then
-            for i, n in ipairs(th.names) do
-                imgui.PushID(('xm_theme_%d'):format(i));
-                if (imgui.Selectable(n, n == th.current)) then th.set(n); end
-                imgui.PopID();
+        if (imgui.RadioButton('Macros##xm_tab_macros', ed.tab ~= 'settings')) then ed.tab = 'macros'; end
+        tip('Books, sets and macros: edit, copy, paste, delete, import and export.');
+        imgui.SameLine();
+        if (imgui.RadioButton('Settings##xm_tab_settings', ed.tab == 'settings')) then ed.tab = 'settings'; end
+        tip('Look, layout, positions, recast countdown, tooltips and other options.\nThey apply to every character.');
+        if (ed.tab == 'settings') then
+            imgui.Separator();
+            -- Theme ----------------------------------------------------------
+            imgui.SetNextItemWidth(130);
+            local th = ctx.themes;
+            if (T(begin_combo('Theme', th.current), 'Colours for the macro bar and this window.')) then
+                for i, n in ipairs(th.names) do
+                    imgui.PushID(('xm_theme_%d'):format(i));
+                    if (imgui.Selectable(n, n == th.current)) then th.set(n); end
+                    imgui.PopID();
+                end
+                imgui.EndCombo();
             end
-            imgui.EndCombo();
-        end
-        -- Colour of the selected (hovered) macro box on the bar.
-        imgui.SameLine();
-        ed.sel_use[1] = (th.sel_color ~= nil);
-        if (imgui.Checkbox('Selected box colour##xm_sel_use', ed.sel_use)) then
-            th.sel_color = ed.sel_use[1] and { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] } or nil;
-            th.save();
-        end
-        if (th.sel_color ~= nil) then
-            ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] = th.sel_color[1], th.sel_color[2], th.sel_color[3];
+            -- Colour of the selected (hovered) macro box on the bar.
             imgui.SameLine();
-            imgui.SetNextItemWidth(200);
-            if (imgui.ColorEdit3('##xm_sel_col', ed.sel_col)) then
-                th.sel_color = { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] };
-                ed.sel_dirty = os.clock();
-            end
-        end
-        imgui.SameLine();
-        ed.on_top[1] = (th.on_top == true);
-        if (imgui.Checkbox('Always on top##xm_on_top', ed.on_top)) then
-            th.on_top = ed.on_top[1];
-            th.save();
-        end
-        if (imgui.IsItemHovered()) then
-            imgui.SetTooltip('Keeps the macro bar and this window in front of other addon windows.\nOther windows still come forward while you click, drag or type in them.');
-        end
-        -- Extra row, positions, X x2 ------------------------------------
-        ed.extra_on[1] = (th.extra_on == true);
-        if (imgui.Checkbox('Extra row##xm_extra_on', ed.extra_on)) then
-            th.extra_on = ed.extra_on[1];
-            th.save();
-        end
-        if (imgui.IsItemHovered()) then
-            imgui.SetTooltip('A row of 10 macros for special things (Warp Cudgel, Reraise Earring...).\nThe same in every book and set. Ctrl+Alt+1-0 runs them; tap Ctrl+Alt\nor press LB+RB to open it like a bar; click a box to run it.\nEdit it by picking "Extra row" next to Ctrl/Alt below.');
-        end
-        if (th.extra_on) then
-            imgui.SameLine();
-            ed.extra_always[1] = (th.extra_always == true);
-            if (imgui.Checkbox('Always show it##xm_extra_always', ed.extra_always)) then
-                th.extra_always = ed.extra_always[1];
+            ed.sel_use[1] = (th.sel_color ~= nil);
+            if (T(imgui.Checkbox('Selected box colour##xm_sel_use', ed.sel_use), 'Use your own colour for the highlighted box on the bar.')) then
+                th.sel_color = ed.sel_use[1] and { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] } or nil;
                 th.save();
             end
-        end
-        imgui.SameLine();
-        ed.grey_out[1] = (th.grey_out == true);
-        if (imgui.Checkbox('Grey out unusable macros##xm_grey', ed.grey_out)) then
-            th.grey_out = ed.grey_out[1];
-            th.save();
-        end
-        if (imgui.IsItemHovered()) then
-            imgui.SetTooltip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
-        end
-        -- Recast countdown: a number in a circle on macros waiting for a recast.
-        ed.recast[1] = (th.recast == true);
-        if (imgui.Checkbox('Recast countdown##xm_recast', ed.recast)) then
-            th.recast = ed.recast[1];
-            th.save();
-        end
-        if (imgui.IsItemHovered()) then
-            imgui.SetTooltip('Shows how long until a macro can be used again, in a small circle on its box\n(seconds, then minutes like "3m"). Only on macros that are waiting for a spell,\nability, Ready charge or gear recast.');
-        end
-        if (th.recast) then
-            imgui.SameLine();
-            imgui.SetNextItemWidth(120);
-            if (begin_combo('Where##xm_recast_pos', th.RECAST_POS_NAMES[th.recast_pos] or th.recast_pos)) then
-                for _, p in ipairs(th.RECAST_POS) do
-                    if (imgui.Selectable(th.RECAST_POS_NAMES[p] .. '##xm_rp_' .. p, th.recast_pos == p)) then
-                        th.recast_pos = p;
-                        th.save();
-                    end
+            if (th.sel_color ~= nil) then
+                ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] = th.sel_color[1], th.sel_color[2], th.sel_color[3];
+                imgui.SameLine();
+                imgui.SetNextItemWidth(200);
+                if (T(imgui.ColorEdit3('##xm_sel_col', ed.sel_col), 'Colour of the highlighted box on the bar.')) then
+                    th.sel_color = { ed.sel_col[1], ed.sel_col[2], ed.sel_col[3] };
+                    ed.sel_dirty = os.clock();
                 end
-                imgui.EndCombo();
             end
             imgui.SameLine();
-            local SIZES = { 'Small', 'Medium', 'Large' };
-            imgui.SetNextItemWidth(90);
-            if (begin_combo('Size##xm_recast_size', SIZES[th.recast_size] or 'Medium')) then
-                for i, n in ipairs(SIZES) do
-                    if (imgui.Selectable(n .. '##xm_rs_' .. i, th.recast_size == i)) then
-                        th.recast_size = i;
-                        th.save();
-                    end
+            ed.on_top[1] = (th.on_top == true);
+            if (imgui.Checkbox('Always on top##xm_on_top', ed.on_top)) then
+                th.on_top = ed.on_top[1];
+                th.save();
+            end
+            tip('Keeps the macro bar and this window in front of other addon windows.\nOther windows still come forward while you click, drag or type in them.');
+            -- Extra row, positions, X x2 ------------------------------------
+            ed.extra_on[1] = (th.extra_on == true);
+            if (imgui.Checkbox('Extra row##xm_extra_on', ed.extra_on)) then
+                th.extra_on = ed.extra_on[1];
+                th.save();
+            end
+            tip('A row of 10 macros for special things (Warp Cudgel, Reraise Earring...).\nThe same in every book and set. Ctrl+Alt+1-0 runs them; tap Ctrl+Alt\nor press LB+RB to open it like a bar; click a box to run it.\nEdit it by picking "Extra row" next to Ctrl/Alt below.');
+            if (th.extra_on) then
+                imgui.SameLine();
+                ed.extra_always[1] = (th.extra_always == true);
+                if (T(imgui.Checkbox('Always show it##xm_extra_always', ed.extra_always), 'Keep the extra row on screen all the time, not just while Ctrl+Alt is held.')) then
+                    th.extra_always = ed.extra_always[1];
+                    th.save();
                 end
-                imgui.EndCombo();
             end
             imgui.SameLine();
-            local rc = th.recast_color;
-            ed.recast_col[1], ed.recast_col[2], ed.recast_col[3] = rc[1], rc[2], rc[3];
-            imgui.SetNextItemWidth(200);
-            if (imgui.ColorEdit3('Circle colour##xm_recast_col', ed.recast_col)) then
-                th.recast_color = { ed.recast_col[1], ed.recast_col[2], ed.recast_col[3] };
-                ed.sel_dirty = os.clock();
+            ed.grey_out[1] = (th.grey_out == true);
+            if (imgui.Checkbox('Grey out unusable macros##xm_grey', ed.grey_out)) then
+                th.grey_out = ed.grey_out[1];
+                th.save();
             end
-        end
-        -- Keep every character's macros the same.
-        local sync_box = { th.sync == true or ed.sync_confirm == true };
-        if (imgui.Checkbox("Keep all characters' macros the same##xm_sync", sync_box)) then
-            if (sync_box[1]) then
-                ed.sync_confirm = true;
-            else
-                ed.sync_confirm = false;
-                if (ctx.sync_off ~= nil) then ctx.sync_off(); end
+            tip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
+            -- Recast countdown: a number in a circle on macros waiting for a recast.
+            ed.recast[1] = (th.recast == true);
+            if (imgui.Checkbox('Recast countdown##xm_recast', ed.recast)) then
+                th.recast = ed.recast[1];
+                th.save();
             end
-        end
-        if (imgui.IsItemHovered()) then
-            imgui.SetTooltip("Any change to one character's macros (books, sets, extra row) is copied to every other character.\nEach character keeps its own settings, like chat delay and auto waits.");
-        end
-        if (ed.sync_confirm) then
-            local from = ed.view or ctx.char_name();
-            imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, ("This replaces every other character's macros with %s's. Their old files are kept as .presync.bak."):format(from));
-            if (imgui.Button(('Yes, copy %s to everyone##xm_sync_yes'):format(from))) then
-                pcall(flush, false);
-                ed.sync_confirm = false;
-                if (ctx.sync_on ~= nil) then ctx.sync_on(from, D()); end
+            tip('Shows how long until a macro can be used again, in a small circle on its box\n(seconds, then minutes like "3m"). Only on macros that are waiting for a spell,\nability, Ready charge or gear recast.');
+            if (th.recast) then
+                imgui.SameLine();
+                imgui.SetNextItemWidth(120);
+                if (T(begin_combo('Where##xm_recast_pos', th.RECAST_POS_NAMES[th.recast_pos] or th.recast_pos), 'Which corner of the macro box the countdown circle sits in.')) then
+                    for _, p in ipairs(th.RECAST_POS) do
+                        if (imgui.Selectable(th.RECAST_POS_NAMES[p] .. '##xm_rp_' .. p, th.recast_pos == p)) then
+                            th.recast_pos = p;
+                            th.save();
+                        end
+                    end
+                    imgui.EndCombo();
+                end
+                imgui.SameLine();
+                local SIZES = { 'Small', 'Medium', 'Large' };
+                imgui.SetNextItemWidth(90);
+                if (T(begin_combo('Size##xm_recast_size', SIZES[th.recast_size] or 'Medium'), 'How big the countdown circle is.')) then
+                    for i, n in ipairs(SIZES) do
+                        if (imgui.Selectable(n .. '##xm_rs_' .. i, th.recast_size == i)) then
+                            th.recast_size = i;
+                            th.save();
+                        end
+                    end
+                    imgui.EndCombo();
+                end
+                imgui.SameLine();
+                local rc = th.recast_color;
+                ed.recast_col[1], ed.recast_col[2], ed.recast_col[3] = rc[1], rc[2], rc[3];
+                imgui.SetNextItemWidth(200);
+                if (T(imgui.ColorEdit3('Circle colour##xm_recast_col', ed.recast_col), 'Colour of the countdown circle.')) then
+                    th.recast_color = { ed.recast_col[1], ed.recast_col[2], ed.recast_col[3] };
+                    ed.sel_dirty = os.clock();
+                end
+            end
+            -- Keep every character's macros the same.
+            local sync_box = { th.sync == true or ed.sync_confirm == true };
+            if (imgui.Checkbox("Keep all characters' macros the same##xm_sync", sync_box)) then
+                if (sync_box[1]) then
+                    ed.sync_confirm = true;
+                else
+                    ed.sync_confirm = false;
+                    if (ctx.sync_off ~= nil) then ctx.sync_off(); end
+                end
+            end
+            tip("Any change to one character's macros (books, sets, extra row) is copied to every other character.\nEach character keeps its own settings, like chat delay and auto waits.");
+            if (ed.sync_confirm) then
+                local from = ed.view or ctx.char_name();
+                imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, ("This replaces every other character's macros with %s's. Their old files are kept as .presync.bak."):format(from));
+                if (T(imgui.Button(('Yes, copy %s to everyone##xm_sync_yes'):format(from)), 'Copies this character\'s macros to every other character, then keeps them the same.')) then
+                    pcall(flush, false);
+                    ed.sync_confirm = false;
+                    if (ctx.sync_on ~= nil) then ctx.sync_on(from, D()); end
+                end
+                imgui.SameLine();
+                if (T(imgui.Button('Cancel##xm_sync_no'), 'Don\'t turn it on.')) then ed.sync_confirm = false; end
+            end
+            -- Keep every character's own settings the same.
+            local ss_box = { th.sync_settings == true or ed.ssync_confirm == true };
+            if (imgui.Checkbox("Keep all characters' settings the same##xm_ssync", ss_box)) then
+                if (ss_box[1]) then
+                    ed.ssync_confirm = true;
+                else
+                    ed.ssync_confirm = false;
+                    if (ctx.sync_settings_off ~= nil) then ctx.sync_settings_off(); end
+                end
+            end
+            tip("Each character has its own settings: everything on this tab, plus chat delay, auto waits,\nCtrl+R reply, skillchain markers and the rest. Tick this to give all your characters the same settings,\nso a change on one changes them all. Untick it to let each character change its own again.");
+            if (ed.ssync_confirm) then
+                local from = ed.view or ctx.char_name();
+                imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, ("This replaces every other character's settings with %s's. Their macros aren't touched."):format(from));
+                if (T(imgui.Button(('Yes, copy %s\'s settings to everyone##xm_ssync_yes'):format(from)), 'Copies these settings to every other character, then keeps them the same.')) then
+                    pcall(flush, false);
+                    ed.ssync_confirm = false;
+                    if (ctx.sync_settings_on ~= nil) then ctx.sync_settings_on(from, D()); end
+                end
+                imgui.SameLine();
+                if (T(imgui.Button('Cancel##xm_ssync_no'), 'Don\'t turn it on.')) then ed.ssync_confirm = false; end
+            end
+            -- Label first, then its box: "Bar position:  X [  ]  Y [  ]".
+            local function pos_input(label, id, key)
+                imgui.SameLine();
+                imgui.Text(label);
+                imgui.SameLine();
+                imgui.SetNextItemWidth(95);
+                local buf = { th[key] };
+                if (T(imgui.InputInt('##' .. id, buf, 10), 'Screen position in pixels. Changes save a moment after you stop typing.')) then
+                    th[key] = math.max(0, math.min(7680, buf[1]));
+                    ed.pos_dirty = os.clock();
+                end
+            end
+            imgui.Text('Bar position:      ');
+            pos_input('X', 'xm_bx', 'bar_x');
+            pos_input('Y', 'xm_by', 'bar_y');
+            imgui.SameLine();
+            if (T(imgui.Button((ed.preview_bar and 'Hide preview' or 'Preview bar') .. '##xm_showpos'), 'Shows the bar (and extra row) where it will appear, so you can line it up.')) then ed.preview_bar = not ed.preview_bar; end
+            if (th.extra_on) then
+                imgui.Text('Extra row position:');
+                pos_input('X', 'xm_ex', 'extra_x');
+                pos_input('Y', 'xm_ey', 'extra_y');
+            end
+            if (ed.pos_dirty ~= nil and os.clock() - ed.pos_dirty > 0.6) then ed.pos_dirty = nil; th.save(); end
+            -- Save the colour once you stop dragging it.
+            if (ed.sel_dirty ~= nil and os.clock() - ed.sel_dirty > 0.6) then ed.sel_dirty = nil; th.save(); end
+
+            -- Layout ---------------------------------------------------------
+            -- Macros per row and sets shown at once, for the bar and this editor.
+            local cols, per = th.cols or 10, th.sets_shown or 2;
+            imgui.Text('Layout:');
+            imgui.SameLine();
+            imgui.SetNextItemWidth(110);
+            local c_buf = { cols };
+            if (T(imgui.InputInt('Macros per row##xm_cols', c_buf), 'How many macros go on each row of the bar and this editor (1-10).')) then th.set_layout(c_buf[1], nil); end
+            imgui.SameLine();
+            imgui.SetNextItemWidth(110);
+            local s_buf = { per };
+            if (T(imgui.InputInt('Sets shown##xm_sets', s_buf), 'How many sets show at once on the bar and in this editor (1-4).')) then th.set_layout(nil, s_buf[1]); end
+            if (th.extra_on) then
+                -- Extra rows: how many, and macros per line (like the Ctrl/Alt layout).
+                imgui.Text('Extra rows:');
+                imgui.SameLine();
+                local xr_buf = { th.extra_rows or 1 };
+                imgui.SetNextItemWidth(95);
+                if (T(imgui.InputInt('Rows (1-4)##xm_xrows', xr_buf), 'How many extra rows there are (1-4). Up/Down on the extra row moves between them.')) then th.set_extra_layout(xr_buf[1], nil); end
+                imgui.SameLine();
+                local xc_buf = { th.extra_cols or 10 };
+                imgui.SetNextItemWidth(95);
+                if (T(imgui.InputInt('Macros per row (1-10)##xm_xcols', xc_buf), 'How many macros each extra row shows (1-10).')) then th.set_extra_layout(nil, xc_buf[1]); end
             end
             imgui.SameLine();
-            if (imgui.Button('Cancel##xm_sync_no')) then ed.sync_confirm = false; end
+            imgui.TextDisabled('(1-10 per row, 1-4 sets)');
+
+            -- Tooltips on or off (this setting's own tooltip always shows).
+            local tt = { th.tooltips ~= false };
+            if (imgui.Checkbox('Show tooltips##xm_tooltips', tt)) then th.tooltips = tt[1]; th.save(); end
+            if (imgui.IsItemHovered()) then imgui.SetTooltip('Shows a short help box when the mouse is over a button or box in this window.'); end
+            return;
         end
-        -- Label first, then its box: "Bar position:  X [  ]  Y [  ]".
-        local function pos_input(label, id, key)
-            imgui.SameLine();
-            imgui.Text(label);
-            imgui.SameLine();
-            imgui.SetNextItemWidth(95);
-            local buf = { th[key] };
-            if (imgui.InputInt('##' .. id, buf, 10)) then
-                th[key] = math.max(0, math.min(7680, buf[1]));
-                ed.pos_dirty = os.clock();
-            end
-        end
-        imgui.Text('Bar position:      ');
-        pos_input('X', 'xm_bx', 'bar_x');
-        pos_input('Y', 'xm_by', 'bar_y');
-        imgui.SameLine();
-        if (imgui.Button((ed.preview_bar and 'Hide preview' or 'Preview bar') .. '##xm_showpos')) then ed.preview_bar = not ed.preview_bar; end
-        if (th.extra_on) then
-            imgui.Text('Extra row position:');
-            pos_input('X', 'xm_ex', 'extra_x');
-            pos_input('Y', 'xm_ey', 'extra_y');
-        end
-        if (ed.pos_dirty ~= nil and os.clock() - ed.pos_dirty > 0.6) then ed.pos_dirty = nil; th.save(); end
-        -- Save the colour once you stop dragging it.
-        if (ed.sel_dirty ~= nil and os.clock() - ed.sel_dirty > 0.6) then ed.sel_dirty = nil; th.save(); end
         if (not is_current()) then
             imgui.TextColored({ 1.0, 0.8, 0.3, 1.0 }, 'Editing another character. Changes save to their file.');
         end
@@ -841,7 +908,7 @@ function editor.draw()
 
         -- Books ---------------------------------------------------------
         imgui.SetNextItemWidth(220);
-        if (begin_combo('Book', ed.book ~= nil and tostring(ed.book) or '(no books yet)')) then
+        if (T(begin_combo('Book', ed.book ~= nil and tostring(ed.book) or '(no books yet)'), 'The book you\'re editing. Books keep the order they were made or imported in.')) then
             for i, k in ipairs(sorted_books()) do
                 imgui.PushID(('xm_book_%d'):format(i));
                 if (imgui.Selectable(('%d. %s'):format(i, tostring(k)), k == ed.book)) then select_book(k); end
@@ -852,7 +919,7 @@ function editor.draw()
         if (ed.book ~= nil) then
             imgui.SameLine();
             if (is_current()) then
-                if (imgui.Button('Use this book now')) then
+                if (T(imgui.Button('Use this book now'), 'Makes this book and set the ones the macro bar uses right now.')) then
                     ctx.xm.book = ed.book;
                     ctx.xm.set  = ed.set;
                     ctx.save_state();
@@ -860,7 +927,7 @@ function editor.draw()
                 imgui.SameLine();
             end
             if (ed.confirm_books) then
-                if (imgui.Button('Really delete ALL books?')) then
+                if (T(imgui.Button('Really delete ALL books?'), 'Deletes every book for this character. This can\'t be undone.')) then
                     data.books = {};
                     data.book_order = {};
                     data.jobs = {};
@@ -870,18 +937,18 @@ function editor.draw()
                     select_book(nil);
                 end
                 imgui.SameLine();
-                if (imgui.Button('Cancel##xm_cancel_books')) then ed.confirm_books = false; end
+                if (T(imgui.Button('Cancel##xm_cancel_books'), 'Keep the books.')) then ed.confirm_books = false; end
             elseif (not ed.confirm) then
-                if (imgui.Button('Delete selected book')) then ed.confirm = true; end
+                if (T(imgui.Button('Delete selected book'), 'Deletes the book shown above (asks first).')) then ed.confirm = true; end
                 imgui.SameLine();
-                if (imgui.Button('Delete all books')) then ed.confirm_books = true; end
+                if (T(imgui.Button('Delete all books'), 'Deletes every book (asks first).')) then ed.confirm_books = true; end
                 imgui.SameLine();
-                if (imgui.Button(ed.multi and 'Close book list##xm_multi' or 'Delete several books##xm_multi')) then
+                if (T(imgui.Button(ed.multi and 'Close book list##xm_multi' or 'Delete several books##xm_multi'), 'Tick several books and delete them together.')) then
                     ed.multi = not ed.multi;
                     ed.multi_pick, ed.multi_confirm = {}, false;
                 end
             else
-                if (imgui.Button('Really delete ' .. tostring(ed.book) .. '?')) then
+                if (T(imgui.Button('Really delete ' .. tostring(ed.book) .. '?'), 'Deletes this book. This can\'t be undone.')) then
                     data.books[ed.book] = nil;
                     for j, b in pairs(data.jobs or {}) do
                         if (b == ed.book) then data.jobs[j] = nil; end
@@ -891,7 +958,7 @@ function editor.draw()
                     select_book(sorted_books()[1]);
                 end
                 imgui.SameLine();
-                if (imgui.Button('Cancel##xm_cancel_book')) then ed.confirm = false; end
+                if (T(imgui.Button('Cancel##xm_cancel_book'), 'Keep the book.')) then ed.confirm = false; end
             end
         end
 
@@ -903,15 +970,15 @@ function editor.draw()
             for _, k in ipairs(list) do if (ed.multi_pick[k]) then n_picked = n_picked + 1; end end
             imgui.Text(('Tick the books to delete (%d picked):'):format(n_picked));
             imgui.SameLine();
-            if (imgui.SmallButton('All##xm_multi_all')) then for _, k in ipairs(list) do ed.multi_pick[k] = true; end end
+            if (T(imgui.SmallButton('All##xm_multi_all'), 'Tick every book.')) then for _, k in ipairs(list) do ed.multi_pick[k] = true; end end
             imgui.SameLine();
-            if (imgui.SmallButton('None##xm_multi_none')) then ed.multi_pick = {}; ed.multi_confirm = false; end
+            if (T(imgui.SmallButton('None##xm_multi_none'), 'Untick every book.')) then ed.multi_pick = {}; ed.multi_confirm = false; end
             local open_child = begin_child('##xm_multi_list', math.min(220, 26 + 24 * math.ceil(#list / 3)));
             if (open_child) then
                 if (imgui.Columns ~= nil) then pcall(imgui.Columns, 3, 'xm_multi_cols', false); end
                 for i, k in ipairs(list) do
                     local box = { ed.multi_pick[k] == true };
-                    if (imgui.Checkbox(('%s##xm_multi_%d'):format(tostring(k), i), box)) then
+                    if (T(imgui.Checkbox(('%s##xm_multi_%d'):format(tostring(k), i), box), 'Tick to delete this book with the others.')) then
                         ed.multi_pick[k] = box[1] or nil;
                         ed.multi_confirm = false;
                     end
@@ -922,9 +989,9 @@ function editor.draw()
             end
             if (n_picked > 0) then
                 if (not ed.multi_confirm) then
-                    if (imgui.Button(('Delete %d picked book%s##xm_multi_del'):format(n_picked, n_picked == 1 and '' or 's'))) then ed.multi_confirm = true; end
+                    if (T(imgui.Button(('Delete %d picked book%s##xm_multi_del'):format(n_picked, n_picked == 1 and '' or 's')), 'Deletes the ticked books (asks first).')) then ed.multi_confirm = true; end
                 else
-                    if (imgui.Button(('Really delete %d book%s?##xm_multi_yes'):format(n_picked, n_picked == 1 and '' or 's'))) then
+                    if (T(imgui.Button(('Really delete %d book%s?##xm_multi_yes'):format(n_picked, n_picked == 1 and '' or 's')), 'Deletes the ticked books. This can\'t be undone.')) then
                         for k in pairs(ed.multi_pick) do
                             data.books[k] = nil;
                             for j, b in pairs(data.jobs or {}) do
@@ -938,15 +1005,16 @@ function editor.draw()
                         if (data.books[ed.book] == nil) then select_book(sorted_books()[1]); end
                     end
                     imgui.SameLine();
-                    if (imgui.Button('Cancel##xm_multi_no')) then ed.multi_confirm = false; end
+                    if (T(imgui.Button('Cancel##xm_multi_no'), 'Keep the books.')) then ed.multi_confirm = false; end
                 end
             end
         end
 
         imgui.SetNextItemWidth(220);
         imgui.InputText('##bookname', ed.book_name, 32);
+        tip('Type a name here, then press New book or Rename book.');
         imgui.SameLine();
-        if (imgui.Button('New book')) then
+        if (T(imgui.Button('New book'), 'Makes an empty book with the name in the box.')) then
             local n = ed.book_name[1]:gsub('^%s+', ''):gsub('%s+$', '');
             if (n == '') then
                 ctx.err('Type a name for the new book first.');
@@ -965,7 +1033,7 @@ function editor.draw()
         end
         if (ed.book ~= nil) then
             imgui.SameLine();
-            if (imgui.Button('Rename book')) then
+            if (T(imgui.Button('Rename book'), 'Renames this book to the name in the box.')) then
                 local n = ed.book_name[1]:gsub('^%s+', ''):gsub('%s+$', '');
                 if (n ~= '' and data.books[n] == nil) then
                     local order = BL();
@@ -992,13 +1060,13 @@ function editor.draw()
             -- Copy and paste whole books (also between characters: copy, pick
             -- another character at the top, then paste).
             imgui.SameLine();
-            if (imgui.Button('Copy book')) then
+            if (T(imgui.Button('Copy book'), 'Copies the whole book, every set, so you can paste it over another book or as a new one.')) then
                 ed.book_clip = { name = ed.book, sets = copy(data.books[ed.book]) };
                 ctx.msg(('Copied book %s. Press Paste book to put it over another book or as a new one.'):format(tostring(ed.book)));
             end
             if (ed.book_clip ~= nil) then
                 imgui.SameLine();
-                if (imgui.Button(ed.paste_open and 'Close paste##xm_bpaste' or ('Paste book (%s)##xm_bpaste'):format(ed.book_clip.name))) then
+                if (T(imgui.Button(ed.paste_open and 'Close paste##xm_bpaste' or ('Paste book (%s)##xm_bpaste'):format(ed.book_clip.name)), 'Paste the copied book here.')) then
                     ed.paste_open = not ed.paste_open;
                     ed.paste_new, ed.paste_confirm = false, false;
                     ed.paste_name = { ed.book };
@@ -1007,24 +1075,24 @@ function editor.draw()
             if (ed.paste_open and ed.book_clip ~= nil) then
                 local clip = ed.book_clip;
                 ed.paste_name = ed.paste_name or { ed.book };
-                if (imgui.RadioButton(('Paste over %s##xm_bp_over'):format(tostring(ed.book)), not ed.paste_new)) then
+                if (T(imgui.RadioButton(('Paste over %s##xm_bp_over'):format(tostring(ed.book)), not ed.paste_new), 'Replace the book you\'re on with the copied one.')) then
                     ed.paste_new, ed.paste_confirm = false, false;
                     ed.paste_name[1] = ed.book;
                 end
                 imgui.SameLine();
-                if (imgui.RadioButton('Paste as a new book##xm_bp_new', ed.paste_new == true)) then
+                if (T(imgui.RadioButton('Paste as a new book##xm_bp_new', ed.paste_new == true), 'Add the copied book as a new book.')) then
                     ed.paste_new, ed.paste_confirm = true, false;
                     local n = clip.name;
                     if (data.books[n] ~= nil) then n = n .. ' copy'; end
                     ed.paste_name[1] = n;
                 end
                 imgui.SetNextItemWidth(220);
-                if (imgui.InputText(ed.paste_new and 'Name of the new book##xm_bp_name' or 'Book name (keep it, or type a new one)##xm_bp_name', ed.paste_name, 32)) then
+                if (T(imgui.InputText(ed.paste_new and 'Name of the new book##xm_bp_name' or 'Book name (keep it, or type a new one)##xm_bp_name', ed.paste_name, 32), 'Keep the name, or type a new one.')) then
                     ed.paste_confirm = false;
                 end
                 if (not ed.paste_new) then
                     imgui.SameLine();
-                    if (imgui.SmallButton(('Use %s##xm_bp_usename'):format(clip.name))) then ed.paste_name[1] = clip.name; ed.paste_confirm = false; end
+                    if (T(imgui.SmallButton(('Use %s##xm_bp_usename'):format(clip.name)), 'Name the book after the copied one.')) then ed.paste_name[1] = clip.name; ed.paste_confirm = false; end
                 end
                 local n = tostring(ed.paste_name[1] or ''):gsub('^%s+', ''):gsub('%s+$', '');
                 local clash = n ~= '' and data.books[n] ~= nil and (ed.paste_new or n ~= ed.book);
@@ -1033,7 +1101,7 @@ function editor.draw()
                 elseif (clash) then
                     imgui.TextDisabled(('There is already a book called %s. Pick another name.'):format(n));
                 elseif (ed.paste_new) then
-                    if (imgui.Button(('Paste as new book %s##xm_bp_go'):format(n))) then
+                    if (T(imgui.Button(('Paste as new book %s##xm_bp_go'):format(n)), 'Adds the copied book with this name.')) then
                         data.books[n] = copy(clip.sets) or {};
                         local order = BL();
                         for i, k in ipairs(order) do
@@ -1047,9 +1115,9 @@ function editor.draw()
                 elseif (not ed.paste_confirm) then
                     local label = (n == ed.book) and ('Replace %s with %s'):format(tostring(ed.book), clip.name)
                                                  or ('Replace %s with %s and rename it %s'):format(tostring(ed.book), clip.name, n);
-                    if (imgui.Button(label .. '##xm_bp_go')) then ed.paste_confirm = true; end
+                    if (T(imgui.Button(label .. '##xm_bp_go'), 'Replaces every set in this book with the copied book (asks first).')) then ed.paste_confirm = true; end
                 else
-                    if (imgui.Button(('Really replace every set in %s?##xm_bp_yes'):format(tostring(ed.book)))) then
+                    if (T(imgui.Button(('Really replace every set in %s?##xm_bp_yes'):format(tostring(ed.book))), 'Replaces this book. This can\'t be undone.')) then
                         local old = ed.book;
                         data.books[old] = nil;
                         data.books[n] = copy(clip.sets) or {};
@@ -1073,7 +1141,7 @@ function editor.draw()
                         select_book(n);
                     end
                     imgui.SameLine();
-                    if (imgui.Button('Cancel##xm_bp_no')) then ed.paste_confirm = false; end
+                    if (T(imgui.Button('Cancel##xm_bp_no'), 'Don\'t paste.')) then ed.paste_confirm = false; end
                 end
             end
             -- Job link
@@ -1081,7 +1149,7 @@ function editor.draw()
             if (job ~= nil) then
                 data.jobs = data.jobs or {};
                 local linked = { data.jobs[job] == ed.book };
-                if (imgui.Checkbox(('Switch to this book when I change to %s'):format(job), linked)) then
+                if (T(imgui.Checkbox(('Switch to this book when I change to %s'):format(job), linked), 'When you change to this job, the bar switches to this book by itself.')) then
                     data.jobs[job] = linked[1] and ed.book or nil;
                     SAVE();
                 end
@@ -1093,45 +1161,20 @@ function editor.draw()
         else
             imgui.Separator();
 
-            -- Layout ---------------------------------------------------------
-            -- Macros per row and sets shown at once, for the bar and this editor.
             local th = ctx.themes;
             local cols, per = th.cols or 10, th.sets_shown or 2;
-            imgui.Text('Layout:');
-            imgui.SameLine();
-            imgui.SetNextItemWidth(110);
-            local c_buf = { cols };
-            if (imgui.InputInt('Macros per row##xm_cols', c_buf)) then th.set_layout(c_buf[1], nil); end
-            imgui.SameLine();
-            imgui.SetNextItemWidth(110);
-            local s_buf = { per };
-            if (imgui.InputInt('Sets shown##xm_sets', s_buf)) then th.set_layout(nil, s_buf[1]); end
-            if (th.extra_on) then
-                -- Extra rows: how many, and macros per line (like the Ctrl/Alt layout).
-                imgui.Text('Extra rows:');
-                imgui.SameLine();
-                local xr_buf = { th.extra_rows or 1 };
-                imgui.SetNextItemWidth(95);
-                if (imgui.InputInt('Rows (1-4)##xm_xrows', xr_buf)) then th.set_extra_layout(xr_buf[1], nil); end
-                imgui.SameLine();
-                local xc_buf = { th.extra_cols or 10 };
-                imgui.SetNextItemWidth(95);
-                if (imgui.InputInt('Macros per row (1-10)##xm_xcols', xc_buf)) then th.set_extra_layout(nil, xc_buf[1]); end
-            end
-            imgui.SameLine();
-            imgui.TextDisabled('(1-10 per row, 1-4 sets)');
-            cols, per = th.cols or 10, th.sets_shown or 2;
+
 
             -- Set and bar ---------------------------------------------------
             -- Same layout as the bar: pick Ctrl or Alt, then a page of sets.
             imgui.Text('Bar:');
             imgui.SameLine();
-            if (imgui.RadioButton('Ctrl##xm_bar_ctrl', ed.row == 'ctrl')) then ed.row = 'ctrl'; reload_slot(); end
+            if (T(imgui.RadioButton('Ctrl##xm_bar_ctrl', ed.row == 'ctrl'), 'Edit the Ctrl bar\'s macros.')) then ed.row = 'ctrl'; reload_slot(); end
             imgui.SameLine();
-            if (imgui.RadioButton('Alt##xm_bar_alt', ed.row == 'alt')) then ed.row = 'alt'; reload_slot(); end
+            if (T(imgui.RadioButton('Alt##xm_bar_alt', ed.row == 'alt'), 'Edit the Alt bar\'s macros.')) then ed.row = 'alt'; reload_slot(); end
             if (th.extra_on) then
                 imgui.SameLine();
-                if (imgui.RadioButton('Extra row##xm_bar_extra', ed.row == 'extra')) then ed.row = 'extra'; reload_slot(); end
+                if (T(imgui.RadioButton('Extra row##xm_bar_extra', ed.row == 'extra'), 'Edit the extra row (the same in every book and set).')) then ed.row = 'extra'; reload_slot(); end
             elseif (ed.row == 'extra') then
                 ed.row = 'ctrl'; reload_slot();
             end
@@ -1143,7 +1186,7 @@ function editor.draw()
                 imgui.PushID(('xm_page_%d'):format(b));
                 local top = math.min(b + per - 1, ctx.max_sets());
                 local label = (top > b) and ('%d-%d'):format(b, top) or tostring(b);
-                if (imgui.RadioButton(label, base == b)) then
+                if (T(imgui.RadioButton(label, base == b), 'Show these sets.')) then
                     -- Keep the same position within the page.
                     ed.set = math.min(b + (ed.set - base), ctx.max_sets());
                     ed.confirm_all = false;
@@ -1193,7 +1236,7 @@ function editor.draw()
                     end
                     local pushed = here or sel or (m ~= nil and m.color ~= nil);
                     imgui.PushID(('xm_edit_%d_%d'):format(r, i));
-                    if (imgui.Button(('%s\n%s%s'):format(label, bar_prefix, KEYS[i]), { 82, 40 })) then
+                    if (T(imgui.Button(('%s\n%s%s'):format(label, bar_prefix, KEYS[i]), { 82, 40 }), 'Click to edit this macro.')) then
                         if (extra) then ed.xpage = set_no; else ed.set = set_no; end
                         ed.slot = i;
                         ed.confirm_all = false;
@@ -1207,19 +1250,20 @@ function editor.draw()
             -- Delete buttons for the macros, right under the slots.
             if (pad_btn(extra and ('Delete selected macro (Extra %d, %s)'):format(ed.xpage, KEYS[ed.slot])
                             or ('Delete selected macro (Set %d %s%s)'):format(ed.set, bar_prefix, KEYS[ed.slot]), 'del', 1)) then clear_slot(); end
+            tip('Clears the picked macro.');
             if (extra) then
                 -- no sets to delete on the extra row
             elseif (not ed.confirm_all) then
                 imgui.SameLine();
-                if (pad_btn(('Delete all macros in set %d'):format(ed.set), 'del', 2)) then ed.confirm_all = true; end
+                if (T(pad_btn(('Delete all macros in set %d'):format(ed.set), 'del', 2), 'Clears every Ctrl and Alt macro in this set (asks first).')) then ed.confirm_all = true; end
             else
                 imgui.SameLine();
-                if (pad_btn(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set), 'del', 2)) then
+                if (T(pad_btn(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set), 'del', 2), 'Clears this whole set. This can\'t be undone.')) then
                     clear_set();
                     ed.confirm_all = false;
                 end
                 imgui.SameLine();
-                if (pad_btn('Cancel##xm_cancel_all', 'del', 3)) then ed.confirm_all = false; end
+                if (T(pad_btn('Cancel##xm_cancel_all', 'del', 3), 'Keep the set.')) then ed.confirm_all = false; end
             end
 
             local prefix = (ed.row == 'ctrl') and 'Ctrl' or 'Alt';
@@ -1233,22 +1277,22 @@ function editor.draw()
                 imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
             end
             imgui.SetNextItemWidth(160);
-            if (imgui.InputText('Name', ed.name, 16)) then mark_dirty(); end
+            if (T(imgui.InputText('Name', ed.name, 16), 'The name shown on the macro\'s box.')) then mark_dirty(); end
             imgui.SameLine();
-            if (imgui.Checkbox('Box colour##xm_use_color', ed.use_color)) then mark_dirty(); end
+            if (T(imgui.Checkbox('Box colour##xm_use_color', ed.use_color), 'Give this macro\'s box its own colour on the bar.')) then mark_dirty(); end
             if (ed.use_color[1]) then
                 imgui.SameLine();
                 imgui.SetNextItemWidth(220);
-                if (imgui.ColorEdit3('##xm_color', ed.color)) then mark_dirty(); end
+                if (T(imgui.ColorEdit3('##xm_color', ed.color), 'The colour of this macro\'s box.')) then mark_dirty(); end
             end
-            if (imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 })) then mark_dirty(); end
+            if (T(imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 }), 'The macro\'s lines, one command per line. There\'s no line limit. Changes save by themselves.')) then mark_dirty(); end
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
-            if (pad_btn('Run Now', 'act', 1)) then ctx.run_lines(ed.name[1], buffer_lines()); end
+            if (T(pad_btn('Run Now', 'act', 1), 'Runs these lines now, without saving.')) then ctx.run_lines(ed.name[1], buffer_lines()); end
             imgui.SameLine();
-            if (pad_btn('Copy', 'act', 2)) then ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil }; end
+            if (T(pad_btn('Copy', 'act', 2), 'Copies this macro (name, lines and colour).')) then ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil }; end
             imgui.SameLine();
-            if (pad_btn('Paste', 'act', 3) and ed.clip ~= nil) then
+            if (T(pad_btn('Paste', 'act', 3), 'Pastes the copied macro into this slot.') and ed.clip ~= nil) then
                 ed.name[1]  = ed.clip.name;
                 ed.lines[1] = ed.clip.lines;
                 ed.use_color[1] = (ed.clip.color ~= nil);
@@ -1258,6 +1302,7 @@ function editor.draw()
             imgui.SameLine();
             imgui.TextDisabled(ed.dirty and 'Saving...' or 'Saved automatically as you type');
             imgui.Checkbox('Use the controller here##xm_pad_on', ed.pad_on);
+            tip('Lets the controller move around this window: A picks, B goes back, LB/RB switch Ctrl/Alt.');
             imgui.SameLine();
             imgui.TextDisabled(ed.pad_on[1] and PAD_HELP or 'Off: the controller works the game and the macro bar');
 
@@ -1267,31 +1312,32 @@ function editor.draw()
                 imgui.TextColored({ 0.4, 1.0, 0.5, 1.0 }, ('%s shared %d macro%s with you%s.'):format(pend.from, pend.s.count,
                     pend.s.count == 1 and '' or 's', pend.s.book and (' (book ' .. pend.s.book .. ')') or ''));
                 imgui.SameLine();
-                if (imgui.Button('Accept##xm_sh_acc')) then ctx.share_accept(); end
+                if (T(imgui.Button('Accept##xm_sh_acc'), 'Adds the shared macros. They never replace yours.')) then ctx.share_accept(); end
                 imgui.SameLine();
-                if (imgui.Button('Decline##xm_sh_dec')) then ctx.share_decline(); end
+                if (T(imgui.Button('Decline##xm_sh_dec'), 'Ignore the shared macros.')) then ctx.share_decline(); end
             end
             if (ctx.share_copy ~= nil and imgui.CollapsingHeader('Share with another xmacro player')) then
                 imgui.TextDisabled('A share code is text you can paste anywhere (Discord, a tell, a file). Sending by tell needs them online with xmacro loaded.');
                 imgui.Text('Copy share code:');
                 imgui.SameLine();
-                if (imgui.Button('This macro##xm_sh_cm')) then ctx.share_copy('macro'); end
+                if (T(imgui.Button('This macro##xm_sh_cm'), 'Copies a share code for this macro to the clipboard.')) then ctx.share_copy('macro'); end
                 if (ed.row ~= 'extra') then
                     imgui.SameLine();
-                    if (imgui.Button(('Set %d##xm_sh_cs'):format(ed.set))) then ctx.share_copy('set'); end
+                    if (T(imgui.Button(('Set %d##xm_sh_cs'):format(ed.set)), 'Copies a share code for this set to the clipboard.')) then ctx.share_copy('set'); end
                     imgui.SameLine();
-                    if (imgui.Button('Whole book##xm_sh_cb')) then ctx.share_copy('book'); end
+                    if (T(imgui.Button('Whole book##xm_sh_cb'), 'Copies a share code for the whole book to the clipboard.')) then ctx.share_copy('book'); end
                 end
                 imgui.SameLine();
                 if (imgui.Button('Paste share code##xm_sh_paste')) then ctx.share_paste(); end
-                if (imgui.IsItemHovered()) then imgui.SetTooltip('Adds the macros from a share code on your clipboard.\nThey go into a "(shared)" book and never replace your own macros.'); end
+                tip('Adds the macros from a share code on your clipboard.\nThey go into a "(shared)" book and never replace your own macros.');
                 imgui.SetNextItemWidth(140);
                 imgui.InputText('Player##xm_sh_to', ed.share_to, 16);
+                tip('The player to send to by tell. They need xmacro too.');
                 imgui.SameLine();
-                if (imgui.Button('Send this macro##xm_sh_sm')) then ctx.share_send('macro', ed.share_to[1]); end
+                if (T(imgui.Button('Send this macro##xm_sh_sm'), 'Sends this macro to the player by tell.')) then ctx.share_send('macro', ed.share_to[1]); end
                 if (ed.row ~= 'extra') then
                     imgui.SameLine();
-                    if (imgui.Button(('Send set %d##xm_sh_ss'):format(ed.set))) then ctx.share_send('set', ed.share_to[1]); end
+                    if (T(imgui.Button(('Send set %d##xm_sh_ss'):format(ed.set)), 'Sends this set to the player by tell.')) then ctx.share_send('set', ed.share_to[1]); end
                 end
                 local busy = ctx.share_busy();
                 if (busy ~= nil) then
@@ -1304,6 +1350,7 @@ function editor.draw()
             if (imgui.CollapsingHeader('Auto-translate phrases')) then
                 imgui.SetNextItemWidth(220);
                 imgui.InputText('Search##xm_at_search', ed.at_search, 64);
+                tip('Search the auto-translate phrases.');
                 imgui.SameLine();
                 imgui.SetNextItemWidth(200);
                 local cat_label = 'All categories';
@@ -1311,7 +1358,7 @@ function editor.draw()
                 for _, c in ipairs(cat_list) do
                     if (c[1] == ed.at_cat) then cat_label = c[2]; end
                 end
-                if (begin_combo('##xm_at_cat', cat_label)) then
+                if (T(begin_combo('##xm_at_cat', cat_label), 'Only show one category of phrases.')) then
                     if (imgui.Selectable('All categories', ed.at_cat == nil)) then ed.at_cat = nil; end
                     for i, c in ipairs(cat_list) do
                         imgui.PushID(('xm_at_cat_%d'):format(i));
@@ -1326,7 +1373,7 @@ function editor.draw()
                 for i, e in ipairs(found) do
                     if (not in_child and i > 25) then break; end
                     imgui.PushID(('xm_at_%d'):format(i));
-                    if (imgui.Selectable(e[1], false)) then
+                    if (T(imgui.Selectable(e[1], false), 'Click to copy this phrase\'s {tag}, then paste it into a macro line.')) then
                         local tag = '{' .. e[1] .. '}';
                         local ok = pcall(imgui.SetClipboardText, tag);
                         if (ok) then
@@ -1349,9 +1396,9 @@ function editor.draw()
         if (ed.imp_files == nil) then ed.imp_files = ctx.list_exports(); end
         imgui.Text('Import from a file in xmacro\\exports:');
         imgui.SameLine();
-        if (imgui.Button('Refresh list')) then ed.imp_files = ctx.list_exports(); end
+        if (T(imgui.Button('Refresh list'), 'Looks in the exports folder again.')) then ed.imp_files = ctx.list_exports(); end
         imgui.SetNextItemWidth(420);
-        if (begin_combo('File', ed.imp_file or (#ed.imp_files > 0 and '(pick a file)' or '(no files yet)'))) then
+        if (T(begin_combo('File', ed.imp_file or (#ed.imp_files > 0 and '(pick a file)' or '(no files yet)')), 'A file from addons\\xmacro\\exports to import from or delete.')) then
             for i, f in ipairs(ed.imp_files) do
                 imgui.PushID(('xm_impfile_%d'):format(i));
                 if (imgui.Selectable(f, f == ed.imp_file)) then
@@ -1365,7 +1412,7 @@ function editor.draw()
         end
         if (ed.imp_data ~= nil) then
             imgui.SetNextItemWidth(220);
-            if (begin_combo('Book in file', ed.imp_book ~= nil and tostring(ed.imp_book) or '(empty)')) then
+            if (T(begin_combo('Book in file', ed.imp_book ~= nil and tostring(ed.imp_book) or '(empty)'), 'Which book in the file to import.')) then
                 for i, k in ipairs(ctx.book_list_of(ed.imp_data)) do
                     imgui.PushID(('xm_impbook_%d'):format(i));
                     if (imgui.Selectable(tostring(k), k == ed.imp_book)) then ed.imp_book = k; end
@@ -1375,10 +1422,11 @@ function editor.draw()
             end
             imgui.SameLine();
             imgui.Checkbox('Replace books with the same name', ed.imp_replace);
-            if (imgui.Button('Import all books')) then import_books(nil); end
+            tip('Replace your books that have the same name, instead of skipping them.');
+            if (T(imgui.Button('Import all books'), 'Imports every book in the file.')) then import_books(nil); end
             if (ed.imp_book ~= nil) then
                 imgui.SameLine();
-                if (imgui.Button('Import this book')) then import_books(ed.imp_book); end
+                if (T(imgui.Button('Import this book'), 'Imports just the picked book.')) then import_books(ed.imp_book); end
             end
             imgui.SameLine();
             imgui.TextDisabled(('into %s'):format(ed.view or ((ctx.char_name() ~= '' and ctx.char_name() or 'you'))));
@@ -1386,42 +1434,42 @@ function editor.draw()
         -- Delete exports ------------------------------------------------------
         if (ed.imp_file ~= nil) then
             if (not ed.confirm_del_exp) then
-                if (imgui.Button('Delete this file')) then ed.confirm_del_exp, ed.confirm_del_all = true, false; end
+                if (T(imgui.Button('Delete this file'), 'Deletes this export\'s .lua and .txt files (asks first).')) then ed.confirm_del_exp, ed.confirm_del_all = true, false; end
             else
-                if (imgui.Button(('Yes, delete %s##xm_del_exp_yes'):format(ed.imp_file))) then
+                if (T(imgui.Button(('Yes, delete %s##xm_del_exp_yes'):format(ed.imp_file)), 'Deletes the file. This can\'t be undone.')) then
                     ctx.delete_export(ed.imp_file);
                     ed.confirm_del_exp = false;
                     ed.imp_file, ed.imp_data, ed.imp_book = nil, nil, nil;
                     ed.imp_files = ctx.list_exports();
                 end
                 imgui.SameLine();
-                if (imgui.Button('Cancel##xm_del_exp_no')) then ed.confirm_del_exp = false; end
+                if (T(imgui.Button('Cancel##xm_del_exp_no'), 'Keep the file.')) then ed.confirm_del_exp = false; end
             end
             imgui.SameLine();
         end
         if (not ed.confirm_del_all) then
-            if (imgui.Button('Delete all exports')) then ed.confirm_del_all, ed.confirm_del_exp = true, false; end
+            if (T(imgui.Button('Delete all exports'), 'Deletes every file in the exports folder (asks first).')) then ed.confirm_del_all, ed.confirm_del_exp = true, false; end
         else
-            if (imgui.Button('Yes, delete every file in exports##xm_del_all_yes')) then
+            if (T(imgui.Button('Yes, delete every file in exports##xm_del_all_yes'), 'Deletes every export. This can\'t be undone.')) then
                 ctx.delete_export(nil);
                 ed.confirm_del_all = false;
                 ed.imp_file, ed.imp_data, ed.imp_book = nil, nil, nil;
                 ed.imp_files = ctx.list_exports();
             end
             imgui.SameLine();
-            if (imgui.Button('Cancel##xm_del_all_no')) then ed.confirm_del_all = false; end
+            if (T(imgui.Button('Cancel##xm_del_all_no'), 'Keep the files.')) then ed.confirm_del_all = false; end
         end
         imgui.TextDisabled('To copy to another character or share: Export, then import the .lua file (put shared files in xmacro\\exports).');
         imgui.Separator();
 
         -- Export (works for whichever character is picked in the list) ------
-        if (imgui.Button('Export all books')) then
+        if (T(imgui.Button('Export all books'), 'Saves every book as a readable .txt and a .lua file in addons\\xmacro\\exports.')) then
             ctx.export(nil, D(), ed.view);
             ed.imp_files = ctx.list_exports();
         end
         if (ed.book ~= nil) then
             imgui.SameLine();
-            if (imgui.Button('Export this book')) then
+            if (T(imgui.Button('Export this book'), 'Saves just this book to the exports folder.')) then
                 ctx.export(ed.book, D(), ed.view);
                 ed.imp_files = ctx.list_exports();
             end
@@ -1435,14 +1483,12 @@ function editor.draw()
             imgui.Separator();
 
             -- Import -----------------------------------------------------------
-            if (imgui.Button('Import my game macros')) then ctx.import(nil); end
+            if (T(imgui.Button('Import my game macros'), 'Copies your in-game macro books into xmacro. The game\'s files are only read.')) then ctx.import(nil); end
             imgui.SameLine();
             if (imgui.Button('Import from XIUI')) then
                 if (ctx.import_xiui ~= nil) then pcall(flush, false); ctx.import_xiui(nil); end
             end
-            if (imgui.IsItemHovered()) then
-                imgui.SetTooltip("Copies XIUI's hotbars and crossbar for this character's XIUI profile into books named\n\"XIUI <job>\" (hotbar N = set N, slots 1-10 on Ctrl, 11-20 on Alt; crossbar L2/R2 in its own book).\nBooks with the same name are replaced. XIUI's files are only read. /xm xiui <profile> picks another profile.");
-            end
+            tip("Copies XIUI's hotbars and crossbar for this character's XIUI profile into books named\n\"XIUI <job>\" (hotbar N = set N, slots 1-10 on Ctrl, 11-20 on Alt; crossbar L2/R2 in its own book).\nBooks with the same name are replaced. XIUI's files are only read. /xm xiui <profile> picks another profile.");
             imgui.TextDisabled('Replaces books with the same name and puts them in the game\'s order.');
             imgui.TextDisabled('Your game macro files are only read, never changed.');
             if (ed.choices ~= nil and #ed.choices > 0) then
@@ -1450,6 +1496,7 @@ function editor.draw()
                 for i, c in ipairs(ed.choices) do
                     imgui.PushID(('xm_choice_%d'):format(i));
                     local clicked = imgui.Button(c.name);
+                    tip('Import from this game macro folder.');
                     imgui.PopID();
                     if (clicked) then
                         ed.choices = nil;

@@ -89,6 +89,7 @@ themes.extra_on     = false;  -- the extra row of 10 special macros
 themes.extra_always = true;   -- show the extra row all the time (else only when opened)
 themes.grey_out     = true;   -- grey out macros that can't be used right now
 themes.sync         = false;  -- keep every character's macros the same
+themes.sync_settings = false; -- keep every character's own settings the same
 themes.extra_rows   = 1;      -- how many extra rows (1-4)
 themes.extra_cols   = 10;     -- extra macros per line (1-10)
 themes.recast       = true;   -- recast countdown circle on macros that are waiting
@@ -97,12 +98,37 @@ themes.recast_size  = 2;      -- 1 small, 2 medium, 3 large
 themes.recast_color = { 1.0, 0.55, 0.1 };   -- circle colour (0-1)
 themes.RECAST_POS   = { 'tl', 'tr', 'bl', 'br', 'c' };
 themes.RECAST_POS_NAMES = { tl = 'Top left', tr = 'Top right', bl = 'Bottom left', br = 'Bottom right', c = 'Centre' };
+themes.tooltips = true;   -- tooltips in the /xmacro window
 themes.editor_w = 0;   -- macro editor window size (0 = not resized yet)
 themes.editor_h = 0;
 themes.sel_color = nil;   -- { r, g, b } (0-1) for the selected macro box, or nil for the theme's
 
+-- settings.txt holds the sync switches and the shared settings. Each
+-- character has its own settings_<Name>.txt, used unless "Keep all
+-- characters' settings the same" (sync_settings) is on.
+themes.char = '';
+
 local function settings_path()
     return ('%s\\settings.txt'):format(addon.path);
+end
+
+local function char_path(name)
+    return ('%s\\settings_%s.txt'):format(addon.path, name);
+end
+
+-- Lines that only live in settings.txt, never in a character's file.
+local GLOBAL_ONLY = { ['sync=1'] = true, ['syncsettings=1'] = true };
+
+-- Default values, so switching characters starts clean before their file is read.
+local PER_CHAR = { 'current', 'cols', 'sets_shown', 'on_top', 'bar_x', 'bar_y', 'extra_x', 'extra_y', 'extra_on',
+                   'extra_always', 'grey_out', 'recast', 'recast_pos', 'recast_size', 'recast_color', 'extra_rows',
+                   'extra_cols', 'tooltips', 'editor_w', 'editor_h', 'sel_color' };
+local defaults = nil;
+local function copy_val(v)
+    if (type(v) ~= 'table') then return v; end
+    local o = {};
+    for k, x in pairs(v) do o[k] = x; end
+    return o;
 end
 
 -- Finds a theme by name, ignoring upper/lower case.
@@ -118,47 +144,73 @@ function themes.get()
     return themes.list[themes.current] or themes.list.Classic;
 end
 
-function themes.load()
-    local f = io.open(settings_path(), 'r');
-    if (f == nil) then return; end
+local function read_file(path, global)
+    local f = io.open(path, 'r');
+    if (f == nil) then return false; end
     for line in f:lines() do
-        local v = line:match('^theme=(.+)$');
-        if (v ~= nil and themes.find(v) ~= nil) then themes.current = themes.find(v); end
-        local c = tonumber(line:match('^cols=(%d+)$') or '');
-        if (c ~= nil and c >= 1 and c <= 10) then themes.cols = c; end
-        local n = tonumber(line:match('^sets=(%d+)$') or '');
-        if (n ~= nil and n >= 1 and n <= 4) then themes.sets_shown = n; end
-        local r, g, b = line:match('^selcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
-        if (r ~= nil) then themes.sel_color = { tonumber(r), tonumber(g), tonumber(b) }; end
-        if (line == 'ontop=1') then themes.on_top = true; end
-        local bx, by = line:match('^barpos=(%-?%d+),(%-?%d+)$');
-        if (bx ~= nil) then themes.bar_x, themes.bar_y = tonumber(bx), tonumber(by); end
-        local ex, ey = line:match('^extrapos=(%-?%d+),(%-?%d+)$');
-        if (ex ~= nil) then themes.extra_x, themes.extra_y = tonumber(ex), tonumber(ey); end
-        if (line == 'extra=1') then themes.extra_on = true; end
-        if (line == 'extraalways=0') then themes.extra_always = false; end
-        if (line == 'greyout=0') then themes.grey_out = false; end
-        if (line == 'sync=1') then themes.sync = true; end
-        if (line == 'recast=0') then themes.recast = false; end
-        local rp = line:match('^recastpos=(%a+)$');
-        if (rp ~= nil and themes.RECAST_POS_NAMES[rp] ~= nil) then themes.recast_pos = rp; end
-        local rs = tonumber(line:match('^recastsize=(%d)$') or '');
-        if (rs ~= nil and rs >= 1 and rs <= 3) then themes.recast_size = rs; end
-        local rr, rg, rb = line:match('^recastcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
-        if (rr ~= nil) then themes.recast_color = { tonumber(rr), tonumber(rg), tonumber(rb) }; end
-        local ew, eh = line:match('^editorsize=(%d+),(%d+)$');
-        if (ew ~= nil) then themes.editor_w, themes.editor_h = tonumber(ew), tonumber(eh); end
-        local xr = line:match('^extrarows=(%d+)$');
-        if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(4, tonumber(xr))); end
-        local xc = line:match('^extracols=(%d+)$');
-        if (xc ~= nil) then themes.extra_cols = math.max(1, math.min(10, tonumber(xc))); end
+        if (global or not GLOBAL_ONLY[line]) then
+            local v = line:match('^theme=(.+)$');
+            if (v ~= nil and themes.find(v) ~= nil) then themes.current = themes.find(v); end
+            local c = tonumber(line:match('^cols=(%d+)$') or '');
+            if (c ~= nil and c >= 1 and c <= 10) then themes.cols = c; end
+            local n = tonumber(line:match('^sets=(%d+)$') or '');
+            if (n ~= nil and n >= 1 and n <= 4) then themes.sets_shown = n; end
+            local r, g, b = line:match('^selcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
+            if (r ~= nil) then themes.sel_color = { tonumber(r), tonumber(g), tonumber(b) }; end
+            if (line == 'ontop=1') then themes.on_top = true; end
+            local bx, by = line:match('^barpos=(%-?%d+),(%-?%d+)$');
+            if (bx ~= nil) then themes.bar_x, themes.bar_y = tonumber(bx), tonumber(by); end
+            local ex, ey = line:match('^extrapos=(%-?%d+),(%-?%d+)$');
+            if (ex ~= nil) then themes.extra_x, themes.extra_y = tonumber(ex), tonumber(ey); end
+            if (line == 'extra=1') then themes.extra_on = true; end
+            if (line == 'extraalways=0') then themes.extra_always = false; end
+            if (line == 'greyout=0') then themes.grey_out = false; end
+            if (line == 'sync=1') then themes.sync = true; end
+            if (line == 'syncsettings=1') then themes.sync_settings = true; end
+            if (line == 'recast=0') then themes.recast = false; end
+            if (line == 'tooltips=0') then themes.tooltips = false; end
+            local rp = line:match('^recastpos=(%a+)$');
+            if (rp ~= nil and themes.RECAST_POS_NAMES[rp] ~= nil) then themes.recast_pos = rp; end
+            local rs = tonumber(line:match('^recastsize=(%d)$') or '');
+            if (rs ~= nil and rs >= 1 and rs <= 3) then themes.recast_size = rs; end
+            local rr, rg, rb = line:match('^recastcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
+            if (rr ~= nil) then themes.recast_color = { tonumber(rr), tonumber(rg), tonumber(rb) }; end
+            local ew, eh = line:match('^editorsize=(%d+),(%d+)$');
+            if (ew ~= nil) then themes.editor_w, themes.editor_h = tonumber(ew), tonumber(eh); end
+            local xr = line:match('^extrarows=(%d+)$');
+            if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(4, tonumber(xr))); end
+            local xc = line:match('^extracols=(%d+)$');
+            if (xc ~= nil) then themes.extra_cols = math.max(1, math.min(10, tonumber(xc))); end
+        end
     end
     f:close();
+    return true;
 end
 
-function themes.save()
-    local f = io.open(settings_path(), 'w');
-    if (f == nil) then return; end
+function themes.load()
+    if (defaults == nil) then
+        defaults = {};
+        for _, k in ipairs(PER_CHAR) do defaults[k] = copy_val(themes[k]); end
+    end
+    for _, k in ipairs(PER_CHAR) do themes[k] = copy_val(defaults[k]); end
+    themes.sync, themes.sync_settings = false, false;
+    read_file(settings_path(), true);
+    if (themes.char ~= '' and not themes.sync_settings) then
+        read_file(char_path(themes.char), false);
+    end
+end
+
+-- Switches to a character's settings (called when you log in).
+function themes.set_char(name)
+    themes.char = name or '';
+    themes.load();
+end
+
+local function write_settings(f, global)
+    if (global) then
+        if (themes.sync) then f:write('sync=1\n'); end
+        if (themes.sync_settings) then f:write('syncsettings=1\n'); end
+    end
     f:write(('theme=%s\ncols=%d\nsets=%d\n'):format(themes.current, themes.cols, themes.sets_shown));
     if (themes.sel_color ~= nil) then
         f:write(('selcolor=%.3f,%.3f,%.3f\n'):format(themes.sel_color[1], themes.sel_color[2], themes.sel_color[3]));
@@ -168,13 +220,48 @@ function themes.save()
     if (themes.extra_on) then f:write('extra=1\n'); end
     if (not themes.extra_always) then f:write('extraalways=0\n'); end
     if (not themes.grey_out) then f:write('greyout=0\n'); end
-    if (themes.sync) then f:write('sync=1\n'); end
     if (not themes.recast) then f:write('recast=0\n'); end
+    if (themes.tooltips == false) then f:write('tooltips=0\n'); end
     f:write(('recastpos=%s\nrecastsize=%d\n'):format(themes.recast_pos, themes.recast_size));
     f:write(('recastcolor=%.3f,%.3f,%.3f\n'):format(themes.recast_color[1], themes.recast_color[2], themes.recast_color[3]));
     if (themes.extra_rows ~= 1) then f:write(('extrarows=%d\n'):format(themes.extra_rows)); end
     if (themes.extra_cols ~= 10) then f:write(('extracols=%d\n'):format(themes.extra_cols)); end
     if (themes.editor_w > 0) then f:write(('editorsize=%d,%d\n'):format(themes.editor_w, themes.editor_h)); end
+end
+
+-- Writes the current settings to `name`'s own file.
+function themes.save_for(name)
+    local f = io.open(char_path(name), 'w');
+    if (f == nil) then return false; end
+    write_settings(f, false);
+    f:close();
+    return true;
+end
+
+function themes.save()
+    if (themes.char ~= '' and not themes.sync_settings) then
+        -- Own file for the settings; settings.txt keeps its shared values
+        -- and only gets the sync switches updated.
+        themes.save_for(themes.char);
+        local keep = {};
+        local old = io.open(settings_path(), 'r');
+        if (old ~= nil) then
+            for line in old:lines() do
+                if (not GLOBAL_ONLY[line]) then keep[#keep + 1] = line; end
+            end
+            old:close();
+        end
+        local f = io.open(settings_path(), 'w');
+        if (f == nil) then return; end
+        if (themes.sync) then f:write('sync=1\n'); end
+        f:write(table.concat(keep, '\n'));
+        if (#keep > 0) then f:write('\n'); end
+        f:close();
+        return;
+    end
+    local f = io.open(settings_path(), 'w');
+    if (f == nil) then return; end
+    write_settings(f, true);
     f:close();
 end
 

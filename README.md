@@ -90,7 +90,9 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 
 - The **Character** list at the top shows every character that has an xmacro file. Pick one to view or edit their macros (changes save to their file). If that character has a book with the same name as the one you were looking at (for example BST), the editor stays on that book and set. Export to a file and import from a file work on whichever character is picked. Importing your in-game macros only works for the character you're logged in as.
 - The bar and the editor are hidden at the character select screen.
-- Resize the editor by dragging any edge or the bottom-right corner. It remembers the size (`editorsize` in `settings.txt`). If everything doesn't fit, the window scrolls.
+- Resize the editor by dragging any edge or the bottom-right corner. It remembers the size. If everything doesn't fit, the window scrolls.
+- Two tabs at the top: **Macros** (books, sets, macros, copy/paste, delete, sharing, import and export) and **Settings** (theme, colours, always on top, extra row, grey out, recast countdown, keeping characters the same, positions, layout and tooltips).
+- Hover over any button or box to see what it does. Untick **Show tooltips** on the Settings tab to turn them off.
 
 - Pick a book, the Ctrl or Alt bar, and a pair of sets (1-2, 3-4, ...). Like the in-game bar, the first set of the pair is the top row and the second the bottom row. Click a slot to edit it.
 - Type a name and as many lines as you want. Changes save by themselves a moment after you stop typing (and when you pick another slot or close the editor).
@@ -144,7 +146,13 @@ The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra 
 
 Tick **Keep all characters' macros the same** in `/xmacro` (or type `/xm sync on`). xmacro first asks before it copies the character you're looking at in the editor to every other character. Each of their old files is kept as `macros\<name>.presync.bak`.
 
-From then on, any change to one character's macros is copied to the others: books, sets, job links and the extra row. Each character keeps its own settings, such as chat delay, auto waits and Ctrl+R reply. Untick it (or `/xm sync off`) to stop.
+From then on, any change to one character's macros is copied to the others: books, sets, job links and the extra row. Untick it (or `/xm sync off`) to stop.
+
+## Settings for each character
+
+Each character has its own settings: everything on the Settings tab (kept in `settings_<name>.txt`), plus the ones in its macro file such as chat delay, auto waits, Ctrl+R reply, skillchain markers and skipping unusable lines. A character with no file yet starts from `settings.txt`.
+
+To give all your characters the same settings, tick **Keep all characters' settings the same** on the Settings tab (or `/xm syncsettings on`). It asks first, then copies the character you're looking at to everyone, and from then on a change on one character changes them all. It doesn't touch anyone's macros. Untick it (or `/xm syncsettings off`) and each character starts from those shared settings and can change its own again.
 
 ## Sharing macros with other xmacro players
 
@@ -302,6 +310,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm status` | Show book and set |
 | `/xm book whm` | Switch book |
 | `/xm sync on` / `/xm sync off` | Keep every character's macros the same (copies yours to the others first) |
+| `/xm syncsettings on` / `/xm syncsettings off` | Keep every character's settings the same (copies yours to the others first) |
 | `/xm run ctrl\|alt\|extra <1-10>` | Run a macro from the bar |
 | `/xm use "Item" <me>` | Use gear as soon as it's ready (see above) |
 | `/xm waitbuff "Sneak" [seconds]` | In a macro: wait until that effect is on you before going on (see above) |

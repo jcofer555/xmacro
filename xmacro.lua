@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.2';
+addon.version  = '9.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -806,6 +806,7 @@ local function poll_player()
         pcall(editor.flush);   -- finish saving the last character's edit
         xm.char = name;
         xm.job  = 0;
+        themes.set_char(name);   -- this character's own settings (settings_<Name>.txt)
         load_macros(false);
         editor.refresh();
     end
@@ -2228,6 +2229,12 @@ end
 -- are copied to every other character's file. Each character keeps its own
 -- settings (chat delay, auto waits, reply, markers...).
 local SYNC_KEYS = { 'books', 'book_order', 'jobs', 'extra', 'extra_rows', 'game_books', 'default_book' };
+-- "Keep all characters' settings the same" (syncsettings=1): the settings each
+-- character keeps in its own macro file. The Settings-tab options (theme,
+-- layout, positions, recast...) are in settings_<Name>.txt per character, and
+-- in the shared settings.txt while this is on (see themes.lua).
+local SETTINGS_KEYS = { 'line_delay', 'chat_delay', 'auto_wait', 'auto_waits', 'sets', 'controller', 'overlay',
+                        'sc_markers', 'reply_last', 'skip_unavailable' };
 local syncing = false;
 
 -- A separate copy of the macro parts of data (via the file format, so
@@ -2240,9 +2247,13 @@ local function macro_copy(data)
     return (ok and type(t) == 'table') and t or nil;
 end
 
--- force: copy even when sync is off (turning it on copies once).
+-- force: copy even when sync is off (turning it on copies once):
+-- 'macros' or 'settings' (or true for macros) says which part.
 sync_from = function (src_name, src_data, force)
-    if ((not themes.sync and not force) or syncing or src_name == nil or src_name == '') then return 0; end
+    if (force == true) then force = 'macros'; end
+    local do_macros   = themes.sync or force == 'macros';
+    local do_settings = themes.sync_settings or force == 'settings';
+    if ((not do_macros and not do_settings) or syncing or src_name == nil or src_name == '') then return 0; end
     syncing = true;
     local n = 0;
     local ok, e = pcall(function ()
@@ -2258,7 +2269,12 @@ sync_from = function (src_name, src_data, force)
                     elseif (force and live) then
                         pcall(storage.save, target, ('%s%s.presync.bak'):fmt(macro_dir(), name));
                     end
-                    for _, k in ipairs(SYNC_KEYS) do target[k] = copy[k]; end
+                    if (do_macros) then
+                        for _, k in ipairs(SYNC_KEYS) do target[k] = copy[k]; end
+                    end
+                    if (do_settings) then
+                        for _, k in ipairs(SETTINGS_KEYS) do target[k] = copy[k]; end
+                    end
                     target.books = target.books or {};
                     local okw = storage.save(target, ('%s%s.lua'):fmt(macro_dir(), name));
                     if (okw) then n = n + 1; end
@@ -2290,6 +2306,32 @@ local function sync_off()
     themes.sync = false;
     themes.save();
     msg('Sync is off. Each character keeps its own macros from now on.');
+end
+
+-- Same for the per-character settings (chat delay, auto waits, Ctrl+R reply,
+-- skillchain markers, skipping unusable lines, controller...).
+local function sync_settings_on(from, data)
+    -- The Settings-tab options: `from`'s become the shared ones in settings.txt.
+    if (from ~= themes.char and from ~= nil and from ~= '') then
+        local was = themes.char;
+        themes.set_char(from);
+        themes.sync_settings = true;
+        themes.save();
+        themes.char = was;
+    else
+        themes.sync_settings = true;
+        themes.save();
+    end
+    local n = sync_from(from, data, 'settings');
+    msg(('Settings sync is on. Copied %s\'s settings to %d other character(s); their old files are saved as <name>.presync.bak.'):fmt(from, n));
+end
+
+local function sync_settings_off()
+    -- Every character starts from the shared settings, then changes on its own.
+    themes.sync_settings = false;
+    for _, name in ipairs(list_chars()) do themes.save_for(name); end
+    themes.save();
+    msg('Settings sync is off. Each character keeps its own settings from now on.');
 end
 
 -- Shared macro files: everything in the exports folder ending in .lua
@@ -2375,6 +2417,8 @@ editor.init({
     list_chars   = list_chars,
     sync_on      = sync_on,
     sync_off     = sync_off,
+    sync_settings_on  = sync_settings_on,
+    sync_settings_off = sync_settings_off,
     load_char    = load_char,
     save_char    = save_char,
     book_list_of = function (d) return storage.book_list(d); end,
@@ -2592,6 +2636,21 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     if (sub == 'stop') then stop_macro(false); return; end
+    if (sub == 'syncsettings') then
+        local v = (args[3] or ''):lower();
+        if (v == 'on') then
+            if (xm.char == '' or xm.data == nil) then err('Log in first.'); return; end
+            save_macros();
+            sync_settings_on(xm.char, xm.data);
+        elseif (v == 'off') then
+            sync_settings_off();
+        else
+            msg(('Settings sync is %s. /xm syncsettings on copies your settings (chat delay, auto waits, reply, markers...) to every other character and keeps them the same; /xm syncsettings off stops it.')
+                :fmt(themes.sync_settings and 'on' or 'off'));
+        end
+        return;
+    end
+
     if (sub == 'sync') then
         local v = (args[3] or ''):lower();
         if (v == 'on') then
