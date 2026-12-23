@@ -253,9 +253,9 @@ While the bar is open, xmacro watches the weapon skills that land on your curren
   - yellow **2**: level 2 (Fusion, Fragmentation, Gravitation, Distortion)
   - green **3**: level 3 (Light, Darkness); with a gold ring for Light II / Darkness II
 - **Purple diamond on a spell macro** (`/ma`, elemental ninjutsu): a skillchain just happened and this spell's element would magic burst it.
-- The header shows what the target is resonating with, or which elements can burst, with the same timer as the chains addon: `Wait 3` until the window opens, then `Go! 7` counting down to when it closes (`Burst 5` after Light II / Darkness II).
+- The header shows what the target is resonating with, or which elements can burst, with the same weapon skill timer as the chains addon (`Wait 3` until the window opens, then `Go! 7` counting down to when it closes) and the same burst timer as XIUI's magic burst notification (`Burst: Wind/Thunder 7.3s`).
 
-The macro's first `/ws` or `/ma` line is the one that counts. Timings match the chains addon (Ivaar's Skillchains): the window opens 3 seconds after a weapon skill and closes 10 seconds after it; after a skillchain the next window (and the burst window) closes 9 seconds after it, then 8 after the next step, and so on. Weapon skill attributes come from the HorizonXI wiki's skillchain list. Only weapon skills that you or other players use are tracked, not blood pacts used as the opener. Turn the markers off or on with `/xm markers off|on`.
+The macro's first `/ws` or `/ma` line is the one that counts. The weapon skill window matches the chains addon (Ivaar's Skillchains): it opens 3 seconds after a weapon skill and closes 10 seconds after it; after a skillchain the next window closes 9 seconds after it, then 8 after the next step, and so on. The magic burst diamonds match XIUI's burst notification: the burst window opens with the skillchain and closes 8.8 seconds after the first one, then 1 second sooner for each further step. Weapon skill attributes come from the HorizonXI wiki's skillchain list. Only weapon skills that you or other players use are tracked, not blood pacts used as the opener. Turn the markers off or on with `/xm markers off|on`.
 
 ## Exporting
 

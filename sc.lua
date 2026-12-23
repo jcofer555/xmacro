@@ -23,7 +23,10 @@ local sc = {
     -- Window timing, the same as the chains addon (Ivaar's Skillchains):
     -- a weapon skill's window opens WS_DELAY seconds after it lands and
     -- closes 7 + WS_DELAY seconds after it; after a skillchain (step 2, 3...)
-    -- the next window and the burst window close 8 - step + WS_DELAY after it.
+    -- the next window closes 8 - step + WS_DELAY after it.
+    -- The magic burst window is XIUI's (its burst notification): open right
+    -- away after a skillchain and closing 8.8 s after the first one, then
+    -- 1 s sooner for each further step (9.8 - depth).
     WS_DELAY  = 3,
     targets   = {},    -- [mob server id] = { props, time, chain, level, step, wait, dur }
 };
@@ -160,7 +163,8 @@ function sc.on_action(raw)
                 if (prev and prev.chain == chain and (chain == 'Light' or chain == 'Darkness')) then level = 4; end
                 local step = ((prev and prev.step) or 1) + 1;
                 sc.targets[tid] = { props = { chain }, time = now(), chain = chain, level = level,
-                                    step = step, wait = sc.WS_DELAY, dur = 8 - step + sc.WS_DELAY };
+                                    step = step, wait = sc.WS_DELAY, dur = 8 - step + sc.WS_DELAY,
+                                    mb_dur = 9.8 - (step - 1) };
             elseif (props ~= nil and not MISS_MSG[message]) then
                 sc.targets[tid] = { props = props, time = now(), chain = nil, level = 0,
                                     step = 1, wait = sc.WS_DELAY, dur = 7 + sc.WS_DELAY };
@@ -178,7 +182,7 @@ function sc.state(tid)
     local s = tid and sc.targets[tid];
     if (s == nil) then return nil; end
     local age = now() - s.time;
-    if (age > (s.dur or 10)) then
+    if (age > math.max(s.dur or 10, s.mb_dur or 0)) then
         sc.targets[tid] = nil;
         return nil;
     end
@@ -187,36 +191,47 @@ end
 
 -- Would weapon skill `name` close a skillchain on `tid`? Returns chain, level.
 function sc.ws_marker(tid, name)
-    local s = sc.state(tid);
-    if (s == nil) then return nil; end
+    local s, age = sc.state(tid);
+    if (s == nil or age > (s.dur or 10)) then return nil; end
     if (s.level >= 4) then return nil; end   -- nothing follows Light II / Darkness II
     return sc.best(s.props, sc.ws_props(name));
 end
 
 -- Would spell `name` magic burst on `tid`? Returns the skillchain name.
 function sc.mb_marker(tid, name)
-    local s = sc.state(tid);
-    if (s == nil or s.chain == nil) then return nil; end
+    local s, age = sc.state(tid);
+    if (s == nil or s.chain == nil or age > (s.mb_dur or 0)) then return nil; end
     local el = sc.spell_element(name);
     if (el ~= nil and BURST[s.chain] and BURST[s.chain][el]) then return s.chain; end
     return nil;
 end
 
--- A short line for the bar's header, or nil. Like the chains addon:
--- "Wait 2" until the window opens, then "Go! 6", or "Burst 5" after a
--- Light II / Darkness II (nothing can follow it).
+-- A short line for the bar's header, or nil. The weapon skill window is
+-- shown like the chains addon ("Wait 2", then "Go! 6"), the burst window
+-- like XIUI's burst notification (seconds left with one decimal).
 function sc.status(tid)
     local s, age = sc.state(tid);
     if (s == nil) then return nil; end
     local secs = math.floor(age);
-    local left = math.max(0, (s.dur or 10) - secs);
-    local timer = (secs < (s.wait or 0)) and ('Wait %d'):format((s.wait or 0) - secs) or ('Go! %d'):format(left);
-    if (s.chain ~= nil) then
-        local els = {};
-        for el = 0, 7 do if (BURST[s.chain][el]) then els[#els + 1] = ELEMENT_NAMES[el]; end end
-        if (s.level >= 4) then timer = ('Burst %d'):format(left); end
-        return ('Step %d: %s%s! Burst: %s  %s'):format(s.step or 2, s.chain, (s.level >= 4) and ' II' or '', table.concat(els, '/'), timer);
+    local timer = nil;
+    if (age <= (s.dur or 10) and s.level < 4) then
+        timer = (secs < (s.wait or 0)) and ('Wait %d'):format((s.wait or 0) - secs)
+                                       or ('Go! %d'):format(math.max(0, (s.dur or 10) - secs));
     end
+    if (s.chain ~= nil) then
+        local burst = nil;
+        if (age <= (s.mb_dur or 0)) then
+            local els = {};
+            for el = 0, 7 do if (BURST[s.chain][el]) then els[#els + 1] = ELEMENT_NAMES[el]; end end
+            burst = ('Burst: %s %.1fs'):format(table.concat(els, '/'), (s.mb_dur or 0) - age);
+        end
+        if (burst == nil and timer == nil) then return nil; end
+        local parts = {};
+        if (burst ~= nil) then parts[#parts + 1] = burst; end
+        if (timer ~= nil) then parts[#parts + 1] = timer; end
+        return ('Step %d: %s%s!  %s'):format(s.step or 2, s.chain, (s.level >= 4) and ' II' or '', table.concat(parts, '  '));
+    end
+    if (timer == nil) then return nil; end
     return ('Resonating: %s  %s'):format(table.concat(s.props, '/'), timer);
 end
 
