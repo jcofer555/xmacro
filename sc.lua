@@ -187,7 +187,7 @@ end
 
 -- Would weapon skill `name` close a skillchain on `tid`? Returns chain, level.
 function sc.ws_marker(tid, name)
-    local s, age = sc.state(tid);
+    local s = sc.state(tid);
     if (s == nil) then return nil; end
     if (s.level >= 4) then return nil; end   -- nothing follows Light II / Darkness II
     return sc.best(s.props, sc.ws_props(name));
@@ -195,7 +195,7 @@ end
 
 -- Would spell `name` magic burst on `tid`? Returns the skillchain name.
 function sc.mb_marker(tid, name)
-    local s, age = sc.state(tid);
+    local s = sc.state(tid);
     if (s == nil or s.chain == nil) then return nil; end
     local el = sc.spell_element(name);
     if (el ~= nil and BURST[s.chain] and BURST[s.chain][el]) then return s.chain; end
