@@ -20,9 +20,12 @@
 local data = require('scdata');
 
 local sc = {
-    SC_WINDOW = 6,     -- seconds after a weapon skill that a chain can be closed
-    MB_WINDOW = 8,     -- seconds after a skillchain that a burst can land
-    targets   = {},    -- [mob server id] = { props = {..}, time = t, chain = name|nil, level = n }
+    -- Window timing, the same as the chains addon (Ivaar's Skillchains):
+    -- a weapon skill's window opens WS_DELAY seconds after it lands and
+    -- closes 7 + WS_DELAY seconds after it; after a skillchain (step 2, 3...)
+    -- the next window and the burst window close 8 - step + WS_DELAY after it.
+    WS_DELAY  = 3,
+    targets   = {},    -- [mob server id] = { props, time, chain, level, step, wait, dur }
 };
 
 -- Skillchain level of each attribute.
@@ -155,9 +158,12 @@ function sc.on_action(raw)
                 local prev = sc.targets[tid];
                 local level = LEVEL[chain] or 1;
                 if (prev and prev.chain == chain and (chain == 'Light' or chain == 'Darkness')) then level = 4; end
-                sc.targets[tid] = { props = { chain }, time = now(), chain = chain, level = level };
+                local step = ((prev and prev.step) or 1) + 1;
+                sc.targets[tid] = { props = { chain }, time = now(), chain = chain, level = level,
+                                    step = step, wait = sc.WS_DELAY, dur = 8 - step + sc.WS_DELAY };
             elseif (props ~= nil and not MISS_MSG[message]) then
-                sc.targets[tid] = { props = props, time = now(), chain = nil, level = 0 };
+                sc.targets[tid] = { props = props, time = now(), chain = nil, level = 0,
+                                    step = 1, wait = sc.WS_DELAY, dur = 7 + sc.WS_DELAY };
             end
         end
     end
@@ -172,7 +178,7 @@ function sc.state(tid)
     local s = tid and sc.targets[tid];
     if (s == nil) then return nil; end
     local age = now() - s.time;
-    if (age > math.max(sc.SC_WINDOW, sc.MB_WINDOW)) then
+    if (age > (s.dur or 10)) then
         sc.targets[tid] = nil;
         return nil;
     end
@@ -182,7 +188,7 @@ end
 -- Would weapon skill `name` close a skillchain on `tid`? Returns chain, level.
 function sc.ws_marker(tid, name)
     local s, age = sc.state(tid);
-    if (s == nil or age > sc.SC_WINDOW) then return nil; end
+    if (s == nil) then return nil; end
     if (s.level >= 4) then return nil; end   -- nothing follows Light II / Darkness II
     return sc.best(s.props, sc.ws_props(name));
 end
@@ -190,25 +196,28 @@ end
 -- Would spell `name` magic burst on `tid`? Returns the skillchain name.
 function sc.mb_marker(tid, name)
     local s, age = sc.state(tid);
-    if (s == nil or s.chain == nil or age > sc.MB_WINDOW) then return nil; end
+    if (s == nil or s.chain == nil) then return nil; end
     local el = sc.spell_element(name);
     if (el ~= nil and BURST[s.chain] and BURST[s.chain][el]) then return s.chain; end
     return nil;
 end
 
--- A short line for the bar's header, or nil.
+-- A short line for the bar's header, or nil. Like the chains addon:
+-- "Wait 2" until the window opens, then "Go! 6", or "Burst 5" after a
+-- Light II / Darkness II (nothing can follow it).
 function sc.status(tid)
     local s, age = sc.state(tid);
     if (s == nil) then return nil; end
-    if (s.chain ~= nil and age <= sc.MB_WINDOW) then
+    local secs = math.floor(age);
+    local left = math.max(0, (s.dur or 10) - secs);
+    local timer = (secs < (s.wait or 0)) and ('Wait %d'):format((s.wait or 0) - secs) or ('Go! %d'):format(left);
+    if (s.chain ~= nil) then
         local els = {};
         for el = 0, 7 do if (BURST[s.chain][el]) then els[#els + 1] = ELEMENT_NAMES[el]; end end
-        return ('%s%s! Burst: %s (%ds)'):format(s.chain, (s.level >= 4) and ' II' or '', table.concat(els, '/'), math.max(0, math.ceil(sc.MB_WINDOW - age)));
+        if (s.level >= 4) then timer = ('Burst %d'):format(left); end
+        return ('Step %d: %s%s! Burst: %s  %s'):format(s.step or 2, s.chain, (s.level >= 4) and ' II' or '', table.concat(els, '/'), timer);
     end
-    if (age <= sc.SC_WINDOW) then
-        return ('Resonating: %s (%ds)'):format(table.concat(s.props, '/'), math.max(0, math.ceil(sc.SC_WINDOW - age)));
-    end
-    return nil;
+    return ('Resonating: %s  %s'):format(table.concat(s.props, '/'), timer);
 end
 
 return sc;
