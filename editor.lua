@@ -861,6 +861,11 @@ function editor.draw()
                 if (imgui.Button('Delete selected book')) then ed.confirm = true; end
                 imgui.SameLine();
                 if (imgui.Button('Delete all books')) then ed.confirm_books = true; end
+                imgui.SameLine();
+                if (imgui.Button(ed.multi and 'Close book list##xm_multi' or 'Delete several books##xm_multi')) then
+                    ed.multi = not ed.multi;
+                    ed.multi_pick, ed.multi_confirm = {}, false;
+                end
             else
                 if (imgui.Button('Really delete ' .. tostring(ed.book) .. '?')) then
                     data.books[ed.book] = nil;
@@ -873,6 +878,54 @@ function editor.draw()
                 end
                 imgui.SameLine();
                 if (imgui.Button('Cancel##xm_cancel_book')) then ed.confirm = false; end
+            end
+        end
+
+        -- Delete several books: tick them, then delete them together.
+        if (ed.multi and ed.book ~= nil) then
+            ed.multi_pick = ed.multi_pick or {};
+            local list = sorted_books();
+            local n_picked = 0;
+            for _, k in ipairs(list) do if (ed.multi_pick[k]) then n_picked = n_picked + 1; end end
+            imgui.Text(('Tick the books to delete (%d picked):'):format(n_picked));
+            imgui.SameLine();
+            if (imgui.SmallButton('All##xm_multi_all')) then for _, k in ipairs(list) do ed.multi_pick[k] = true; end end
+            imgui.SameLine();
+            if (imgui.SmallButton('None##xm_multi_none')) then ed.multi_pick = {}; ed.multi_confirm = false; end
+            local open_child = begin_child('##xm_multi_list', math.min(220, 26 + 24 * math.ceil(#list / 3)));
+            if (open_child) then
+                if (imgui.Columns ~= nil) then pcall(imgui.Columns, 3, 'xm_multi_cols', false); end
+                for i, k in ipairs(list) do
+                    local box = { ed.multi_pick[k] == true };
+                    if (imgui.Checkbox(('%s##xm_multi_%d'):format(tostring(k), i), box)) then
+                        ed.multi_pick[k] = box[1] or nil;
+                        ed.multi_confirm = false;
+                    end
+                    if (imgui.NextColumn ~= nil) then pcall(imgui.NextColumn); end
+                end
+                if (imgui.Columns ~= nil) then pcall(imgui.Columns, 1); end
+                imgui.EndChild();
+            end
+            if (n_picked > 0) then
+                if (not ed.multi_confirm) then
+                    if (imgui.Button(('Delete %d picked book%s##xm_multi_del'):format(n_picked, n_picked == 1 and '' or 's'))) then ed.multi_confirm = true; end
+                else
+                    if (imgui.Button(('Really delete %d book%s?##xm_multi_yes'):format(n_picked, n_picked == 1 and '' or 's'))) then
+                        for k in pairs(ed.multi_pick) do
+                            data.books[k] = nil;
+                            for j, b in pairs(data.jobs or {}) do
+                                if (b == k) then data.jobs[j] = nil; end
+                            end
+                            if (type(data.game_books) == 'table') then data.game_books[k] = nil; end
+                        end
+                        if (is_current() and (ctx.xm.book == nil or data.books[ctx.xm.book] == nil)) then ctx.xm.book = BL()[1]; end
+                        SAVE();
+                        ed.multi_pick, ed.multi_confirm = {}, false;
+                        if (data.books[ed.book] == nil) then select_book(sorted_books()[1]); end
+                    end
+                    imgui.SameLine();
+                    if (imgui.Button('Cancel##xm_multi_no')) then ed.multi_confirm = false; end
+                end
             end
         end
 
