@@ -6,7 +6,7 @@ An Ashita v4 addon that takes over the Ctrl+1..0 and Alt+1..0 macro keys so each
 
 ## Screenshots
 
-These are mockups drawn to match xmacro's layout (v8.2), not in-game captures.
+These are mockups drawn to match xmacro's layout (v9.6), not in-game captures.
 
 **The Ctrl bar.** Two sets shown at once. The dots are skillchain levels, the purple diamond is a magic burst, and dark boxes can't be used right now (no MP, on recast, missing item, not enough Ready charges).
 
@@ -16,9 +16,13 @@ These are mockups drawn to match xmacro's layout (v8.2), not in-game captures.
 
 ![Extra rows](docs/screenshots/xmacro_extra_row.png)
 
-**The editor** (`/xmacro`), showing the tiered Biscuit macro.
+**The editor** (`/xmacro`, Macros tab), showing the tiered Biscuit macro.
 
 ![Editor](docs/screenshots/xmacro_editor.png)
+
+**The Settings tab.** Look, layout, positions, recast countdown, keeping characters the same, sharing, auto-translate phrases and tooltips.
+
+![Settings tab](docs/screenshots/xmacro_settings.png)
 
 **Smart macros.** Invisible waits for Sneak and picks the best way you have. Food picks by job.
 
@@ -100,9 +104,9 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - **New book** and **Rename book** use the box next to the book list. **Delete selected book** and **Delete all books** sit next to the book list and ask you to confirm first. **Delete several books** opens a list of every book with tick boxes (plus **All** / **None**); tick the ones you want gone and press **Delete N picked books**, then confirm. Books stay in the order they were made or imported. `/xm book 3` picks the 3rd book in that order.
 - **Copy book** (next to **Rename book**) copies the whole book, every set. Then press **Paste book**. Pick **Paste over** to replace the book you're looking at, and either keep its name or type a new one (**Use <copied name>** fills in the copied book's name). Or pick **Paste as a new book** and give it a name. Replacing a book asks you to confirm first. You can paste into another character too: copy, pick the character at the top, then paste.
 - Tick "Switch to this book when I change to JOB" to link a book to your current job.
-- **Selected box colour** (next to Theme): tick it and pick a colour for the box you're on in the bar (and the picked slot in the editor). It applies to every character and is saved in settings.txt. Untick it to use the theme's colour.
-- **Always on top** (next to Theme): keeps the macro bar and the editor in front of other addon windows. Other windows still come forward while you click, drag or type in them, and it pauses while a dropdown or colour picker is open or while you type in the chat line.
-- The mouse pointer is drawn while the editor is open or the mouse is over the bar, so it no longer disappears. Saved in settings.txt for every character.
+- **Selected box colour** (Settings tab, next to Theme): tick it and pick a colour for the box you're on in the bar (and the picked slot in the editor). Untick it to use the theme's colour.
+- **Always on top** (Settings tab): keeps the macro bar and the editor in front of other addon windows. Other windows still come forward while you click, drag or type in them, and it pauses while a dropdown or colour picker is open or while you type in the chat line.
+- The mouse pointer is drawn while the editor is open or the mouse is over the bar, so it no longer disappears.
 - **Box colour**: tick it next to the Name box and pick a colour to give that macro's box its own colour on the bar and in the editor. Untick it to go back to the theme's colour. Copy/Paste carries the colour too.
 - **Run Now** runs what is in the box. **Copy** and **Paste** copy a macro from one slot to another.
 - The editor saves to `macros\<CharacterName>.lua`. If you had written that file by hand, the first save keeps a `.bak` copy of it.
@@ -140,11 +144,11 @@ Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros
 
 ## Position
 
-The **Position** boxes in `/xmacro` place the bar (Bar X / Bar Y) and the extra row (Extra row X / Extra row Y) separately, in screen pixels. **Preview bar** shows both while you adjust them. The positions are saved in settings.txt.
+The **Position** boxes on the Settings tab of `/xmacro` place the bar (Bar X / Bar Y) and the extra row (Extra row X / Extra row Y) separately, in screen pixels. **Preview bar** shows both while you adjust them. Each character keeps its own positions (see Settings for each character).
 
 ## Keeping all characters' macros the same
 
-Tick **Keep all characters' macros the same** in `/xmacro` (or type `/xm sync on`). xmacro first asks before it copies the character you're looking at in the editor to every other character. Each of their old files is kept as `macros\<name>.presync.bak`.
+Tick **Keep all characters' macros the same** on the Settings tab of `/xmacro` (or type `/xm sync on`). xmacro first asks before it copies the character you're looking at in the editor to every other character. Each of their old files is kept as `macros\<name>.presync.bak`.
 
 From then on, any change to one character's macros is copied to the others: books, sets, job links and the extra row. Untick it (or `/xm sync off`) to stop.
 
@@ -179,7 +183,7 @@ Other lines (`/equip`, chat, waits) aren't checked, and a macro with no checked 
 
 A macro that is waiting for a recast shows how long is left in a small circle on its box: seconds up to 99, then minutes (`3m`), then hours (`1h`). It counts spells, job abilities, pet commands, Ready charges (a 2-charge move counts down to when you'll have 2 charges) and gear such as Warp Cudgel. It only shows on a macro that can't be used right now, so a macro with another option that works (Warp spell on recast but the Cudgel ready) shows no number. For tiered macros it also looks at the `/xm if ja/pet/cast/ready` lines, so the Biscuit macro counts down Reward.
 
-Set it up in `/xmacro` next to **Grey out unusable macros**: **Recast countdown** turns it on or off, **Where** picks the corner (top left, top right, bottom left, bottom right or centre), **Size** is small, medium or large, and **Circle colour** sets the colour (the number turns dark or white to stay readable). The same settings are in `/xm recast`. They are saved in `settings.txt` for every character.
+Set it up on the Settings tab of `/xmacro`, under **Grey out unusable macros**: **Recast countdown** turns it on or off, **Where** picks the corner (top left, top right, bottom left, bottom right or centre), **Size** is small, medium or large, and **Circle colour** sets the colour (the number turns dark or white to stay readable). The same settings are in `/xm recast`. They are saved in `settings.txt` for every character.
 
 ## Leaving out lines that can't be used
 
@@ -345,7 +349,7 @@ To switch sets with keys like the game, bind them yourself, for example `/bind ^
 
 ## Themes
 
-Pick a colour theme from the **Theme** list at the top of the editor, or type `/xm theme <name>`. The theme colours both the macro bar and the editor window. Themes: Classic (the game's blue, with the editor in Ashita's normal style), Midnight, Crimson, Forest, Royal, Desert, Ocean and Slate. Your choice is saved in `addons\xmacro\settings.txt` and used for every character.
+Pick a colour theme from the **Theme** list on the Settings tab of the editor, or type `/xm theme <name>`. The theme colours both the macro bar and the editor window. Themes: Classic (the game's blue, with the editor in Ashita's normal style), Midnight, Crimson, Forest, Royal, Desert, Ocean and Slate. Each character keeps its own theme (see Settings for each character).
 
 ## Layout
 
@@ -354,7 +358,7 @@ In the editor, **Layout** sets how the macro bar and the editor show your macros
 - **Macros per row** (1-10): 10 shows each set on one row, 5 shows each set as two rows of 5, and so on.
 - **Sets shown** (1-4): how many sets are on screen at once. The set list in the editor pages by the same number (for example 1-3, 4-6...).
 
-While the bar is open, Up/Down moves one row, first inside the set and then to the next set on the page. Holding Ctrl/Alt or a bumper and pressing Up/Down moves a whole page. The layout is saved in `addons\xmacro\settings.txt` and used for every character.
+While the bar is open, Up/Down moves one row, first inside the set and then to the next set on the page. Holding Ctrl/Alt or a bumper and pressing Up/Down moves a whole page. The layout is set on the Settings tab, and each character keeps its own.
 
 ## Auto-translate
 

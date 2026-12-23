@@ -631,7 +631,7 @@ function editor.draw()
     end
     sync();
 
-    -- Resizable: drag any edge or the bottom-right corner. The size is kept in settings.txt.
+    -- Resizable: drag any edge or the bottom-right corner. The size is kept with the settings.
     local th0 = ctx.themes;
     local sw = (th0 and th0.editor_w or 0) > 0 and th0.editor_w or 760;
     local sh = (th0 and th0.editor_h or 0) > 0 and th0.editor_h or 720;
