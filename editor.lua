@@ -21,7 +21,6 @@ local ed = {
     confirm   = false, -- delete book confirmation
     confirm_all = false, -- delete all macros in the set confirmation
     confirm_books = false, -- delete all books confirmation
-    confirm_game  = false, -- export to in-game macros confirmation
     imp_files   = nil,     -- shared files found in exports\
     imp_file    = nil,     -- picked file
     imp_data    = nil,     -- its contents
@@ -528,7 +527,7 @@ end
 -- and close the editor.
 function editor.cancel_close()
     ed.confirm, ed.confirm_all, ed.confirm_books = false, false, false;
-    ed.confirm_game, ed.confirm_del_exp, ed.confirm_del_all = false, false, false;
+    ed.confirm_del_exp, ed.confirm_del_all = false, false;
     ed.dirty = nil;     -- drop the edit that hasn't been saved yet
     ed.loaded = nil;    -- reopening loads the saved macro fresh
     ed.open[1] = false;
@@ -674,7 +673,7 @@ function editor.draw()
                     end
                     ed.book = same;
                     if (same == nil) then ed.set, ed.slot = 1, 1; end
-                    ed.confirm, ed.confirm_all, ed.confirm_books, ed.confirm_game = false, false, false, false;
+                    ed.confirm, ed.confirm_all, ed.confirm_books = false, false, false;
                     reload_slot();
                 end
                 imgui.PopID();
@@ -1433,21 +1432,6 @@ function editor.draw()
 
         if (is_current()) then
 
-            -- Write to the game's own macro list (backup first).
-            if (not ed.confirm_game) then
-                if (imgui.Button('Export to in-game macros')) then ed.confirm_game = true; end
-            else
-                if (imgui.Button('Yes, back up and overwrite my in-game macros')) then
-                    ed.confirm_game = false;
-                    ctx.game_export(nil);
-                end
-                imgui.SameLine();
-                if (imgui.Button('Cancel##xm_cancel_game')) then ed.confirm_game = false; end
-            end
-            imgui.SameLine();
-            if (imgui.Button('Restore in-game backup')) then ctx.game_restore(nil); end
-            imgui.TextDisabled('Macros over 6 lines or 60 characters a line are skipped and listed in xmacro\\logs. Names over 8 letters are shortened.');
-
             imgui.Separator();
 
             -- Import -----------------------------------------------------------
@@ -1456,19 +1440,11 @@ function editor.draw()
             if (imgui.Button('Import from XIUI')) then
                 if (ctx.import_xiui ~= nil) then pcall(flush, false); ctx.import_xiui(nil); end
             end
-            imgui.SameLine();
-            if (imgui.Button('Export to XIUI')) then
-                if (ctx.export_xiui ~= nil) then pcall(flush, false); ctx.export_xiui(nil); end
-            end
-            if (imgui.IsItemHovered()) then
-                imgui.SetTooltip("Writes your books to a new XIUI profile called \"xmacro\" (a copy of your current XIUI profile,\nso your own profile isn't changed). Books named after a job (BST, WHM/BLM, \"XIUI PLD/WAR\") go to that\njob's hotbars: set 1 Ctrl = hotbar 1, set 1 Alt = hotbar 2, set 2 = hotbars 3 and 4, up to set 5. \"... crossbar\" books go to the crossbar.\nMacros that use /xm lines run through xmacro. Then pick the \"xmacro\" profile in XIUI.");
-            end
             if (imgui.IsItemHovered()) then
                 imgui.SetTooltip("Copies XIUI's hotbars and crossbar for this character's XIUI profile into books named\n\"XIUI <job>\" (hotbar N = set N, slots 1-10 on Ctrl, 11-20 on Alt; crossbar L2/R2 in its own book).\nBooks with the same name are replaced. XIUI's files are only read. /xm xiui <profile> picks another profile.");
             end
             imgui.TextDisabled('Replaces books with the same name and puts them in the game\'s order.');
             imgui.TextDisabled('Your game macro files are only read, never changed.');
-            imgui.TextDisabled('In game macros are only updated after a logoff and log back in to a character.');
             if (ed.choices ~= nil and #ed.choices > 0) then
                 imgui.Text('More than one character folder was found. Pick yours:');
                 for i, c in ipairs(ed.choices) do
@@ -1487,7 +1463,7 @@ function editor.draw()
                 end
             end
         else
-            imgui.TextDisabled('Exporting to or importing from your in-game macros works on the logged-in character. Pick it in the Character list to use them.');
+            imgui.TextDisabled('Importing your in-game macros works on the logged-in character. Pick it in the Character list to use them.');
         end
       end);
       if (not body_ok) then body_err = body_e; end

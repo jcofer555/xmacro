@@ -9,8 +9,6 @@
 *   /xmacro or /xm           - open the macro editor (make, edit, delete macros and books)
 *   /xm import [folder]      - copy your game macros into xmacro
 *   /xm export [book]        - export all books (or one) to the exports folder
-*   /xm gameexport [folder]  - back up the game's macros, then write xmacro's books into them
-*   /xm gamerestore [folder] - put the last backup of the game's macros back
 *   /xm status               - show current book and set
 *   /xm book <name|number>   - switch book
 *   /xm set <1-10>           - switch set
@@ -27,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.1';
+addon.version  = '9.2';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -43,7 +41,6 @@ end
 local ffi   = require 'ffi';
 local storage = require 'storage';
 local editor  = require 'editor';
-local gamefiles = require 'gamefiles';
 local themes    = require 'themes';
 local at        = require 'at';
 local sc        = require 'sc';
@@ -2067,88 +2064,6 @@ local function import_xiui(profile)
     msg(('Imported %d macro(s) into %d book(s) from XIUI profile "%s" (books named XIUI ...).'):fmt(n, #books, tostring(from)));
 end
 
--- Writes xmacro's books to a new XIUI profile named "xmacro" (a copy of this
--- character's current XIUI profile with those palettes replaced), so XIUI's
--- own profile is never changed. only: one book name, or nil for every book
--- that names a job ("BST", "WHM/BLM", "XIUI PLD/WAR", "XIUI BST crossbar").
-local XIUI_PROFILE = 'xmacro';
-local function export_xiui(only)
-    if (xm.data == nil or xm.data.books == nil) then err('No macros loaded yet.'); return; end
-    pcall(editor.flush);
-    local okp, sid = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0); end);
-    local base, from = nil, nil;
-    if (only ~= nil) then
-        -- One book: add it to an earlier export so the other books stay.
-        base = xiui.read(nil, nil, XIUI_PROFILE);
-        if (base ~= nil) then from = XIUI_PROFILE; end
-    end
-    if (base == nil) then
-        base, from = xiui.read(xm.char ~= '' and xm.char or 'default', okp and sid or nil, nil);
-        if (base == nil) then from = nil; end
-    end
-    if (base == nil) then
-        base = xiui.read(nil, nil, 'Default');
-        from = base and 'Default' or nil;
-    end
-    base = base or {};
-    local _, current = xiui.read(xm.char ~= '' and xm.char or 'default', okp and sid or nil, nil);
-    local titles = {};
-    if (only ~= nil) then
-        for _, k in ipairs(storage.book_list(xm.data)) do
-            if (k:lower() == only:lower()) then titles[1] = k; end
-        end
-        if (#titles == 0) then err(('No book called %s.'):fmt(only)); return; end
-    else
-        titles = storage.book_list(xm.data);
-    end
-    local cfg, done, skipped = xiui.export(base, xm.data.books, titles, only == nil or from ~= XIUI_PROFILE);
-    if (#done == 0) then
-        err('Nothing to export: name a book after a job (BST, WHM/BLM, "XIUI PLD/WAR" ...) so XIUI knows where it goes.');
-        return;
-    end
-    -- XIUI saves the profile it's using when it unloads (and after any change
-    -- in its windows), which would write over the export. So when "xmacro" is
-    -- XIUI's current profile, unload XIUI first, write, then load it again.
-    local live = (current == XIUI_PROFILE);
-    if (live) then
-        AshitaCore:GetChatManager():QueueCommand(1, '/addon unload xiui');
-        xm.xiui_write = { cfg = cfg, at = os.clock() + 2.0 };
-    else
-        local ok, why = xiui.write_profile(XIUI_PROFILE, cfg);
-        if (not ok) then err('XIUI export: ' .. tostring(why)); return; end
-    end
-    local n = 0;
-    for _, d in ipairs(done) do n = n + d.count; end
-    local dropped = 0;
-    for _, k in ipairs(titles) do
-        local sets = xm.data.books[k];
-        if (type(sets) == 'table' and not k:lower():match('crossbar$')) then
-            for set in pairs(sets) do
-                local st = sets[set];
-                local used = false;
-                if (type(set) == 'number' and set > 5 and type(st) == 'table') then
-                    for _, row in ipairs({ 'ctrl', 'alt' }) do
-                        for _, m in pairs(type(st[row]) == 'table' and st[row] or {}) do
-                            if (type(m) == 'table' and type(m.lines) == 'table' and #m.lines > 0) then used = true; end
-                        end
-                    end
-                end
-                if (used) then dropped = dropped + 1; end
-            end
-        end
-    end
-    msg(('Exported %d macro(s) from %d book(s) to the XIUI profile "%s"%s. %s')
-        :fmt(n, #done, XIUI_PROFILE, (from and from ~= XIUI_PROFILE) and (' (look and layout copied from "%s")'):fmt(from) or '',
-             live and 'XIUI will reload by itself in a moment.'
-                  or 'In XIUI\'s settings, pick that profile (type /addon reload xiui first if it isn\'t listed).'));
-    if (#skipped > 0) then
-        msg(('Not exported (empty, or the book name isn\'t a job): %s'):fmt(table.concat(skipped, ', ')));
-    end
-    if (dropped > 0) then
-        msg(('Each set takes two XIUI hotbars (Ctrl and Alt), so %d set(s) past set 5 were left out.'):fmt(dropped));
-    end
-end
-
 -- A game book always replaces the xmacro book with the same name, so
 -- there is only ever one book per name (never "WHM (game)"), and the
 -- game's books come first, in the game's order.
@@ -2270,107 +2185,6 @@ local function export_macros(only, data, who)
         return;
     end
     msg(('Exported %s to exports\\%s.txt and .lua'):fmt(only and ('book ' .. tostring(only)) or 'all books', base:match('[^\\/]+$')));
-end
-
--- Finds the game's macro folder for this character (or the one named).
-local function game_dir(name)
-    if (name ~= nil and name:find('[\\/]')) then return name; end
-    local sid = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0);
-    local found, all = storage.find_char_dir(sid);
-    if (name ~= nil) then
-        for _, c in ipairs(all) do
-            if (c.name:lower() == name:lower()) then return c.path; end
-        end
-        err('No game macro folder called ' .. name);
-        return nil;
-    end
-    if (found == nil) then
-        local names = {};
-        for _, c in ipairs(all) do names[#names + 1] = c.name; end
-        err('Could not tell which game macro folder is yours. Type /xm gameexport <folder>. Folders: ' .. table.concat(names, ', '));
-    end
-    return found;
-end
-
-local function backup_root()
-    return ('%s\\backups\\'):fmt(addon.path);
-end
-
--- Backs up the game's macro files, then writes xmacro's books into them.
-local function export_to_game(folder)
-    if (xm.data == nil) then err('Nothing to export.'); return; end
-    local dir = game_dir(folder);
-    if (dir == nil) then return; end
-    local id = dir:match('([^\\/]+)$');
-
-    ashita.fs.create_dir(backup_root());
-    local bdir = ('%s%s_%s'):fmt(backup_root(), id, os.date('%Y%m%d_%H%M%S'));
-    local n, e = gamefiles.backup(dir, bdir);
-    if (n == nil or n == 0) then
-        err(('Backup failed (%s), so nothing was changed.'):fmt(tostring(e or 'no macro files found')));
-        return;
-    end
-    -- Remember the newest backup for /xm gamerestore.
-    storage.write_text(('%s%s_latest.txt'):fmt(backup_root(), id), bdir);
-    msg(('Backed up %d game macro file(s) to backups\\%s'):fmt(n, bdir:match('([^\\/]+)$')));
-
-    local books = {};
-    for _, k in ipairs(storage.book_list(xm.data)) do
-        books[#books + 1] = { title = k, sets = xm.data.books[k] };
-    end
-    local st, e2 = gamefiles.export(dir, books, storage.normalize);
-    if (st == nil) then
-        err(('Writing the game macros failed: %s. Type /xm gamerestore to put the backup back.'):fmt(tostring(e2)));
-        return;
-    end
-    msg(('Wrote %d book(s), %d macro(s) to the game\'s macro list.'):fmt(st.books, st.macros));
-    if (#books > 40) then msg('The game only holds 40 books; books after the 40th were left out.'); end
-
-    -- Log what was skipped or shortened.
-    if (#st.skipped > 0 or #st.shortened > 0) then
-        local ldir = ('%s\\logs\\'):fmt(addon.path);
-        ashita.fs.create_dir(ldir);
-        local lpath = ('%sgameexport_%s.log'):fmt(ldir, os.date('%Y%m%d_%H%M%S'));
-        local o = { ('xmacro export to in-game macros - %s\r\nGame folder: %s\r\nBackup: %s\r\n'):fmt(os.date('%Y-%m-%d %H:%M:%S'), dir, bdir) };
-        local function key(w) return ('%s set %d %s%d'):fmt(tostring(w.book), w.set, w.row == 'ctrl' and 'Ctrl' or 'Alt', w.slot % 10); end
-        if (#st.skipped > 0) then
-            o[#o + 1] = ('\r\nNOT EXPORTED (too long for the game; the game kept what it already had in that slot): %d\r\n'):fmt(#st.skipped);
-            for _, w in ipairs(st.skipped) do
-                o[#o + 1] = ('\r\n%s  "%s"  - %s\r\n'):fmt(key(w), w.name or '', w.reason);
-                for i, l in ipairs(w.lines) do
-                    o[#o + 1] = ('    %d (%d chars): %s\r\n'):fmt(i, #l, l);
-                end
-            end
-        end
-        if (#st.shortened > 0) then
-            o[#o + 1] = ('\r\nNAMES SHORTENED to 8 characters: %d\r\n'):fmt(#st.shortened);
-            for _, w in ipairs(st.shortened) do
-                o[#o + 1] = ('%s  "%s" -> "%s"\r\n'):fmt(key(w), w.from, w.to);
-            end
-        end
-        storage.write_text(lpath, table.concat(o));
-        if (#st.skipped > 0) then
-            msg(('%d macro(s) were too long for the game and were not exported (6 lines, 60 characters a line).'):fmt(#st.skipped));
-        end
-        if (#st.shortened > 0) then
-            msg(('%d name(s) were shortened to 8 characters.'):fmt(#st.shortened));
-        end
-        msg(('Details are in logs\\%s'):fmt(lpath:match('([^\\/]+)$')));
-    end
-    msg('Log out to the character screen and back in for the game to load them. Don\'t edit macros in the game\'s own editor before that.');
-end
-
-local function restore_game(folder)
-    local dir = game_dir(folder);
-    if (dir == nil) then return; end
-    local id = dir:match('([^\\/]+)$');
-    local f = io.open(('%s%s_latest.txt'):fmt(backup_root(), id), 'r');
-    if (f == nil) then err('No backup found for ' .. id .. '.'); return; end
-    local bdir = f:read('*l');
-    f:close();
-    local n, e = gamefiles.restore(bdir, dir);
-    if (n == nil) then err('Restore failed: ' .. tostring(e)); return; end
-    msg(('Restored %d game macro file(s) from backups\\%s. Log out and back in to see them.'):fmt(n, bdir:match('([^\\/]+)$')));
 end
 
 -- Other characters' macro files, for the editor's character list.
@@ -2575,10 +2389,7 @@ editor.init({
     run_lines  = run_lines,
     import     = import_game_macros,
     import_xiui = import_xiui,
-    export_xiui = export_xiui,
     export     = export_macros,
-    game_export  = export_to_game,
-    game_restore = restore_game,
     job_abbr   = function () return job_abbr(xm.job); end,
     themes     = themes,
     at         = at,
@@ -2624,14 +2435,6 @@ ashita.events.register('unload', 'xmacro_unload', function ()
 end);
 
 ashita.events.register('d3d_present', 'xmacro_present', function ()
-    -- Finish an XIUI export once XIUI has unloaded (see export_xiui).
-    if (xm.xiui_write ~= nil and os.clock() >= xm.xiui_write.at) then
-        local w = xm.xiui_write;
-        xm.xiui_write = nil;
-        local ok, why = xiui.write_profile(XIUI_PROFILE, w.cfg);
-        if (not ok) then err('XIUI export: ' .. tostring(why)); end
-        AshitaCore:GetChatManager():QueueCommand(1, '/addon load xiui');
-    end
     pcall(focus_tick);
     poll_player();
     process_queue();
@@ -2687,15 +2490,8 @@ ashita.events.register('command', 'xmacro_command', function (e)
         return;
     end
 
-    -- /xm xiuiexport [book]   write books to the XIUI profile "xmacro"
-    if (sub == 'xiuiexport') then
-        local b = args[3] and table.concat(args, ' ', 3):gsub('^"(.*)"$', '%1') or nil;
-        export_xiui(b);
-        return;
-    end
-
     -- /xm play "<book>" <set> <ctrl|alt> <slot>   run one macro from any book
-    -- (XIUI slots exported from macros that use xmacro's own /xm lines).
+    -- (handy for other addons' buttons, like XIUI hotbar macros).
     if (sub == 'play') then
         local rest = e.command:match('^%S+%s+%S+%s*(.*)$') or '';
         local book, set, row, slot = rest:match('^"([^"]+)"%s+(%d+)%s+(%a+)%s+(%d+)%s*$');
@@ -2732,16 +2528,6 @@ ashita.events.register('command', 'xmacro_command', function (e)
             end
         end
         import_game_macros(dir);
-        return;
-    end
-
-    if (sub == 'gameexport') then
-        export_to_game(args[3] and table.concat(args, ' ', 3) or nil);
-        return;
-    end
-
-    if (sub == 'gamerestore') then
-        restore_game(args[3] and table.concat(args, ' ', 3) or nil);
         return;
     end
 
