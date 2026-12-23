@@ -381,6 +381,40 @@ function xiui.export(base, books, titles, fresh)
     local cfg = deep_copy(base);
     if (fresh) then clear_palettes(cfg); end
     local done, skipped = {}, {};
+
+    -- Every exported button is also put in XIUI's macro list (/xiui > Macros)
+    -- for its job, and the slot points at it (macroRef), the way XIUI stores
+    -- a macro dragged from its own palette. Same macro twice -> one entry.
+    cfg.macroDB = type(cfg.macroDB) == 'table' and cfg.macroDB or {};
+    local next_id = tonumber(cfg.macroIdSeq) or 0;
+    for _, list in pairs(cfg.macroDB) do
+        if (type(list) == 'table') then
+            for _, mm in ipairs(list) do
+                if (type(mm) == 'table' and tonumber(mm.id) and mm.id > next_id) then next_id = mm.id; end
+            end
+        end
+    end
+    local seen, touched = {}, {};
+    local function ref(sl, key)
+        if (sl == nil) then return nil; end
+        local db = (key == 'global') and 'global' or tonumber(key:match('^(%d+):'));
+        if (db == nil) then return sl; end
+        local sig = table.concat({ tostring(db), sl.actionType or '', sl.action or '', sl.target or '',
+                                   sl.displayName or '', sl.macroText or '', sl.equipSlot or '' }, '\1');
+        local id = seen[sig];
+        if (id == nil) then
+            next_id = next_id + 1;
+            id = next_id;
+            seen[sig] = id;
+            cfg.macroDB[db] = type(cfg.macroDB[db]) == 'table' and cfg.macroDB[db] or {};
+            local entry = deep_copy(sl);
+            entry.id = id;
+            entry.xmacro = true;
+            table.insert(cfg.macroDB[db], entry);
+            touched[db] = true;
+        end
+        return { macroRef = id, macroPaletteKey = db };
+    end
     for _, title in ipairs(titles) do
         local sets = books[title];
         local key, cross = xiui.book_key(cfg, title);
@@ -402,7 +436,7 @@ function xiui.export(base, books, titles, fresh)
                         local t = s and s[row];
                         if (type(t) == 'table') then
                             for i = 1, 8 do
-                                local sl = to_slot(t[i], play(set, row, i));
+                                local sl = ref(to_slot(t[i], play(set, row, i)), key);
                                 if (sl ~= nil) then
                                     modes[mode] = modes[mode] or {};
                                     modes[mode][i] = sl;
@@ -426,7 +460,7 @@ function xiui.export(base, books, titles, fresh)
                             local bar = (set - 1) * 2 + r;
                             if (type(t) == 'table') then
                                 for i = 1, 10 do
-                                    local sl = to_slot(t[i], play(set, row, i));
+                                    local sl = ref(to_slot(t[i], play(set, row, i)), key);
                                     if (sl ~= nil) then bars[bar][i] = sl; count = count + 1; end
                                 end
                             end
@@ -457,6 +491,30 @@ function xiui.export(base, books, titles, fresh)
                 skipped[#skipped + 1] = title;
             end
         end
+    end
+    cfg.macroIdSeq = next_id;
+
+    -- Drop xmacro's own list entries (from an earlier export) that no button uses any more.
+    local used = {};
+    local function mark(sa)
+        if (type(sa) ~= 'table') then return; end
+        for _, v in pairs(sa) do
+            if (type(v) == 'table') then
+                if (v.macroRef ~= nil) then used[v.macroRef] = true; else mark(v); end
+            end
+        end
+    end
+    for bar = 1, 10 do
+        local bs = cfg['hotbarBar' .. bar];
+        if (type(bs) == 'table') then mark(bs.slotActions); end
+    end
+    if (type(cfg.hotbarCrossbar) == 'table') then mark(cfg.hotbarCrossbar.slotActions); end
+    for db in pairs(touched) do
+        local keep = {};
+        for _, mm in ipairs(cfg.macroDB[db]) do
+            if (not (type(mm) == 'table' and mm.xmacro and not used[mm.id])) then keep[#keep + 1] = mm; end
+        end
+        cfg.macroDB[db] = keep;
     end
     return cfg, done, skipped;
 end

@@ -990,6 +990,93 @@ function editor.draw()
                     ctx.err('Type a new, unused name in the box first.');
                 end
             end
+            -- Copy and paste whole books (also between characters: copy, pick
+            -- another character at the top, then paste).
+            imgui.SameLine();
+            if (imgui.Button('Copy book')) then
+                ed.book_clip = { name = ed.book, sets = copy(data.books[ed.book]) };
+                ctx.msg(('Copied book %s. Press Paste book to put it over another book or as a new one.'):format(tostring(ed.book)));
+            end
+            if (ed.book_clip ~= nil) then
+                imgui.SameLine();
+                if (imgui.Button(ed.paste_open and 'Close paste##xm_bpaste' or ('Paste book (%s)##xm_bpaste'):format(ed.book_clip.name))) then
+                    ed.paste_open = not ed.paste_open;
+                    ed.paste_new, ed.paste_confirm = false, false;
+                    ed.paste_name = { ed.book };
+                end
+            end
+            if (ed.paste_open and ed.book_clip ~= nil) then
+                local clip = ed.book_clip;
+                ed.paste_name = ed.paste_name or { ed.book };
+                if (imgui.RadioButton(('Paste over %s##xm_bp_over'):format(tostring(ed.book)), not ed.paste_new)) then
+                    ed.paste_new, ed.paste_confirm = false, false;
+                    ed.paste_name[1] = ed.book;
+                end
+                imgui.SameLine();
+                if (imgui.RadioButton('Paste as a new book##xm_bp_new', ed.paste_new == true)) then
+                    ed.paste_new, ed.paste_confirm = true, false;
+                    local n = clip.name;
+                    if (data.books[n] ~= nil) then n = n .. ' copy'; end
+                    ed.paste_name[1] = n;
+                end
+                imgui.SetNextItemWidth(220);
+                if (imgui.InputText(ed.paste_new and 'Name of the new book##xm_bp_name' or 'Book name (keep it, or type a new one)##xm_bp_name', ed.paste_name, 32)) then
+                    ed.paste_confirm = false;
+                end
+                if (not ed.paste_new) then
+                    imgui.SameLine();
+                    if (imgui.SmallButton(('Use %s##xm_bp_usename'):format(clip.name))) then ed.paste_name[1] = clip.name; ed.paste_confirm = false; end
+                end
+                local n = tostring(ed.paste_name[1] or ''):gsub('^%s+', ''):gsub('%s+$', '');
+                local clash = n ~= '' and data.books[n] ~= nil and (ed.paste_new or n ~= ed.book);
+                if (n == '') then
+                    imgui.TextDisabled('Type a book name.');
+                elseif (clash) then
+                    imgui.TextDisabled(('There is already a book called %s. Pick another name.'):format(n));
+                elseif (ed.paste_new) then
+                    if (imgui.Button(('Paste as new book %s##xm_bp_go'):format(n))) then
+                        data.books[n] = copy(clip.sets) or {};
+                        local order = BL();
+                        for i, k in ipairs(order) do
+                            if (k == n) then table.remove(order, i); break; end
+                        end
+                        table.insert(order, n);
+                        SAVE();
+                        ed.paste_open = false;
+                        select_book(n);
+                    end
+                elseif (not ed.paste_confirm) then
+                    local label = (n == ed.book) and ('Replace %s with %s'):format(tostring(ed.book), clip.name)
+                                                 or ('Replace %s with %s and rename it %s'):format(tostring(ed.book), clip.name, n);
+                    if (imgui.Button(label .. '##xm_bp_go')) then ed.paste_confirm = true; end
+                else
+                    if (imgui.Button(('Really replace every set in %s?##xm_bp_yes'):format(tostring(ed.book)))) then
+                        local old = ed.book;
+                        data.books[old] = nil;
+                        data.books[n] = copy(clip.sets) or {};
+                        if (n ~= old) then
+                            local order = BL();
+                            for i, k in ipairs(order) do
+                                if (k == old) then order[i] = n; end
+                            end
+                            if (data.game_books ~= nil and data.game_books[old]) then
+                                data.game_books[n] = true;
+                                data.game_books[old] = nil;
+                            end
+                            for j, b in pairs(data.jobs or {}) do
+                                if (b == old) then data.jobs[j] = n; end
+                            end
+                            if (data.default_book == old) then data.default_book = n; end
+                            if (is_current() and ctx.xm.book == old) then ctx.xm.book = n; end
+                        end
+                        SAVE();
+                        ed.paste_open, ed.paste_confirm = false, false;
+                        select_book(n);
+                    end
+                    imgui.SameLine();
+                    if (imgui.Button('Cancel##xm_bp_no')) then ed.paste_confirm = false; end
+                end
+            end
             -- Job link
             local job = is_current() and ctx.job_abbr() or nil;
             if (job ~= nil) then

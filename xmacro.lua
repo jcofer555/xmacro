@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.0';
+addon.version  = '9.1';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -2091,6 +2091,7 @@ local function export_xiui(only)
         from = base and 'Default' or nil;
     end
     base = base or {};
+    local _, current = xiui.read(xm.char ~= '' and xm.char or 'default', okp and sid or nil, nil);
     local titles = {};
     if (only ~= nil) then
         for _, k in ipairs(storage.book_list(xm.data)) do
@@ -2105,8 +2106,17 @@ local function export_xiui(only)
         err('Nothing to export: name a book after a job (BST, WHM/BLM, "XIUI PLD/WAR" ...) so XIUI knows where it goes.');
         return;
     end
-    local ok, why = xiui.write_profile(XIUI_PROFILE, cfg);
-    if (not ok) then err('XIUI export: ' .. tostring(why)); return; end
+    -- XIUI saves the profile it's using when it unloads (and after any change
+    -- in its windows), which would write over the export. So when "xmacro" is
+    -- XIUI's current profile, unload XIUI first, write, then load it again.
+    local live = (current == XIUI_PROFILE);
+    if (live) then
+        AshitaCore:GetChatManager():QueueCommand(1, '/addon unload xiui');
+        xm.xiui_write = { cfg = cfg, at = os.clock() + 2.0 };
+    else
+        local ok, why = xiui.write_profile(XIUI_PROFILE, cfg);
+        if (not ok) then err('XIUI export: ' .. tostring(why)); return; end
+    end
     local n = 0;
     for _, d in ipairs(done) do n = n + d.count; end
     local dropped = 0;
@@ -2127,8 +2137,10 @@ local function export_xiui(only)
             end
         end
     end
-    msg(('Exported %d macro(s) from %d book(s) to the XIUI profile "%s"%s. Type /addon reload xiui, then pick that profile in XIUI\'s settings.')
-        :fmt(n, #done, XIUI_PROFILE, (from and from ~= XIUI_PROFILE) and (' (look and layout copied from "%s")'):fmt(from) or ''));
+    msg(('Exported %d macro(s) from %d book(s) to the XIUI profile "%s"%s. %s')
+        :fmt(n, #done, XIUI_PROFILE, (from and from ~= XIUI_PROFILE) and (' (look and layout copied from "%s")'):fmt(from) or '',
+             live and 'XIUI will reload by itself in a moment.'
+                  or 'In XIUI\'s settings, pick that profile (type /addon reload xiui first if it isn\'t listed).'));
     if (#skipped > 0) then
         msg(('Not exported (empty, or the book name isn\'t a job): %s'):fmt(table.concat(skipped, ', ')));
     end
@@ -2612,6 +2624,14 @@ ashita.events.register('unload', 'xmacro_unload', function ()
 end);
 
 ashita.events.register('d3d_present', 'xmacro_present', function ()
+    -- Finish an XIUI export once XIUI has unloaded (see export_xiui).
+    if (xm.xiui_write ~= nil and os.clock() >= xm.xiui_write.at) then
+        local w = xm.xiui_write;
+        xm.xiui_write = nil;
+        local ok, why = xiui.write_profile(XIUI_PROFILE, w.cfg);
+        if (not ok) then err('XIUI export: ' .. tostring(why)); end
+        AshitaCore:GetChatManager():QueueCommand(1, '/addon load xiui');
+    end
     pcall(focus_tick);
     poll_player();
     process_queue();
