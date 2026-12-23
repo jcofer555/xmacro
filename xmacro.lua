@@ -27,7 +27,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '8.9';
+addon.version  = '9.0';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -2100,7 +2100,7 @@ local function export_xiui(only)
     else
         titles = storage.book_list(xm.data);
     end
-    local cfg, done, skipped = xiui.export(base, xm.data.books, titles);
+    local cfg, done, skipped = xiui.export(base, xm.data.books, titles, only == nil or from ~= XIUI_PROFILE);
     if (#done == 0) then
         err('Nothing to export: name a book after a job (BST, WHM/BLM, "XIUI PLD/WAR" ...) so XIUI knows where it goes.');
         return;
@@ -2112,11 +2112,11 @@ local function export_xiui(only)
     local dropped = 0;
     for _, k in ipairs(titles) do
         local sets = xm.data.books[k];
-        if (type(sets) == 'table') then
+        if (type(sets) == 'table' and not k:lower():match('crossbar$')) then
             for set in pairs(sets) do
                 local st = sets[set];
                 local used = false;
-                if (type(set) == 'number' and set > 10 and type(st) == 'table') then
+                if (type(set) == 'number' and set > 5 and type(st) == 'table') then
                     for _, row in ipairs({ 'ctrl', 'alt' }) do
                         for _, m in pairs(type(st[row]) == 'table' and st[row] or {}) do
                             if (type(m) == 'table' and type(m.lines) == 'table' and #m.lines > 0) then used = true; end
@@ -2128,12 +2128,12 @@ local function export_xiui(only)
         end
     end
     msg(('Exported %d macro(s) from %d book(s) to the XIUI profile "%s"%s. Type /addon reload xiui, then pick that profile in XIUI\'s settings.')
-        :fmt(n, #done, XIUI_PROFILE, from and (' (look and layout copied from "%s")'):fmt(from) or ''));
+        :fmt(n, #done, XIUI_PROFILE, (from and from ~= XIUI_PROFILE) and (' (look and layout copied from "%s")'):fmt(from) or ''));
     if (#skipped > 0) then
         msg(('Not exported (empty, or the book name isn\'t a job): %s'):fmt(table.concat(skipped, ', ')));
     end
     if (dropped > 0) then
-        msg(('XIUI has 10 hotbars, so %d set(s) past set 10 were left out.'):fmt(dropped));
+        msg(('Each set takes two XIUI hotbars (Ctrl and Alt), so %d set(s) past set 5 were left out.'):fmt(dropped));
     end
 end
 

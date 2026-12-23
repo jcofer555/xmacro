@@ -342,8 +342,44 @@ end
 -- positions stay) with each exported book's palette replaced.
 -- books: { [title] = sets }, titles: list of book names to export.
 -- Returns cfg, exported { title, key, count }, skipped { title }.
-function xiui.export(base, books, titles)
+-- fresh: the profile is new (copied from another one), so drop every job
+-- palette, pet palette and XIUI macro it brought along. Otherwise XIUI keeps
+-- showing the old profile's palettes (a WHM/BLM palette wins over WHM's
+-- Default one, and so on), which looks like a plain copy of that profile.
+-- 'global' palettes and all look/position settings are kept.
+local function clear_palettes(cfg)
+    local function wipe(sa)
+        if (type(sa) ~= 'table') then return; end
+        for k in pairs(sa) do
+            if (k ~= 'global') then sa[k] = nil; end
+        end
+    end
+    for bar = 1, 10 do
+        local bs = cfg['hotbarBar' .. bar];
+        if (type(bs) == 'table') then
+            wipe(bs.slotActions);
+            if (type(bs.paletteOrder) == 'table') then bs.paletteOrder = {}; end
+        end
+    end
+    if (type(cfg.hotbarCrossbar) == 'table') then wipe(cfg.hotbarCrossbar.slotActions); end
+    if (type(cfg.macroDB) == 'table') then
+        for k in pairs(cfg.macroDB) do
+            if (k ~= 'global') then cfg.macroDB[k] = nil; end
+        end
+    end
+    for _, sect in ipairs({ 'hotbar', 'hotbarCrossbar' }) do
+        local h = cfg[sect];
+        if (type(h) == 'table') then
+            for _, f in ipairs({ 'activePalettePerJob', 'paletteOrder', 'crossbarActivePalettePerJob', 'crossbarPaletteOrder' }) do
+                if (type(h[f]) == 'table') then h[f] = {}; end
+            end
+        end
+    end
+end
+
+function xiui.export(base, books, titles, fresh)
     local cfg = deep_copy(base);
+    if (fresh) then clear_palettes(cfg); end
     local done, skipped = {}, {};
     for _, title in ipairs(titles) do
         local sets = books[title];
@@ -378,22 +414,24 @@ function xiui.export(base, books, titles)
                 end
                 if (count > 0) then cfg.hotbarCrossbar.slotActions[key] = modes; end
             else
+                -- XIUI hotbars hold at most 12 buttons, so each set takes two bars:
+                -- set N Ctrl -> hotbar 2N-1, set N Alt -> hotbar 2N (sets 1-5).
                 local bars = {};
-                for bar = 1, 10 do
-                    local s = sets[bar];
-                    local slots = {};
+                for bar = 1, 10 do bars[bar] = {}; end
+                for set = 1, 5 do
+                    local s = sets[set];
                     if (type(s) == 'table') then
                         for r, row in ipairs({ 'ctrl', 'alt' }) do
                             local t = s[row];
+                            local bar = (set - 1) * 2 + r;
                             if (type(t) == 'table') then
                                 for i = 1, 10 do
-                                    local sl = to_slot(t[i], play(bar, row, i));
-                                    if (sl ~= nil) then slots[(r - 1) * 10 + i] = sl; count = count + 1; end
+                                    local sl = to_slot(t[i], play(set, row, i));
+                                    if (sl ~= nil) then bars[bar][i] = sl; count = count + 1; end
                                 end
                             end
                         end
                     end
-                    bars[bar] = slots;
                 end
                 for bar = 1, 10 do
                     local bk = 'hotbarBar' .. bar;
@@ -402,6 +440,14 @@ function xiui.export(base, books, titles)
                         cfg[bk] = cfg[bk] or {};
                         cfg[bk].slotActions = cfg[bk].slotActions or {};
                         cfg[bk].slotActions[key] = bars[bar];
+                        -- Show the bar, with room for 10 buttons.
+                        if (next(bars[bar]) ~= nil) then
+                            cfg[bk].enabled = true;
+                            if ((tonumber(cfg[bk].slots) or 12) < 10) then cfg[bk].slots = 12; end
+                            local cols = tonumber(cfg[bk].columns) or 12;
+                            local rows = tonumber(cfg[bk].rows) or 1;
+                            if (cols * rows < 10) then cfg[bk].columns = 12; cfg[bk].rows = 1; end
+                        end
                     end
                 end
             end

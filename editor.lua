@@ -1374,7 +1374,7 @@ function editor.draw()
                 if (ctx.export_xiui ~= nil) then pcall(flush, false); ctx.export_xiui(nil); end
             end
             if (imgui.IsItemHovered()) then
-                imgui.SetTooltip("Writes your books to a new XIUI profile called \"xmacro\" (a copy of your current XIUI profile,\nso your own profile isn't changed). Books named after a job (BST, WHM/BLM, \"XIUI PLD/WAR\") go to that\njob's hotbars: set N = hotbar N, Ctrl = slots 1-10, Alt = slots 11-20. \"... crossbar\" books go to the crossbar.\nMacros that use /xm lines run through xmacro. Then pick the \"xmacro\" profile in XIUI.");
+                imgui.SetTooltip("Writes your books to a new XIUI profile called \"xmacro\" (a copy of your current XIUI profile,\nso your own profile isn't changed). Books named after a job (BST, WHM/BLM, \"XIUI PLD/WAR\") go to that\njob's hotbars: set 1 Ctrl = hotbar 1, set 1 Alt = hotbar 2, set 2 = hotbars 3 and 4, up to set 5. \"... crossbar\" books go to the crossbar.\nMacros that use /xm lines run through xmacro. Then pick the \"xmacro\" profile in XIUI.");
             end
             if (imgui.IsItemHovered()) then
                 imgui.SetTooltip("Copies XIUI's hotbars and crossbar for this character's XIUI profile into books named\n\"XIUI <job>\" (hotbar N = set N, slots 1-10 on Ctrl, 11-20 on Alt; crossbar L2/R2 in its own book).\nBooks with the same name are replaced. XIUI's files are only read. /xm xiui <profile> picks another profile.");

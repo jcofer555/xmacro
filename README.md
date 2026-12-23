@@ -296,10 +296,10 @@ Books go into the character picked in the **Character** list, so you can copy bo
 
 ## Exporting to XIUI
 
-**Export to XIUI** (next to **Import from XIUI**), or `/xm xiuiexport`, puts your xmacro books on XIUI's hotbars. It writes a new XIUI profile called `xmacro`, so your own XIUI profile is never changed. The new profile starts as a copy of the profile your character uses, so the look and bar positions stay the same. Then type `/addon reload xiui` and pick the `xmacro` profile in XIUI's settings. Pick your old profile again any time to go back.
+**Export to XIUI** (next to **Import from XIUI**), or `/xm xiuiexport`, puts your xmacro books on XIUI's hotbars. It writes a new XIUI profile called `xmacro`, so your own XIUI profile is never changed. The new profile keeps the look and bar positions of the profile your character uses, but none of its job palettes or XIUI macros, so only xmacro's macros show (palettes set to `global` are kept). Then type `/addon reload xiui` and pick the `xmacro` profile in XIUI's settings. Pick your old profile again any time to go back.
 
 - A book goes to the job its name says: `BST`, `WHM/BLM`, `SMNWHM`, or an imported `XIUI PLD/WAR` or `XIUI WHM/BLM Teleports`. A book with just a job name fills that job's `Default` palette. Books whose name isn't a job, and empty books, are left out, and the chat says which.
-- Set N goes on hotbar N. Ctrl goes on slots 1-10 and Alt on slots 11-20. XIUI has 10 hotbars, so sets past 10 are left out. `... crossbar` books go back on the crossbar (set 1 L2/R2, set 2 L2R2/R2L2, set 3 L2x2/R2x2).
+- XIUI hotbars hold 12 buttons, so each set takes two bars: set 1 Ctrl goes on hotbar 1 and set 1 Alt on hotbar 2, set 2 on hotbars 3 and 4, and so on up to set 5 on hotbars 9 and 10. Sets past 5 are left out. Bars that get macros are switched on. `... crossbar` books go back on the crossbar (set 1 L2/R2, set 2 L2R2/R2L2, set 3 L2x2/R2x2).
 - A macro that's one spell, ability, weapon skill, item, pet command or `/equip` line becomes XIUI's own action, so XIUI shows its icon and recast. Any other macro becomes an XIUI macro that runs `/xm play "<book>" <set> <ctrl|alt> <slot>`, so xmacro still runs it, with the fallbacks, `/xm if` lines and waits all working. Keep xmacro loaded for those.
 - `/xm xiuiexport <book>` exports just one book and adds it to the `xmacro` profile, keeping books you exported before.
 - XIUI's `profilelist.lua` gets the new name added. A copy of the old list is saved next to it as `profilelist.lua.xmacro.bak`.
