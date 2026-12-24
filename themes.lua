@@ -90,7 +90,7 @@ themes.extra_always = true;   -- show the extra row all the time (else only when
 themes.grey_out     = true;   -- grey out macros that can't be used right now
 themes.sc_notice    = true;   -- small line naming a skillchain that just happened
 themes.sc_scale     = 2.0;    -- its text size (1.2 small, 1.6 medium, 2.0 large, 2.6 huge)
-themes.sc_x, themes.sc_y = nil, nil;   -- its position (nil = just above the bar)
+themes.sc_x, themes.sc_y = 12, 130;    -- its position (upper left, under the HP/MP/TP)
 themes.sync         = false;  -- keep every character's macros the same
 themes.sync_settings = false; -- keep every character's own settings the same
 themes.extra_rows   = 1;      -- how many extra rows (1-4)
@@ -230,7 +230,7 @@ local function write_settings(f, global)
     if (not themes.grey_out) then f:write('greyout=0\n'); end
     if (not themes.sc_notice) then f:write('scnotice=0\n'); end
     f:write(('scscale=%.1f\n'):format(themes.sc_scale or 2.0));
-    if (themes.sc_x ~= nil and themes.sc_y ~= nil) then f:write(('scpos=%d,%d\n'):format(themes.sc_x, themes.sc_y)); end
+    f:write(('scpos=%d,%d\n'):format(themes.sc_x or 12, themes.sc_y or 130));
     if (not themes.recast) then f:write('recast=0\n'); end
     if (themes.tooltips == false) then f:write('tooltips=0\n'); end
     f:write(('recastpos=%s\nrecastsize=%d\n'):format(themes.recast_pos, themes.recast_size));

@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.9';
+addon.version  = '10.0';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1426,57 +1426,92 @@ local CHAIN_COLORS = {
     Transfixion = { 255, 255, 230 }, Compression = { 160, 160, 170 },
 };
 local sc_notice_open = { true };
+local sc_drag = nil;   -- os.clock() of the last drag, saved once you let go
 local function draw_sc_notice()
     if (not themes.sc_notice or xm.data == nil or not xm.enabled) then return; end
     if (xm.bar_shown and not editor.preview_on()) then return; end
+    local testing = os.clock() < (xm.sc_test_until or 0);
     local n = sc.notice(target_id());
-    if (n == nil and (editor.preview_on() or os.clock() < (xm.sc_test_until or 0))) then
-        n = { chain = 'Fragmentation', level = 2, step = 2, burst = 'Wind/Thunder', burst_left = 6.2, timer = 'Go! 5', left = 9 };
+    if (n == nil and (editor.preview_on() or testing)) then
+        local t = 10 - ((xm.sc_test_until or 0) - os.clock());
+        n = { chain = 'Fragmentation', level = 2, step = 2, burst = 'Wind/Thunder', burst_left = math.max(0, 8.8 - t),
+              timer = (t < 3) and ('Wait %d'):format(3 - math.floor(t)) or ('Go! %d'):format(math.max(0, 10 - math.floor(t))),
+              left = 9, age = editor.preview_on() and 9 or t };
     end
     if (n == nil) then return; end
 
-    -- Just above the bar unless you placed it. It may cover the bar's spot,
-    -- which is fine: it hides while the bar is open.
+    -- Upper left under the HP/MP/TP by default. While the editor is open
+    -- (or a test is showing) you can drag it, and the spot is saved.
+    local movable = editor.is_open() or testing;
     local scale = themes.sc_scale or 2.0;
-    local x = themes.sc_x or themes.bar_x;
-    local y = themes.sc_y or math.max(0, themes.bar_y - math.floor(16 * scale) - 6);
-    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    local x, y = themes.sc_x or 12, themes.sc_y or 130;
+    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);   -- a drag below writes the new spot back
     imgui.SetNextWindowBgAlpha(0);
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
-                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoMove,
-                          ImGuiWindowFlags_NoInputs, ImGuiWindowFlags_NoSavedSettings);
-    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 2, 1 });
+                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoSavedSettings);
+    if (not movable) then flags = bit.bor(flags, ImGuiWindowFlags_NoInputs, ImGuiWindowFlags_NoMove); end
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 12, 6 });
     if (imgui.Begin('xmacro_sc_notice', sc_notice_open, flags)) then
         pcall(function ()
             imgui.SetWindowFontScale(scale);
             local fade = math.max(0, math.min(1, n.left));
             local c = CHAIN_COLORS[n.chain] or { 255, 255, 255 };
             local parts = {
-                { ('%s%s'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
-                { (n.step > 2) and ('  step %d'):format(n.step) or '', rgba(200, 200, 200, fade * 0.8) },
+                { ('%s%s!'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
+                { (n.step > 2) and ('  step %d'):format(n.step) or '', rgba(220, 220, 220, fade) },
             };
-            if (n.burst ~= nil) then parts[#parts + 1] = { ('  Burst %s %.1f'):format(n.burst, n.burst_left), rgba(215, 175, 255, fade * 0.9) }; end
+            if (n.burst ~= nil) then parts[#parts + 1] = { ('  Burst %s %.1f'):format(n.burst, n.burst_left), rgba(225, 190, 255, fade) }; end
             if (n.timer ~= nil) then
                 local red = n.timer:find('^Wait') ~= nil;
                 parts[#parts + 1] = { '  ' .. n.timer, red and rgba(255, 90, 80, fade) or rgba(80, 230, 110, fade) };
             end
-            local dl = imgui.GetWindowDrawList();
-            local px, py = imgui.GetCursorScreenPos();
-            local shadow = rgba(0, 0, 0, fade * 0.9);
             local w, h = 0, 0;
             for _, p in ipairs(parts) do
                 if (p[1] ~= '') then
                     local tw, th = imgui.CalcTextSize(p[1]);
-                    dl:AddText({ px + w + 2, py + 2 }, shadow, p[1]);
-                    dl:AddText({ px + w, py }, p[2], p[1]);
+                    p.w = tw;
                     w, h = w + tw, math.max(h, th);
                 end
             end
+            local dl = imgui.GetWindowDrawList();
+            local px, py = imgui.GetCursorScreenPos();
+            -- A dark backing with a stripe in the skillchain's colour, and a
+            -- bright frame for the first second so a new skillchain catches the eye.
+            dl:AddRectFilled({ px - 10, py - 4 }, { px + w + 10, py + h + 4 }, rgba(0, 0, 0, 0.6 * fade), 6);
+            dl:AddRectFilled({ px - 10, py - 4 }, { px - 5, py + h + 4 }, rgba(c[1], c[2], c[3], fade), 3);
+            local pop = 1 - math.min(1, (n.age or 9));
+            if (pop > 0) then
+                dl:AddRect({ px - 10, py - 4 }, { px + w + 10, py + h + 4 }, rgba(c[1], c[2], c[3], pop), 6, 0, 3);
+            end
+            if (movable) then
+                dl:AddRect({ px - 10, py - 4 }, { px + w + 10, py + h + 4 }, rgba(255, 255, 255, 0.35), 6, 0, 1);
+            end
+            local shadow = rgba(0, 0, 0, fade);
+            local cx = px;
+            for _, p in ipairs(parts) do
+                if (p[1] ~= '') then
+                    dl:AddText({ cx + 2, py + 2 }, shadow, p[1]);
+                    dl:AddText({ cx, py }, p[2], p[1]);
+                    cx = cx + p.w;
+                end
+            end
             imgui.Dummy({ w, h });
+            if (movable) then
+                local wx, wy = imgui.GetWindowPos();
+                if (math.abs(wx - x) >= 1 or math.abs(wy - y) >= 1) then
+                    themes.sc_x, themes.sc_y = math.floor(wx), math.floor(wy);
+                    sc_drag = os.clock();
+                end
+                if (imgui.IsWindowHovered()) then imgui.SetTooltip('Drag to move the skillchain notice.'); end
+            end
         end);
     end
     imgui.End();
     imgui.PopStyleVar(1);
+    if (sc_drag ~= nil and not imgui.IsMouseDown(0) and os.clock() - sc_drag > 0.3) then
+        sc_drag = nil;
+        themes.save();
+    end
 end
 
 local function logged_in()

@@ -213,7 +213,7 @@ end
 function sc.notice(tid)
     local s, age = sc.state(tid);
     if (s == nil or s.chain == nil) then return nil; end
-    local n = { chain = s.chain, level = s.level, step = s.step or 2,
+    local n = { chain = s.chain, level = s.level, step = s.step or 2, age = age,
                 left = math.max(s.dur or 0, s.mb_dur or 0) - age };
     if (age <= (s.mb_dur or 0)) then
         local els = {};
