@@ -6,7 +6,7 @@ An Ashita v4 addon that takes over the Ctrl+1..0 and Alt+1..0 macro keys so each
 
 ## Screenshots
 
-These are mockups drawn to match xmacro's layout (v9.8), not in-game captures.
+These are mockups drawn to match xmacro's layout (v9.9), not in-game captures.
 
 **The Ctrl bar.** Two sets shown at once. The dots are skillchain levels, the header's weapon skill timer is red while you wait and green once it's open, the purple diamond is a magic burst, and dark boxes can't be used right now (no MP, on recast, missing item, not enough Ready charges).
 
@@ -270,7 +270,7 @@ While the bar is open, xmacro watches the weapon skills that land on your curren
   - yellow **2**: level 2 (Fusion, Fragmentation, Gravitation, Distortion)
   - green **3**: level 3 (Light, Darkness); with a gold ring for Light II / Darkness II
 - **Purple diamond on a spell macro** (`/ma`, elemental ninjutsu): a skillchain just happened and this spell's element would magic burst it.
-- **Skillchain notice**: when a skillchain happens on your target, a small line with no box appears just above where the bar opens, like the chains addon but quieter: the skillchain's name in its colour, the elements that can burst it with the seconds left (`Burst Wind/Thunder 6.2`), and the weapon skill timer (`Go! 5`). It fades out as the windows close and hides while the bar is open, since the header says the same. Turn it on or off on the Settings tab (**Skillchain notice**) or with `/xm scnotice on|off`. It follows the bar unless you press **Place it myself** under the position settings and give it its own X and Y; **Preview bar** shows a sample so you can line it up.
+- **Skillchain notice**: when a skillchain happens on your target, a small line with no box appears just above where the bar opens, like the chains addon but quieter: the skillchain's name in its colour, the elements that can burst it with the seconds left (`Burst Wind/Thunder 6.2`), and the weapon skill timer (`Go! 5`). It fades out as the windows close and hides while the bar is open, since the header says the same. Turn it on or off on the Settings tab (**Skillchain notice**) or with `/xm scnotice on|off`. Pick its size there too (Small, Medium, **Large** by default, Huge, or `/xm scnotice size 1-3`), and press **Test** (or `/xm scnotice test`) to see a sample for 10 seconds. It follows the bar unless you press **Place it myself** under the position settings and give it its own X and Y; **Preview bar** shows a sample so you can line it up.
 - The header shows what the target is resonating with, or which elements can burst, with the same weapon skill timer as the chains addon (`Wait 3` in red until the window opens, then `Go! 7` in green counting down to when it closes) and the same burst timer as XIUI's magic burst notification (`Burst: Wind/Thunder 7.3s`).
 
 The macro's first `/ws` or `/ma` line is the one that counts. The weapon skill window matches the chains addon (Ivaar's Skillchains): it opens 3 seconds after a weapon skill and closes 10 seconds after it; after a skillchain the next window closes 9 seconds after it, then 8 after the next step, and so on. The magic burst diamonds match XIUI's burst notification: the burst window opens with the skillchain and closes 8.8 seconds after the first one, then 1 second sooner for each further step. Weapon skill attributes come from the HorizonXI wiki's skillchain list. Only weapon skills that you or other players use are tracked, not blood pacts used as the opener. Turn the markers off or on with `/xm markers off|on`.
@@ -331,7 +331,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm at <Tab phrase>` | Teach xmacro an auto-translate item or key item so you can type it as `{Name}` (phrases are built in) |
 | `/xm chatdelay [seconds]` | Show or set the gap between chat lines in a macro (default 1.2) |
 | `/xm markers [on\|off]` | Show or hide the skillchain / magic burst markers on the bar |
-| `/xm scnotice [on\|off]` | Show or hide the small skillchain notice |
+| `/xm scnotice [on\|off\|test\|size 1-3]` | Show or hide the skillchain notice, show a sample for 10 seconds, or set its size |
 | `/xm charges ["Move"]` | Show Ready's timer, charges left, and what a move needs |
 | `/xm recast [on\|off]` / `/xm recast pos tl\|tr\|bl\|br\|c` / `/xm recast size 1-3` | Recast countdown circles on macros: on/off, which corner, how big |
 | `/xm skip [on\|off]` | Leave out macro lines whose spell, ability or item can't be used right now (on by default) |

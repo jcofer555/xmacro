@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.8';
+addon.version  = '9.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1430,13 +1430,16 @@ local function draw_sc_notice()
     if (not themes.sc_notice or xm.data == nil or not xm.enabled) then return; end
     if (xm.bar_shown and not editor.preview_on()) then return; end
     local n = sc.notice(target_id());
-    if (n == nil and editor.preview_on()) then
+    if (n == nil and (editor.preview_on() or os.clock() < (xm.sc_test_until or 0))) then
         n = { chain = 'Fragmentation', level = 2, step = 2, burst = 'Wind/Thunder', burst_left = 6.2, timer = 'Go! 5', left = 9 };
     end
     if (n == nil) then return; end
 
+    -- Just above the bar unless you placed it. It may cover the bar's spot,
+    -- which is fine: it hides while the bar is open.
+    local scale = themes.sc_scale or 2.0;
     local x = themes.sc_x or themes.bar_x;
-    local y = themes.sc_y or math.max(0, themes.bar_y - 20);
+    local y = themes.sc_y or math.max(0, themes.bar_y - math.floor(16 * scale) - 6);
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
     imgui.SetNextWindowBgAlpha(0);
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
@@ -1445,8 +1448,8 @@ local function draw_sc_notice()
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 2, 1 });
     if (imgui.Begin('xmacro_sc_notice', sc_notice_open, flags)) then
         pcall(function ()
-            imgui.SetWindowFontScale(0.9);
-            local fade = math.max(0, math.min(1, n.left)) * 0.9;
+            imgui.SetWindowFontScale(scale);
+            local fade = math.max(0, math.min(1, n.left));
             local c = CHAIN_COLORS[n.chain] or { 255, 255, 255 };
             local parts = {
                 { ('%s%s'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
@@ -1459,12 +1462,12 @@ local function draw_sc_notice()
             end
             local dl = imgui.GetWindowDrawList();
             local px, py = imgui.GetCursorScreenPos();
-            local shadow = rgba(0, 0, 0, fade * 0.8);
+            local shadow = rgba(0, 0, 0, fade * 0.9);
             local w, h = 0, 0;
             for _, p in ipairs(parts) do
                 if (p[1] ~= '') then
                     local tw, th = imgui.CalcTextSize(p[1]);
-                    dl:AddText({ px + w + 1, py + 1 }, shadow, p[1]);
+                    dl:AddText({ px + w + 2, py + 2 }, shadow, p[1]);
                     dl:AddText({ px + w, py }, p[2], p[1]);
                     w, h = w + tw, math.max(h, th);
                 end
@@ -2522,6 +2525,7 @@ editor.init({
     max_sets   = max_sets,
     book_list  = function () return storage.book_list(xm.data); end,
     run_lines  = run_lines,
+    sc_test    = function () xm.sc_test_until = os.clock() + 10; end,
     import     = import_game_macros,
     import_xiui = import_xiui,
     export     = export_macros,
@@ -2583,7 +2587,11 @@ ashita.events.register('d3d_present', 'xmacro_present', function ()
     end
     draw_overlay();
     draw_extra();
-    pcall(draw_sc_notice);
+    do
+        -- Say once if the notice can't draw, so it doesn't just stay hidden.
+        local ok, err = pcall(draw_sc_notice);
+        if (not ok and not xm.sc_err) then xm.sc_err = true; msg('Skillchain notice error: ' .. tostring(err)); end
+    end
     cursor_tick();
     themes.push();
     local ok, e = pcall(editor.draw);
@@ -2882,11 +2890,21 @@ ashita.events.register('command', 'xmacro_command', function (e)
     end
 
     -- /xm scnotice [on|off]   the small skillchain line
+    -- /xm scnotice size 1-3   its text size   |   /xm scnotice test   show a sample for 10s
     if (sub == 'scnotice') then
         local v = args[3] and args[3]:lower() or nil;
         if (v == 'on' or v == 'off') then
             themes.sc_notice = (v == 'on');
             themes.save();
+        elseif (v == 'size' and tonumber(args[4] or '') ~= nil) then
+            themes.sc_scale = math.max(1, math.min(3, tonumber(args[4])));
+            themes.save();
+            msg(('Skillchain notice size %.1f.'):fmt(themes.sc_scale));
+            return;
+        elseif (v == 'test') then
+            xm.sc_test_until = os.clock() + 10;
+            if (not themes.sc_notice) then msg('Skillchain notice is OFF; turn it on with /xm scnotice on.'); end
+            return;
         end
         msg(('Skillchain notice is %s.'):fmt(themes.sc_notice and 'on' or 'OFF'));
         return;

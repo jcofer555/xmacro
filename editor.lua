@@ -777,6 +777,21 @@ function editor.draw()
                 th.save();
             end
             tip('A small line with no box that names a skillchain that just happened on your target,\nwith the elements that can burst it and the weapon skill timer. It fades out when the\nwindows close and hides while the bar is open. Place it under "Skillchain notice position".');
+            if (th.sc_notice) then
+                imgui.SameLine();
+                imgui.Text('  Size:');
+                for _, o in ipairs({ { 'Small', 1.2 }, { 'Medium', 1.6 }, { 'Large', 2.0 }, { 'Huge', 2.6 } }) do
+                    imgui.SameLine();
+                    if (T(imgui.RadioButton(o[1] .. '##xm_scs', math.abs((th.sc_scale or 2.0) - o[2]) < 0.05), 'How big the skillchain notice\'s text is.')) then
+                        th.sc_scale = o[2];
+                        th.save();
+                    end
+                end
+                imgui.SameLine();
+                if (T(imgui.Button('Test##xm_scn_test'), 'Shows a sample notice for 10 seconds (or /xm scnotice test).')) then
+                    if (ctx.sc_test ~= nil) then ctx.sc_test(); end
+                end
+            end
             -- Recast countdown: a number in a circle on macros waiting for a recast.
             ed.recast[1] = (th.recast == true);
             if (imgui.Checkbox('Recast countdown##xm_recast', ed.recast)) then
