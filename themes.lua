@@ -88,6 +88,8 @@ themes.extra_x, themes.extra_y = 20, 300;
 themes.extra_on     = false;  -- the extra row of 10 special macros
 themes.extra_always = true;   -- show the extra row all the time (else only when opened)
 themes.grey_out     = true;   -- grey out macros that can't be used right now
+themes.sc_notice    = true;   -- small line naming a skillchain that just happened
+themes.sc_x, themes.sc_y = nil, nil;   -- its position (nil = just above the bar)
 themes.sync         = false;  -- keep every character's macros the same
 themes.sync_settings = false; -- keep every character's own settings the same
 themes.extra_rows   = 1;      -- how many extra rows (1-4)
@@ -121,8 +123,8 @@ local GLOBAL_ONLY = { ['sync=1'] = true, ['syncsettings=1'] = true };
 
 -- Default values, so switching characters starts clean before their file is read.
 local PER_CHAR = { 'current', 'cols', 'sets_shown', 'on_top', 'bar_x', 'bar_y', 'extra_x', 'extra_y', 'extra_on',
-                   'extra_always', 'grey_out', 'recast', 'recast_pos', 'recast_size', 'recast_color', 'extra_rows',
-                   'extra_cols', 'tooltips', 'editor_w', 'editor_h', 'sel_color' };
+                   'extra_always', 'grey_out', 'sc_notice', 'sc_x', 'sc_y', 'recast', 'recast_pos', 'recast_size',
+                   'recast_color', 'extra_rows', 'extra_cols', 'tooltips', 'editor_w', 'editor_h', 'sel_color' };
 local defaults = nil;
 local function copy_val(v)
     if (type(v) ~= 'table') then return v; end
@@ -165,6 +167,9 @@ local function read_file(path, global)
             if (line == 'extra=1') then themes.extra_on = true; end
             if (line == 'extraalways=0') then themes.extra_always = false; end
             if (line == 'greyout=0') then themes.grey_out = false; end
+            if (line == 'scnotice=0') then themes.sc_notice = false; end
+            local nx, ny = line:match('^scpos=(%-?%d+),(%-?%d+)$');
+            if (nx ~= nil) then themes.sc_x, themes.sc_y = tonumber(nx), tonumber(ny); end
             if (line == 'sync=1') then themes.sync = true; end
             if (line == 'syncsettings=1') then themes.sync_settings = true; end
             if (line == 'recast=0') then themes.recast = false; end
@@ -220,6 +225,8 @@ local function write_settings(f, global)
     if (themes.extra_on) then f:write('extra=1\n'); end
     if (not themes.extra_always) then f:write('extraalways=0\n'); end
     if (not themes.grey_out) then f:write('greyout=0\n'); end
+    if (not themes.sc_notice) then f:write('scnotice=0\n'); end
+    if (themes.sc_x ~= nil and themes.sc_y ~= nil) then f:write(('scpos=%d,%d\n'):format(themes.sc_x, themes.sc_y)); end
     if (not themes.recast) then f:write('recast=0\n'); end
     if (themes.tooltips == false) then f:write('tooltips=0\n'); end
     f:write(('recastpos=%s\nrecastsize=%d\n'):format(themes.recast_pos, themes.recast_size));

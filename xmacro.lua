@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '9.7';
+addon.version  = '9.8';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1148,12 +1148,14 @@ local function draw_recast(dl, sx, sy, w, h, m)
 end
 
 local function draw_overlay()
+    xm.bar_shown = false;
     if (not xm.overlay[1] or xm.data == nil or not xm.enabled) then return; end
     if (xm.data.overlay == false) then return; end
 
     local active = palette.open and palette.row or held_row();
     if (active == nil and editor.preview_on()) then active = 'ctrl'; end
     if (active == nil or active == 'extra') then return; end
+    xm.bar_shown = true;
     local sel_slot = palette.open and palette.sel or (xm.last[active] or 1);
 
     -- The page of sets for the held bar (Ctrl or Alt), each set split into
@@ -1198,11 +1200,20 @@ local function draw_overlay()
         if (rt ~= nil) then title = title .. ('     Running: %s'):fmt(rt); end
         local markers = (xm.data.sc_markers ~= false);
         local tid = markers and target_id() or nil;
+        local timer = nil;
         if (tid ~= nil) then
-            local st = sc.status(tid);
-            if (st ~= nil) then title = title .. '     ' .. st; end
+            local st, tm = sc.status(tid);
+            if (st ~= nil) then title = title .. '     ' .. st; timer = tm; end
         end
-        dl:AddText({ x0 + name_w + gap + 10, y0 + (head_h - th) / 2 }, white, fit(title, total_w - name_w - gap - 20));
+        -- The weapon skill timer goes last: red while you wait, green once it's open.
+        local tx, room = x0 + name_w + gap + 10, total_w - name_w - gap - 20;
+        local shown_title = fit(title, room);
+        dl:AddText({ tx, y0 + (head_h - th) / 2 }, white, shown_title);
+        if (timer ~= nil and shown_title == title) then
+            local tw = imgui.CalcTextSize(title .. '  ');
+            local col = timer:find('^Wait') and rgba(255, 90, 80) or rgba(80, 230, 110);
+            dl:AddText({ tx + tw, y0 + (head_h - th) / 2 }, col, fit(timer, room - tw));
+        end
 
         for r = 1, shown do
             local set_no = base + r - 1;
@@ -1403,6 +1414,68 @@ end
 -- Initial key presses (DirectInput GetDeviceData). This is where the game
 -- reads a fresh press, so it's where macros fire and where keys get hidden.
 -- False at the character select screen (no player in the world yet).
+-- Skillchain notice: one small line, no box, that names a skillchain that
+-- just happened on your target, like the chains addon but quieter. It shows
+-- the burst elements and the weapon skill timer, fades out as the windows
+-- close, and hides while the bar is open (the bar's header says the same).
+local CHAIN_COLORS = {
+    Light = { 255, 250, 205 }, Darkness = { 170, 150, 210 }, Fusion = { 255, 160, 80 },
+    Fragmentation = { 190, 150, 255 }, Gravitation = { 200, 160, 110 }, Distortion = { 130, 200, 255 },
+    Liquefaction = { 255, 110, 90 }, Induration = { 160, 230, 255 }, Detonation = { 120, 230, 140 },
+    Scission = { 210, 170, 110 }, Reverberation = { 110, 160, 255 }, Impaction = { 220, 140, 255 },
+    Transfixion = { 255, 255, 230 }, Compression = { 160, 160, 170 },
+};
+local sc_notice_open = { true };
+local function draw_sc_notice()
+    if (not themes.sc_notice or xm.data == nil or not xm.enabled) then return; end
+    if (xm.bar_shown and not editor.preview_on()) then return; end
+    local n = sc.notice(target_id());
+    if (n == nil and editor.preview_on()) then
+        n = { chain = 'Fragmentation', level = 2, step = 2, burst = 'Wind/Thunder', burst_left = 6.2, timer = 'Go! 5', left = 9 };
+    end
+    if (n == nil) then return; end
+
+    local x = themes.sc_x or themes.bar_x;
+    local y = themes.sc_y or math.max(0, themes.bar_y - 20);
+    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    imgui.SetNextWindowBgAlpha(0);
+    local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
+                          ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoMove,
+                          ImGuiWindowFlags_NoInputs, ImGuiWindowFlags_NoSavedSettings);
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 2, 1 });
+    if (imgui.Begin('xmacro_sc_notice', sc_notice_open, flags)) then
+        pcall(function ()
+            imgui.SetWindowFontScale(0.9);
+            local fade = math.max(0, math.min(1, n.left)) * 0.9;
+            local c = CHAIN_COLORS[n.chain] or { 255, 255, 255 };
+            local parts = {
+                { ('%s%s'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
+                { (n.step > 2) and ('  step %d'):format(n.step) or '', rgba(200, 200, 200, fade * 0.8) },
+            };
+            if (n.burst ~= nil) then parts[#parts + 1] = { ('  Burst %s %.1f'):format(n.burst, n.burst_left), rgba(215, 175, 255, fade * 0.9) }; end
+            if (n.timer ~= nil) then
+                local red = n.timer:find('^Wait') ~= nil;
+                parts[#parts + 1] = { '  ' .. n.timer, red and rgba(255, 90, 80, fade) or rgba(80, 230, 110, fade) };
+            end
+            local dl = imgui.GetWindowDrawList();
+            local px, py = imgui.GetCursorScreenPos();
+            local shadow = rgba(0, 0, 0, fade * 0.8);
+            local w, h = 0, 0;
+            for _, p in ipairs(parts) do
+                if (p[1] ~= '') then
+                    local tw, th = imgui.CalcTextSize(p[1]);
+                    dl:AddText({ px + w + 1, py + 1 }, shadow, p[1]);
+                    dl:AddText({ px + w, py }, p[2], p[1]);
+                    w, h = w + tw, math.max(h, th);
+                end
+            end
+            imgui.Dummy({ w, h });
+        end);
+    end
+    imgui.End();
+    imgui.PopStyleVar(1);
+end
+
 local function logged_in()
     local ok, ent = pcall(GetPlayerEntity);
     if (not ok or ent == nil) then return false; end
@@ -2510,6 +2583,7 @@ ashita.events.register('d3d_present', 'xmacro_present', function ()
     end
     draw_overlay();
     draw_extra();
+    pcall(draw_sc_notice);
     cursor_tick();
     themes.push();
     local ok, e = pcall(editor.draw);
@@ -2807,6 +2881,17 @@ ashita.events.register('command', 'xmacro_command', function (e)
         return;
     end
 
+    -- /xm scnotice [on|off]   the small skillchain line
+    if (sub == 'scnotice') then
+        local v = args[3] and args[3]:lower() or nil;
+        if (v == 'on' or v == 'off') then
+            themes.sc_notice = (v == 'on');
+            themes.save();
+        end
+        msg(('Skillchain notice is %s.'):fmt(themes.sc_notice and 'on' or 'OFF'));
+        return;
+    end
+
     -- /xm recast [on|off] | pos tl|tr|bl|br|c | size 1-3   recast countdown circles
     if (sub == 'recast') then
         local v = args[3] and args[3]:lower() or nil;
@@ -2860,5 +2945,5 @@ ashita.events.register('command', 'xmacro_command', function (e)
         return;
     end
 
-    msg('Commands: /xmacro (editor) | /xm [status | import | book <name> | set <n> | next | prev | stop | reload | list | overlay | palette | on | off]');
+    msg('Commands: /xmacro (editor) | /xm [status | import | book <name> | set <n> | next | prev | stop | reload | list | overlay | palette | scnotice | on | off]');
 end);

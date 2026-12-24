@@ -206,7 +206,30 @@ function sc.mb_marker(tid, name)
     return nil;
 end
 
--- A short line for the bar's header, or nil. The weapon skill window is
+-- What the small skillchain notice shows, or nil when no skillchain is open
+-- on `tid`: the chain, its level and step, the burst elements and seconds
+-- left, the weapon skill timer ("Wait 2" / "Go! 6"), and how long until it
+-- all wears off.
+function sc.notice(tid)
+    local s, age = sc.state(tid);
+    if (s == nil or s.chain == nil) then return nil; end
+    local n = { chain = s.chain, level = s.level, step = s.step or 2,
+                left = math.max(s.dur or 0, s.mb_dur or 0) - age };
+    if (age <= (s.mb_dur or 0)) then
+        local els = {};
+        for el = 0, 7 do if (BURST[s.chain][el]) then els[#els + 1] = ELEMENT_NAMES[el]; end end
+        n.burst, n.burst_left = table.concat(els, '/'), (s.mb_dur or 0) - age;
+    end
+    if (age <= (s.dur or 10) and s.level < 4) then
+        local secs = math.floor(age);
+        n.timer = (secs < (s.wait or 0)) and ('Wait %d'):format((s.wait or 0) - secs)
+                                         or ('Go! %d'):format(math.max(0, (s.dur or 10) - secs));
+    end
+    return n;
+end
+
+-- A short line for the bar's header, or nil, and the weapon skill timer on
+-- its own ("Wait 2" / "Go! 6", or nil) so the bar can colour it. The weapon skill window is
 -- shown like the chains addon ("Wait 2", then "Go! 6"), the burst window
 -- like XIUI's burst notification (seconds left with one decimal).
 function sc.status(tid)
@@ -226,13 +249,11 @@ function sc.status(tid)
             burst = ('Burst: %s %.1fs'):format(table.concat(els, '/'), (s.mb_dur or 0) - age);
         end
         if (burst == nil and timer == nil) then return nil; end
-        local parts = {};
-        if (burst ~= nil) then parts[#parts + 1] = burst; end
-        if (timer ~= nil) then parts[#parts + 1] = timer; end
-        return ('Step %d: %s%s!  %s'):format(s.step or 2, s.chain, (s.level >= 4) and ' II' or '', table.concat(parts, '  '));
+        return ('Step %d: %s%s!%s'):format(s.step or 2, s.chain, (s.level >= 4) and ' II' or '',
+                                           burst and ('  ' .. burst) or ''), timer;
     end
     if (timer == nil) then return nil; end
-    return ('Resonating: %s  %s'):format(table.concat(s.props, '/'), timer);
+    return ('Resonating: %s'):format(table.concat(s.props, '/')), timer;
 end
 
 return sc;

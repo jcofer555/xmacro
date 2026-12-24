@@ -41,6 +41,7 @@ local ed = {
     extra_on  = { false },
     extra_always = { true },
     grey_out  = { true },
+    sc_notice = { true },
     recast    = { true },
     recast_col = { 1.0, 0.55, 0.1 },
     xpage     = 1,         -- extra row being edited (1-4)
@@ -769,6 +770,13 @@ function editor.draw()
                 th.save();
             end
             tip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
+            -- Skillchain notice: a small line naming a skillchain on your target.
+            ed.sc_notice[1] = (th.sc_notice == true);
+            if (imgui.Checkbox('Skillchain notice##xm_scn', ed.sc_notice)) then
+                th.sc_notice = ed.sc_notice[1];
+                th.save();
+            end
+            tip('A small line with no box that names a skillchain that just happened on your target,\nwith the elements that can burst it and the weapon skill timer. It fades out when the\nwindows close and hides while the bar is open. Place it under "Skillchain notice position".');
             -- Recast countdown: a number in a circle on macros waiting for a recast.
             ed.recast[1] = (th.recast == true);
             if (imgui.Checkbox('Recast countdown##xm_recast', ed.recast)) then
@@ -874,6 +882,28 @@ function editor.draw()
                 imgui.Text('Extra row position:');
                 pos_input('X', 'xm_ex', 'extra_x');
                 pos_input('Y', 'xm_ey', 'extra_y');
+            end
+            if (th.sc_notice) then
+                -- Until you set it, the notice sits just above the bar.
+                if (th.sc_x == nil or th.sc_y == nil) then
+                    imgui.Text('Skillchain notice position:');
+                    imgui.SameLine();
+                    imgui.TextDisabled('just above the bar');
+                    imgui.SameLine();
+                    if (T(imgui.Button('Place it myself##xm_scn_set'), 'Gives the notice its own X and Y.')) then
+                        th.sc_x, th.sc_y = th.bar_x, math.max(0, th.bar_y - 20);
+                        th.save();
+                    end
+                else
+                    imgui.Text('Skillchain notice position:');
+                    pos_input('X', 'xm_nx', 'sc_x');
+                    pos_input('Y', 'xm_ny', 'sc_y');
+                    imgui.SameLine();
+                    if (T(imgui.Button('Above the bar##xm_scn_bar'), 'Puts the notice back just above the bar, and it follows the bar.')) then
+                        th.sc_x, th.sc_y = nil, nil;
+                        th.save();
+                    end
+                end
             end
             if (ed.pos_dirty ~= nil and os.clock() - ed.pos_dirty > 0.6) then ed.pos_dirty = nil; th.save(); end
             -- Save the colour once you stop dragging it.
