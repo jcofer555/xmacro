@@ -601,6 +601,17 @@ local function T(r, text)
     return r;
 end
 
+-- Esc in an imgui text box puts back the text it had when you clicked in,
+-- which wipes every line typed since. Keep the typed text instead: a change
+-- in the same frame the box lets go can only be that revert.
+local function keep_on_esc(changed, buf, before)
+    if (changed and imgui.IsItemDeactivated ~= nil and imgui.IsItemDeactivated()) then
+        buf[1] = before;
+        return true;
+    end
+    return changed;
+end
+
 local function begin_child(id, height)
     local forms = {
         function () return imgui.BeginChild(id, { 0, height }, ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1); end,
@@ -1373,7 +1384,8 @@ function editor.draw()
                 imgui.Text(('Editing %s set %d, %s%s'):format(tostring(ed.book), ed.set, prefix, KEYS[ed.slot]));
             end
             imgui.SetNextItemWidth(160);
-            if (T(imgui.InputText('Name', ed.name, 16), 'The name shown on the macro\'s box.')) then mark_dirty(); end
+            local before = ed.name[1];
+            if (T(keep_on_esc(imgui.InputText('Name', ed.name, 16), ed.name, before), 'The name shown on the macro\'s box.')) then mark_dirty(); end
             imgui.SameLine();
             if (T(imgui.Checkbox('Box colour##xm_use_color', ed.use_color), 'Give this macro\'s box its own colour on the bar.')) then mark_dirty(); end
             if (ed.use_color[1]) then
@@ -1381,7 +1393,8 @@ function editor.draw()
                 imgui.SetNextItemWidth(220);
                 if (T(imgui.ColorEdit3('##xm_color', ed.color), 'The colour of this macro\'s box.')) then mark_dirty(); end
             end
-            if (T(imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 }), 'The macro\'s lines, one command per line. There\'s no line limit. Changes save by themselves.')) then mark_dirty(); end
+            before = ed.lines[1];
+            if (T(keep_on_esc(imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 }), ed.lines, before), 'The macro\'s lines, one command per line. There\'s no line limit. Changes save by themselves.')) then mark_dirty(); end
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
             if (T(pad_btn('Run Now', 'act', 1), 'Runs these lines now, without saving.')) then ctx.run_lines(ed.name[1], buffer_lines()); end
