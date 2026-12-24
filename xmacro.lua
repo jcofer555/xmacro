@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.4';
+addon.version  = '10.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1523,12 +1523,14 @@ local function draw_sc_notice()
                     { n.props or '', rgba(c[1], c[2], c[3], fade) },
                 };
             else
+                -- Each weapon skill that closes moves it on: "Step 2: Fragmentation!",
+                -- then "Step 3: Light!" after the next one.
                 parts = {
+                    { ('Step %d: '):format(n.step), rgba(235, 235, 235, fade) },
                     { ('%s%s!'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
-                    { (n.step > 2) and ('  step %d'):format(n.step) or '', rgba(220, 220, 220, fade) },
                 };
+                if (n.level >= 4) then parts[#parts + 1] = { '  (the end of the chain)', rgba(200, 200, 200, fade) }; end
             end
-            if (n.burst ~= nil) then parts[#parts + 1] = { ('  Burst %s %.1f'):format(n.burst, n.burst_left), rgba(225, 190, 255, fade) }; end
             if (n.timer ~= nil) then
                 local red = n.timer:find('^Wait') ~= nil;
                 parts[#parts + 1] = { '  ' .. n.timer, red and rgba(255, 90, 80, fade) or rgba(80, 230, 110, fade) };
@@ -1551,7 +1553,17 @@ local function draw_sc_notice()
             -- Sizes from the normal font, times the size you picked (text grows
             -- evenly), or as-is when sized text isn't available. Row 2 is smaller.
             local _, base_h = imgui.CalcTextSize('A');
-            local rows = { { parts = parts, scale = scale }, { parts = row2, scale = math.max(1, scale * 0.7) } };
+            local small = math.max(1, scale * 0.7);
+            local rows = { { parts = parts, scale = scale } };
+            -- Magic burst on its own row: the elements and the seconds left.
+            if (n.burst ~= nil) then
+                rows[#rows + 1] = { scale = small, parts = {
+                    { 'Magic burst: ', rgba(200, 200, 200, fade) },
+                    { n.burst, rgba(225, 190, 255, fade) },
+                    { ('  %.1fs'):format(n.burst_left), rgba(225, 190, 255, fade) },
+                } };
+            end
+            if (n.level < 4) then rows[#rows + 1] = { parts = row2, scale = small }; end
             local w, h = 0, 0;
             for _, r in ipairs(rows) do
                 local k = (sc_font_mode == 'plain') and 1 or r.scale;
