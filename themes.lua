@@ -271,6 +271,7 @@ end
 -- windows can still be clicked, dragged and typed into.
 function themes.keep_on_top()
     if (not themes.on_top or imgui.SetNextWindowFocus == nil) then return; end
+    if (themes.stepped_back) then return; end   -- you clicked another window (see focus_tick in xmacro.lua)
     if (imgui.IsMouseDown(0) or imgui.IsMouseDown(1)) then return; end
     if (imgui.IsAnyItemActive ~= nil and imgui.IsAnyItemActive()) then return; end
     -- Focusing a window closes any open dropdown or colour picker, so leave

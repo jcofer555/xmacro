@@ -1474,6 +1474,23 @@ local function input_is_open()
     return ok and v ~= nil and v ~= false and v ~= 0;
 end
 
+-- "Always on top" steps back when you click another addon's window, so that
+-- window can stay in front. It comes back when you click one of xmacro's
+-- windows, or when the editor or the bar opens.
+local top_state = { down = false, editor = false, bar = false };
+local function step_back_tick(mine)
+    local ed_open, bar_open = editor.is_open() == true, palette.open == true;
+    local opened = (ed_open and not top_state.editor) or (bar_open and not top_state.bar);
+    top_state.editor, top_state.bar = ed_open, bar_open;
+    if (imgui.IsMouseDown(0) or imgui.IsMouseDown(1)) then
+        top_state.down = true;
+    elseif (top_state.down) then
+        top_state.down = false;
+        if (ui_focus.other) then themes.stepped_back = true; end
+    end
+    if (opened or (mine and not top_state.down)) then themes.stepped_back = false; end
+end
+
 -- Run at the start of each frame, before xmacro draws its windows.
 local function focus_tick()
     local okf, any = pcall(imgui.IsWindowFocused, ImGuiFocusedFlags_AnyWindow or 4);
@@ -1482,6 +1499,7 @@ local function focus_tick()
     ui_focus.other = okf and any == true and not mine;
     ui_focus.ours_last = mine;
     ui_focus.ours = false;
+    pcall(step_back_tick, mine);
 end
 
 -- Another addon's window has the keyboard, or an imgui text box is active.
