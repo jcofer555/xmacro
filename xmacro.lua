@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.3';
+addon.version  = '10.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1425,6 +1425,50 @@ local CHAIN_COLORS = {
     Scission = { 210, 170, 110 }, Reverberation = { 110, 160, 255 }, Impaction = { 220, 140, 255 },
     Transfixion = { 255, 255, 230 }, Compression = { 160, 160, 170 },
 };
+-- Your weapon skills, for the notice's "close with" row: the ones the game
+-- says you have (when the binding offers HasWeaponSkill), plus every weapon
+-- skill or blood pact in your current book's macros. Refreshed every 3s.
+local ws_cache = { at = -100, list = {} };
+local function title_case(s)
+    return (s:gsub("(%a)([%w']*)", function (a, b) return a:upper() .. b; end));
+end
+local function known_ws()
+    if (os.clock() - ws_cache.at < 3) then return ws_cache.list; end
+    local seen, list = {}, {};
+    local function add(name)
+        local key = name:lower();
+        if (not seen[key] and sc.ws_props(name) ~= nil) then
+            seen[key] = true;
+            list[#list + 1] = name;
+        end
+    end
+    pcall(function ()
+        local player = AshitaCore:GetMemoryManager():GetPlayer();
+        if (player.HasWeaponSkill == nil) then return; end
+        local found = {};
+        for id, name in pairs(sc.ws_ids()) do
+            if (id < 256 and player:HasWeaponSkill(id)) then found[#found + 1] = name; end
+        end
+        -- Too many means the call doesn't mean what we think: don't trust it.
+        if (#found <= 40) then for _, name in ipairs(found) do add(title_case(name)); end end
+    end);
+    pcall(function ()
+        local book = xm.data and xm.book and xm.data.books[xm.book];
+        for _, set in pairs(book or {}) do
+            if (type(set) == 'table') then
+                for _, row in ipairs({ 'ctrl', 'alt' }) do
+                    for _, m in pairs(set[row] or {}) do
+                        local kind, name = macro_action(m);
+                        if (kind == 'ws') then add(name); end
+                    end
+                end
+            end
+        end
+    end);
+    ws_cache.at, ws_cache.list = os.clock(), list;
+    return list;
+end
+
 -- Big text without SetWindowFontScale (HorizonXI's Ashita imgui doesn't
 -- have it): ImDrawList's AddText(font, size, pos, col, text) where the
 -- binding takes it, else normal-size text drawn a little bolder.
@@ -1452,7 +1496,7 @@ local function draw_sc_notice()
         local t = 10 - ((xm.sc_test_until or 0) - os.clock());
         n = { chain = 'Fragmentation', level = 2, step = 2, burst = 'Wind/Thunder', burst_left = math.max(0, 8.8 - t),
               timer = (t < 3) and ('Wait %d'):format(3 - math.floor(t)) or ('Go! %d'):format(math.max(0, 10 - math.floor(t))),
-              left = 9, age = editor.preview_on() and 9 or t };
+              left = 9, age = editor.preview_on() and 9 or t, sample = true };
     end
     if (n == nil) then return; end
 
@@ -1489,18 +1533,38 @@ local function draw_sc_notice()
                 local red = n.timer:find('^Wait') ~= nil;
                 parts[#parts + 1] = { '  ' .. n.timer, red and rgba(255, 90, 80, fade) or rgba(80, 230, 110, fade) };
             end
+            -- Second row: your weapon skills that would close a skillchain now,
+            -- strongest first, with the level in the bar's dot colours.
+            local closers = sc.closers(target_id(), known_ws());
+            if (n.sample) then closers = { { name = 'Savage Blade', chain = 'Light', level = 3 }, { name = 'Vorpal Blade', chain = 'Fragmentation', level = 2 } }; end
+            local row2 = { { 'Close with: ', rgba(200, 200, 200, fade) } };
+            if (#closers == 0) then
+                row2[#row2 + 1] = { 'none of your weapon skills', rgba(160, 160, 160, fade) };
+            end
+            for i, cl in ipairs(closers) do
+                if (i > 6) then break; end
+                local lc = SC_COLORS[cl.level] or SC_COLORS[1];
+                row2[#row2 + 1] = { ((i > 1) and '   ' or '') .. cl.name .. ' ', rgba(240, 240, 240, fade) };
+                row2[#row2 + 1] = { ('Lv%d %s%s'):format(math.min(cl.level, 3), cl.chain, (cl.level >= 4) and ' II' or ''), rgba(lc[1], lc[2], lc[3], fade) };
+            end
+
             -- Sizes from the normal font, times the size you picked (text grows
-            -- evenly), or as-is when sized text isn't available.
-            local k = (sc_font_mode == 'plain') and 1 or scale;
+            -- evenly), or as-is when sized text isn't available. Row 2 is smaller.
             local _, base_h = imgui.CalcTextSize('A');
-            local size = base_h * scale;
+            local rows = { { parts = parts, scale = scale }, { parts = row2, scale = math.max(1, scale * 0.7) } };
             local w, h = 0, 0;
-            for _, p in ipairs(parts) do
-                if (p[1] ~= '') then
-                    local tw, th = imgui.CalcTextSize(p[1]);
-                    p.w = tw * k + ((k == 1) and 1 or 0);
-                    w, h = w + p.w, math.max(h, th * k);
+            for _, r in ipairs(rows) do
+                local k = (sc_font_mode == 'plain') and 1 or r.scale;
+                r.size, r.w, r.h = base_h * r.scale, 0, 0;
+                for _, p in ipairs(r.parts) do
+                    if (p[1] ~= '') then
+                        local tw, th = imgui.CalcTextSize(p[1]);
+                        p.w = tw * k + ((k == 1) and 1 or 0);
+                        r.w, r.h = r.w + p.w, math.max(r.h, th * k);
+                    end
                 end
+                w = math.max(w, r.w);
+                h = h + r.h + ((h > 0) and 4 or 0);
             end
             -- Drawn on imgui's foreground layer, so the editor or another window
             -- can't cover it (the editor opens over the top-left corner).
@@ -1518,13 +1582,17 @@ local function draw_sc_notice()
                 dl:AddRect({ px - 10, py - 4 }, { px + w + 10, py + h + 4 }, rgba(255, 255, 255, 0.35), 6, 0, 1);
             end
             local shadow = rgba(0, 0, 0, fade);
-            local cx = px;
-            for _, p in ipairs(parts) do
-                if (p[1] ~= '') then
-                    big_text(dl, cx + 2, py + 2, shadow, p[1], size);
-                    big_text(dl, cx, py, p[2], p[1], size);
-                    cx = cx + p.w;
+            local cy = py;
+            for _, r in ipairs(rows) do
+                local cx = px;
+                for _, p in ipairs(r.parts) do
+                    if (p[1] ~= '') then
+                        big_text(dl, cx + 2, cy + 2, shadow, p[1], r.size);
+                        big_text(dl, cx, cy, p[2], p[1], r.size);
+                        cx = cx + p.w;
+                    end
                 end
+                cy = cy + r.h + 4;
             end
             imgui.Dummy({ w, h });
             if (movable) then

@@ -197,6 +197,25 @@ function sc.ws_marker(tid, name)
     return sc.best(s.props, sc.ws_props(name));
 end
 
+-- The weapon skill ids the game uses, mapped to their names.
+function sc.ws_ids() return data.ws_by_id; end
+
+-- Which of `names` would close a skillchain on `tid` right now: a list of
+-- { name, chain, level }, strongest first.
+function sc.closers(tid, names)
+    local out = {};
+    if (tid == nil) then return out; end
+    for _, name in ipairs(names or {}) do
+        local chain, lvl = sc.ws_marker(tid, name);
+        if (chain ~= nil) then out[#out + 1] = { name = name, chain = chain, level = lvl }; end
+    end
+    table.sort(out, function (a, b)
+        if (a.level ~= b.level) then return a.level > b.level; end
+        return a.name < b.name;
+    end);
+    return out;
+end
+
 -- Would spell `name` magic burst on `tid`? Returns the skillchain name.
 function sc.mb_marker(tid, name)
     local s, age = sc.state(tid);
