@@ -166,7 +166,7 @@ function sc.on_action(raw)
                                     step = step, wait = sc.WS_DELAY, dur = 8 - step + sc.WS_DELAY,
                                     mb_dur = 9.8 - (step - 1) };
             elseif (props ~= nil and not MISS_MSG[message]) then
-                sc.targets[tid] = { props = props, time = now(), chain = nil, level = 0,
+                sc.targets[tid] = { props = props, time = now(), chain = nil, level = 0, ws = ws,
                                     step = 1, wait = sc.WS_DELAY, dur = 7 + sc.WS_DELAY };
             end
         end
@@ -206,13 +206,24 @@ function sc.mb_marker(tid, name)
     return nil;
 end
 
--- What the small skillchain notice shows, or nil when no skillchain is open
--- on `tid`: the chain, its level and step, the burst elements and seconds
+-- What the skillchain notice shows, or nil when nothing is open on `tid`.
+-- After an opener: the weapon skill, its properties and the timer. After a
+-- skillchain: the chain, its level and step, the burst elements and seconds
 -- left, the weapon skill timer ("Wait 2" / "Go! 6"), and how long until it
 -- all wears off.
 function sc.notice(tid)
     local s, age = sc.state(tid);
-    if (s == nil or s.chain == nil) then return nil; end
+    if (s == nil) then return nil; end
+    if (s.chain == nil) then
+        -- An opener: the weapon skill and what the target resonates with,
+        -- and the window for the next weapon skill.
+        if (age > (s.dur or 10)) then return nil; end
+        local secs = math.floor(age);
+        return { opener = true, ws = s.ws, props = table.concat(s.props or {}, '/'), first = (s.props or {})[1],
+                 level = 0, step = 1, age = age, left = (s.dur or 10) - age,
+                 timer = (secs < (s.wait or 0)) and ('Wait %d'):format((s.wait or 0) - secs)
+                                                or ('Go! %d'):format(math.max(0, (s.dur or 10) - secs)) };
+    end
     local n = { chain = s.chain, level = s.level, step = s.step or 2, age = age,
                 left = math.max(s.dur or 0, s.mb_dur or 0) - age };
     if (age <= (s.mb_dur or 0)) then

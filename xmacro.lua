@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.2';
+addon.version  = '10.3';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1470,11 +1470,20 @@ local function draw_sc_notice()
     if (imgui.Begin('xmacro_sc_notice', sc_notice_open, flags)) then
         local ok, nerr = pcall(function ()
             local fade = math.max(0, math.min(1, n.left));
-            local c = CHAIN_COLORS[n.chain] or { 255, 255, 255 };
-            local parts = {
-                { ('%s%s!'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
-                { (n.step > 2) and ('  step %d'):format(n.step) or '', rgba(220, 220, 220, fade) },
-            };
+            local c = CHAIN_COLORS[n.opener and n.first or n.chain] or { 255, 255, 255 };
+            local parts;
+            if (n.opener) then
+                -- Opener: "Savage Blade > Scission/Detonation  Wait 2".
+                parts = {
+                    { n.ws and (n.ws .. ' > ') or 'Opened > ', rgba(235, 235, 235, fade) },
+                    { n.props or '', rgba(c[1], c[2], c[3], fade) },
+                };
+            else
+                parts = {
+                    { ('%s%s!'):format(n.chain, (n.level >= 4) and ' II' or ''), rgba(c[1], c[2], c[3], fade) },
+                    { (n.step > 2) and ('  step %d'):format(n.step) or '', rgba(220, 220, 220, fade) },
+                };
+            end
             if (n.burst ~= nil) then parts[#parts + 1] = { ('  Burst %s %.1f'):format(n.burst, n.burst_left), rgba(225, 190, 255, fade) }; end
             if (n.timer ~= nil) then
                 local red = n.timer:find('^Wait') ~= nil;
