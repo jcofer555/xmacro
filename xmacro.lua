@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.1';
+addon.version  = '10.2';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1425,6 +1425,22 @@ local CHAIN_COLORS = {
     Scission = { 210, 170, 110 }, Reverberation = { 110, 160, 255 }, Impaction = { 220, 140, 255 },
     Transfixion = { 255, 255, 230 }, Compression = { 160, 160, 170 },
 };
+-- Big text without SetWindowFontScale (HorizonXI's Ashita imgui doesn't
+-- have it): ImDrawList's AddText(font, size, pos, col, text) where the
+-- binding takes it, else normal-size text drawn a little bolder.
+local sc_font_mode = nil;   -- nil = not tried yet, 'font' = sized text works, 'plain'
+local function big_text(dl, x, y, col, text, size)
+    if (sc_font_mode ~= 'plain' and imgui.GetFont ~= nil) then
+        local ok = pcall(function () dl:AddText(imgui.GetFont(), size, { x, y }, col, text); end);
+        if (ok) then sc_font_mode = 'font'; return; end
+        if (sc_font_mode == nil) then sc_font_mode = 'plain'; end
+    else
+        sc_font_mode = 'plain';
+    end
+    dl:AddText({ x, y }, col, text);
+    dl:AddText({ x + 1, y }, col, text);
+end
+
 local sc_notice_open = { true };
 local sc_drag = nil;   -- os.clock() of the last drag, saved once you let go
 local function draw_sc_notice()
@@ -1453,7 +1469,6 @@ local function draw_sc_notice()
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 12, 6 });
     if (imgui.Begin('xmacro_sc_notice', sc_notice_open, flags)) then
         local ok, nerr = pcall(function ()
-            imgui.SetWindowFontScale(scale);
             local fade = math.max(0, math.min(1, n.left));
             local c = CHAIN_COLORS[n.chain] or { 255, 255, 255 };
             local parts = {
@@ -1465,12 +1480,17 @@ local function draw_sc_notice()
                 local red = n.timer:find('^Wait') ~= nil;
                 parts[#parts + 1] = { '  ' .. n.timer, red and rgba(255, 90, 80, fade) or rgba(80, 230, 110, fade) };
             end
+            -- Sizes from the normal font, times the size you picked (text grows
+            -- evenly), or as-is when sized text isn't available.
+            local k = (sc_font_mode == 'plain') and 1 or scale;
+            local _, base_h = imgui.CalcTextSize('A');
+            local size = base_h * scale;
             local w, h = 0, 0;
             for _, p in ipairs(parts) do
                 if (p[1] ~= '') then
                     local tw, th = imgui.CalcTextSize(p[1]);
-                    p.w = tw;
-                    w, h = w + tw, math.max(h, th);
+                    p.w = tw * k + ((k == 1) and 1 or 0);
+                    w, h = w + p.w, math.max(h, th * k);
                 end
             end
             -- Drawn on imgui's foreground layer, so the editor or another window
@@ -1492,8 +1512,8 @@ local function draw_sc_notice()
             local cx = px;
             for _, p in ipairs(parts) do
                 if (p[1] ~= '') then
-                    dl:AddText({ cx + 2, py + 2 }, shadow, p[1]);
-                    dl:AddText({ cx, py }, p[2], p[1]);
+                    big_text(dl, cx + 2, py + 2, shadow, p[1], size);
+                    big_text(dl, cx, py, p[2], p[1], size);
                     cx = cx + p.w;
                 end
             end
