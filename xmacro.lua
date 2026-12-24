@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.0';
+addon.version  = '10.1';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1452,7 +1452,7 @@ local function draw_sc_notice()
     if (not movable) then flags = bit.bor(flags, ImGuiWindowFlags_NoInputs, ImGuiWindowFlags_NoMove); end
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 12, 6 });
     if (imgui.Begin('xmacro_sc_notice', sc_notice_open, flags)) then
-        pcall(function ()
+        local ok, nerr = pcall(function ()
             imgui.SetWindowFontScale(scale);
             local fade = math.max(0, math.min(1, n.left));
             local c = CHAIN_COLORS[n.chain] or { 255, 255, 255 };
@@ -1473,7 +1473,9 @@ local function draw_sc_notice()
                     w, h = w + tw, math.max(h, th);
                 end
             end
-            local dl = imgui.GetWindowDrawList();
+            -- Drawn on imgui's foreground layer, so the editor or another window
+            -- can't cover it (the editor opens over the top-left corner).
+            local dl = (imgui.GetForegroundDrawList ~= nil) and imgui.GetForegroundDrawList() or imgui.GetWindowDrawList();
             local px, py = imgui.GetCursorScreenPos();
             -- A dark backing with a stripe in the skillchain's colour, and a
             -- bright frame for the first second so a new skillchain catches the eye.
@@ -1505,6 +1507,7 @@ local function draw_sc_notice()
                 if (imgui.IsWindowHovered()) then imgui.SetTooltip('Drag to move the skillchain notice.'); end
             end
         end);
+        if (not ok and not xm.sc_err) then xm.sc_err = true; msg('Skillchain notice error: ' .. tostring(nerr)); end
     end
     imgui.End();
     imgui.PopStyleVar(1);
@@ -2624,8 +2627,8 @@ ashita.events.register('d3d_present', 'xmacro_present', function ()
     draw_extra();
     do
         -- Say once if the notice can't draw, so it doesn't just stay hidden.
-        local ok, err = pcall(draw_sc_notice);
-        if (not ok and not xm.sc_err) then xm.sc_err = true; msg('Skillchain notice error: ' .. tostring(err)); end
+        local ok, nerr = pcall(draw_sc_notice);
+        if (not ok and not xm.sc_err) then xm.sc_err = true; msg('Skillchain notice error: ' .. tostring(nerr)); end
     end
     cursor_tick();
     themes.push();
