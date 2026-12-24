@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.5';
+addon.version  = '10.6';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1539,21 +1539,32 @@ local function draw_sc_notice()
             -- strongest first, with the level in the bar's dot colours.
             local closers = sc.closers(target_id(), known_ws());
             if (n.sample) then closers = { { name = 'Savage Blade', chain = 'Light', level = 3 }, { name = 'Vorpal Blade', chain = 'Fragmentation', level = 2 } }; end
-            local row2 = { { 'Close with: ', rgba(200, 200, 200, fade) } };
-            if (#closers == 0) then
-                row2[#row2 + 1] = { 'none of your weapon skills', rgba(160, 160, 160, fade) };
-            end
+            -- Each close is a group (name + level) so a long list wraps between
+            -- weapon skills, never inside one.
+            local groups = {};
             for i, cl in ipairs(closers) do
-                if (i > 6) then break; end
+                if (i > 8) then break; end
                 local lc = SC_COLORS[cl.level] or SC_COLORS[1];
-                row2[#row2 + 1] = { ((i > 1) and '   ' or '') .. cl.name .. ' ', rgba(240, 240, 240, fade) };
-                row2[#row2 + 1] = { ('Lv%d %s%s'):format(math.min(cl.level, 3), cl.chain, (cl.level >= 4) and ' II' or ''), rgba(lc[1], lc[2], lc[3], fade) };
+                groups[#groups + 1] = {
+                    { cl.name .. ' ', rgba(240, 240, 240, fade) },
+                    { ('Lv%d %s%s'):format(math.min(cl.level, 3), cl.chain, (cl.level >= 4) and ' II' or ''), rgba(lc[1], lc[2], lc[3], fade) },
+                };
             end
 
             -- Sizes from the normal font, times the size you picked (text grows
-            -- evenly), or as-is when sized text isn't available. Row 2 is smaller.
+            -- evenly), or as-is when sized text isn't available. Lower rows are smaller.
             local _, base_h = imgui.CalcTextSize('A');
             local small = math.max(1, scale * 0.7);
+            local function text_w(text, sc_)
+                local k = (sc_font_mode == 'plain') and 1 or sc_;
+                local tw = imgui.CalcTextSize(text);
+                return tw * k + ((k == 1) and 1 or 0);
+            end
+            local top_w = 0;
+            for _, p in ipairs(parts) do if (p[1] ~= '') then top_w = top_w + text_w(p[1], scale); end end
+            -- A row longer than this wraps onto the next line.
+            local max_w = math.max(top_w, base_h * scale * 32);
+
             local rows = { { parts = parts, scale = scale } };
             -- Magic burst on its own row: the elements and the seconds left.
             if (n.burst ~= nil) then
@@ -1563,7 +1574,27 @@ local function draw_sc_notice()
                     { ('  %.1fs'):format(n.burst_left), rgba(225, 190, 255, fade) },
                 } };
             end
-            if (n.level < 4) then rows[#rows + 1] = { parts = row2, scale = small }; end
+            if (n.level < 4) then
+                local label = 'Close with: ';
+                local row = { { label, rgba(200, 200, 200, fade) } };
+                local used = text_w(label, small);
+                local indent = string.rep(' ', 6);
+                if (#groups == 0) then row[#row + 1] = { 'none of your weapon skills', rgba(160, 160, 160, fade) }; end
+                for gi, g in ipairs(groups) do
+                    local sep = (gi > 1 and #row > 1) and '   ' or '';
+                    local gw = text_w(sep .. g[1][1], small) + text_w(g[2][1], small);
+                    if (#row > 1 and used + gw > max_w) then
+                        rows[#rows + 1] = { parts = row, scale = small };
+                        row = { { indent, rgba(0, 0, 0, 0) } };
+                        used, sep = text_w(indent, small), '';
+                        gw = text_w(g[1][1], small) + text_w(g[2][1], small);
+                    end
+                    row[#row + 1] = { sep .. g[1][1], g[1][2] };
+                    row[#row + 1] = g[2];
+                    used = used + gw;
+                end
+                rows[#rows + 1] = { parts = row, scale = small };
+            end
             local w, h = 0, 0;
             for _, r in ipairs(rows) do
                 local k = (sc_font_mode == 'plain') and 1 or r.scale;
