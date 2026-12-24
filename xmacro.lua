@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.6';
+addon.version  = '10.7';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1500,9 +1500,12 @@ local function draw_sc_notice()
     end
     if (n == nil) then return; end
 
-    -- Upper left under the HP/MP/TP by default. While the editor is open
-    -- (or a test is showing) you can drag it, and the spot is saved.
-    local movable = editor.is_open() or testing;
+    -- Upper left under the HP/MP/TP by default. Shift+drag moves it, and the
+    -- spot is saved.
+    -- Hold Shift and drag it (or drag it while the editor is open or a test
+    -- shows). A drag that started keeps going if you let go of Shift.
+    local dragging = sc_drag ~= nil and imgui.IsMouseDown(0);
+    local movable = editor.is_open() or testing or key_down(VK_SHIFT) or dragging;
     local scale = themes.sc_scale or 2.0;
     local x, y = themes.sc_x or 12, themes.sc_y or 130;
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);   -- a drag below writes the new spot back
@@ -1644,7 +1647,7 @@ local function draw_sc_notice()
                     themes.sc_x, themes.sc_y = math.floor(wx), math.floor(wy);
                     sc_drag = os.clock();
                 end
-                if (imgui.IsWindowHovered()) then imgui.SetTooltip('Drag to move the skillchain notice.'); end
+                if (imgui.IsWindowHovered()) then imgui.SetTooltip('Drag to move the skillchain notice (Shift+drag any time).'); end
             end
         end);
         if (not ok and not xm.sc_err) then xm.sc_err = true; msg('Skillchain notice error: ' .. tostring(nerr)); end

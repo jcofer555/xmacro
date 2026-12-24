@@ -903,7 +903,7 @@ function editor.draw()
                 pos_input('X', 'xm_nx', 'sc_x');
                 pos_input('Y', 'xm_ny', 'sc_y');
                 imgui.SameLine();
-                imgui.TextDisabled('(or press Test and drag it)');
+                imgui.TextDisabled('(or Shift+drag it)');
             end
             if (ed.pos_dirty ~= nil and os.clock() - ed.pos_dirty > 0.6) then ed.pos_dirty = nil; th.save(); end
             -- Save the colour once you stop dragging it.
