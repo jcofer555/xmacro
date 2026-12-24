@@ -126,6 +126,33 @@ end
 -- Action packets
 ----------------------------------------------------------------------------
 
+-- Pet moves by action id. The chains addon's list (blood pacts and BST
+-- moves by their ability ids), then the game's own ability names (as is,
+-- or as a job ability id), kept only when they're a known skillchain move.
+local PET_IDS = {
+    [513] = 'poison nails', [528] = 'moonlit charge', [529] = 'crescent fang', [544] = 'punch',
+    [546] = 'burning strike', [547] = 'double punch', [560] = 'rock throw', [562] = 'rock buster',
+    [563] = 'megalith throw', [576] = 'barracuda dive', [578] = 'tail whip', [592] = 'claw',
+    [608] = 'axe kick', [612] = 'double slap', [624] = 'shock strike',
+};
+local pet_cache = {};
+local function pet_move_name(id)
+    id = bit.band(id, 0xFFFF);
+    if (PET_IDS[id] ~= nil) then return PET_IDS[id]; end
+    if (pet_cache[id] ~= nil) then return pet_cache[id] or nil; end
+    local found = false;
+    pcall(function ()
+        local rm = AshitaCore:GetResourceManager();
+        for _, aid in ipairs({ id, id + 512 }) do
+            local ab = rm:GetAbilityById(aid);
+            local name = ab and ab.Name and (ab.Name[1] or ab.Name[0]);
+            if (name ~= nil and data.ws[name:lower()] ~= nil) then found = name:lower(); return; end
+        end
+    end);
+    pet_cache[id] = found;
+    return found or nil;
+end
+
 -- `raw` is e.data_raw. Layout (bits, from the start of the packet):
 --   40 actor (32), 72 target count (6), 82 category (4), 86 action id (32),
 --   150 targets: id (32), result count (4), then each result:
@@ -135,8 +162,19 @@ end
 function sc.on_action(raw)
     local function u(pos, len) return ashita.bits.unpack_be(raw, 0, pos, len); end
     local category = u(82, 4);
-    if (category ~= 3) then return; end          -- 3 = weapon skill finished
-    local ws = data.ws_by_id[u(86, 32)];
+    -- 3 = weapon skill finished; 13 = a pet's move (an avatar's blood pact, a
+    -- BST pet's Ready move). Some servers send pet moves as 11 with message
+    -- 110/317, like the chains addon handles.
+    if (category ~= 3 and category ~= 13 and category ~= 11) then return; end
+    local id = u(86, 32);
+    local ws;
+    if (category == 3) then
+        ws = data.ws_by_id[id];
+    else
+        local first_msg = u(150 + 36 + 44, 10);
+        if (category == 11 and first_msg ~= 110 and first_msg ~= 317) then return; end
+        ws = pet_move_name(id);
+    end
     local props = ws and data.ws[ws];
 
     local pos = 150;

@@ -255,6 +255,14 @@ return {
         ["megalith throw"] = { "Induration" },
         ["rock buster"] = { "Reverberation" },
         ["rock throw"] = { "Scission" },
+        -- Higher Rage pacts (HorizonXI wiki, Blood Pact page; Horizon levels 65-70).
+        ["eclipse bite"] = { "Gravitation", "Scission" },
+        ["flaming crush"] = { "Fusion", "Reverberation" },
+        ["mountain buster"] = { "Gravitation", "Induration" },
+        ["spinning dive"] = { "Distortion", "Detonation" },
+        ["predator claws"] = { "Fragmentation", "Scission" },
+        ["rush"] = { "Distortion", "Scission" },
+        ["chaotic strike"] = { "Fragmentation", "Transfixion" },
     },
     ws_by_id = {
         [1] = "combo",
@@ -500,6 +508,12 @@ return {
         [255] = "dimensional death",
     },
     spells = {
+        -- Magical blood pacts, which can magic burst (HorizonXI wiki, Blood Pact page).
+        ["thunderspark"] = 4, ["meteorite"] = 6, ["nether blast"] = 7,
+        ["meteor strike"] = 0, ["geocrush"] = 3, ["grand fall"] = 5, ["wind blade"] = 2,
+        ["heavenly strike"] = 1, ["thunderstorm"] = 4,
+        ["searing light"] = 6, ["howling moon"] = 7, ["inferno"] = 0, ["earthen fury"] = 3,
+        ["tidal wave"] = 5, ["aerial blast"] = 2, ["diamond dust"] = 1, ["judgment bolt"] = 4,
         ["aera"] = 2,
         ["aera ii"] = 2,
         ["aera iii"] = 2,

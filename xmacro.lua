@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.7';
+addon.version  = '10.8';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1075,7 +1075,8 @@ local function macro_action(m)
                 name = name:gsub('%s+$', '');
                 if ((cmd == '/ws' or cmd == '/weaponskill' or cmd == '/pet') and sc.ws_props(name) ~= nil) then
                     return 'ws', name;
-                elseif ((cmd == '/ma' or cmd == '/magic' or cmd == '/nin' or cmd == '/ninjutsu') and sc.spell_element(name) ~= nil) then
+                elseif ((cmd == '/ma' or cmd == '/magic' or cmd == '/nin' or cmd == '/ninjutsu' or cmd == '/pet')
+                        and sc.spell_element(name) ~= nil) then
                     return 'ma', name;
                 end
             end
@@ -1522,7 +1523,7 @@ local function draw_sc_notice()
             if (n.opener) then
                 -- Opener: "Savage Blade > Scission/Detonation  Wait 2".
                 parts = {
-                    { n.ws and (n.ws .. ' > ') or 'Opened > ', rgba(235, 235, 235, fade) },
+                    { n.ws and (title_case(n.ws) .. ' > ') or 'Opened > ', rgba(235, 235, 235, fade) },
                     { n.props or '', rgba(c[1], c[2], c[3], fade) },
                 };
             else
