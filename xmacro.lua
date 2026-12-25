@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.8';
+addon.version  = '10.9';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -2743,6 +2743,7 @@ end);
 -- Weapon skills and skillchains, for the bar's markers.
 ashita.events.register('packet_in', 'xmacro_packet_in', function (e)
     if (e.id == 0x028) then pcall(sc.on_action, e.data_raw);
+    elseif (e.id == 0x076) then pcall(usable.on_party_buffs, e.data);   -- party members' status effects
     elseif (e.id == 0x017) then
         local ok, piece = pcall(share_on_tell, e.data);
         if (ok and piece) then e.blocked = true; return; end   -- share pieces stay out of the chat log

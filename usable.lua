@@ -483,6 +483,53 @@ function usable.has_buff(name)
     return ok and r == true;
 end
 
+-- Party members' status effects, from the game's party buff packet (0x076):
+-- up to 5 members, each 0x30 bytes from offset 4: server id (u32), index,
+-- then 8 bytes of high bits (2 per effect) and 32 low bytes.
+usable.party_buffs = {};
+function usable.on_party_buffs(data)
+    if (type(data) ~= 'string' or #data < 4 + 0x30) then return; end
+    local fresh = {};
+    for i = 0, 4 do
+        local base = 4 + i * 0x30;   -- 0-based offset
+        if (#data < base + 0x30) then break; end
+        local b1, b2, b3, b4 = data:byte(base + 1, base + 4);
+        local id = b1 + b2 * 256 + b3 * 65536 + b4 * 16777216;
+        if (id ~= 0) then
+            local list = {};
+            for j = 0, 31 do
+                local low = data:byte(base + 16 + j + 1);
+                local hi = math.floor(data:byte(base + 8 + math.floor(j / 4) + 1) / (4 ^ (j % 4))) % 4;
+                local b = low + 256 * hi;
+                if (low ~= 0xFF and b > 0) then list[#list + 1] = b; end
+            end
+            fresh[id] = list;
+        end
+    end
+    usable.party_buffs = fresh;
+end
+
+-- Does your current target have this status effect? You (target yourself or
+-- nothing targeted) use your own effects; a party member uses the party
+-- buff packet. Anyone else: no.
+function usable.target_has_buff(name)
+    if (name == nil or name == '') then return false; end
+    local ok, r = pcall(function ()
+        local m = mm();
+        local idx = m:GetTarget():GetTargetIndex(0);
+        local me = m:GetParty():GetMemberServerId(0);
+        if (idx == nil or idx == 0) then return usable.has_buff(name); end
+        local sid = m:GetEntity():GetServerId(idx);
+        if (sid == me) then return usable.has_buff(name); end
+        local id = buff_id(name);
+        local list = usable.party_buffs[sid];
+        if (id == nil or list == nil) then return false; end
+        for _, b in ipairs(list) do if (b == id) then return true; end end
+        return false;
+    end);
+    return ok and r == true;
+end
+
 -- Your main job's short name (WHM, PLD...), or nil.
 function usable.main_job()
     local ok, s = pcall(function ()
@@ -563,13 +610,14 @@ end
 -- Picks the lines that run, following
 --   /xm if [not]have|[not]ready|[not]worn <item>, /xm if [not]cast <spell>,
 --   /xm if [not]job PLD (or several: job RDM WHM), /xm if [not]buff Sneak,
+--   /xm if [not]tbuff Poison (your target: you or a party member),
 --   /xm if [not]pet "Sheep Song", /xm if [not]ja "Provoke", /xm if [not]canequip "Item",
 --   /xm elseif <same conditions>, /xm else, /xm end.
 function usable.select(lines, has, ready, cast, job)
     has = has or usable.has_item;
     ready = ready or usable.ready;
     cast = cast or usable.can_cast;
-    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff, pet = usable.can_pet, ja = usable.can_ja, canequip = usable.can_equip };
+    local CONDS = { have = has, ready = ready, cast = cast, worn = usable.worn, buff = usable.has_buff, tbuff = usable.target_has_buff, pet = usable.can_pet, ja = usable.can_ja, canequip = usable.can_equip };
     local out, stack = {}, {};
     -- "not have" / "nothave", "ready", "cast" ... -> true/false, or nil if it isn't a condition.
     local function cond(text)
