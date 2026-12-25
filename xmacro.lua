@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '10.9';
+addon.version  = '11.0';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -1490,7 +1490,6 @@ local sc_notice_open = { true };
 local sc_drag = nil;   -- os.clock() of the last drag, saved once you let go
 local function draw_sc_notice()
     if (not themes.sc_notice or xm.data == nil or not xm.enabled) then return; end
-    if (xm.bar_shown and not editor.preview_on()) then return; end
     local testing = os.clock() < (xm.sc_test_until or 0);
     local n = sc.notice(target_id());
     if (n == nil and (editor.preview_on() or testing)) then
