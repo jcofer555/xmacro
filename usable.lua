@@ -431,6 +431,46 @@ function usable.lower_tiers(name)
     return list;
 end
 
+-- Every tier of a spell, highest first: "Cure II" -> Cure VI ... Cure
+-- (only the ones the game knows).
+function usable.all_tiers(name)
+    local out = {};
+    if (type(name) ~= 'string') then return out; end
+    local cands = {};
+    local b2 = name:match('^(.-:)%s*%a+$');
+    if (b2 ~= nil) then
+        for i = #NIN, 1, -1 do cands[#cands + 1] = b2 .. ' ' .. NIN[i]; end
+    else
+        local base = name:match('^(.-)%s+[IVX]+$') or name;
+        for i = #ROMAN, 1, -1 do cands[#cands + 1] = base .. ' ' .. ROMAN[i]; end
+        cands[#cands + 1] = base;
+    end
+    for _, n in ipairs(cands) do
+        local ok, sp = pcall(function () return res():GetSpellByName(n, 0); end);
+        if (ok and sp ~= nil) then out[#out + 1] = n; end
+    end
+    if (#out < 2) then return {}; end   -- no tiers
+    return out;
+end
+
+-- For a macro marked "always use my best tier": the highest tier of the
+-- line's spell you can cast right now, whatever tier the macro names.
+function usable.best_line(line)
+    if (type(line) ~= 'string') then return line, nil; end
+    local cmd, rest = line:match('^(/%S+)%s+(.+)$');
+    if (cmd == nil or not SPELL_CMDS[cmd:lower()]) then return line, nil; end
+    local name = action_name(rest);
+    if (name == nil) then return line, nil; end
+    for _, t in ipairs(usable.all_tiers(name)) do
+        if (usable.can_cast(t)) then
+            if (t == name) then return line, nil; end
+            local tail = rest:match('^"[^"]+"(.*)$') or rest:sub(#name + 1);
+            return ('%s "%s"%s'):format(cmd, t, tail), t;
+        end
+    end
+    return line, nil;
+end
+
 -- A spell line whose spell you can't cast right now (not learned, level,
 -- MP, recast) becomes the next tier down you can cast: "/ma "Cure IV" <t>"
 -- sends Cure III, then Cure II, then Cure. Other lines come back as they are.

@@ -75,7 +75,7 @@ function storage.normalize(m)
         else
             c = nil;
         end
-        return { name = zcut(m.name or ''), lines = out, color = c };
+        return { name = zcut(m.name or ''), lines = out, color = c, best = (m.best == true) or nil };
     end
     return nil;
 end
@@ -178,6 +178,7 @@ function storage.serialize(data)
             local m = storage.normalize(t[slot]);
             if (m ~= nil and type(slot) == 'number') then
                 local col = m.color and (' color = { %.3f, %.3f, %.3f },'):format(m.color[1], m.color[2], m.color[3]) or '';
+                if (m.best) then col = col .. ' best = true,'; end
                 w(('%s[%d] = { name = %q,%s lines = {\n'):format(indent, slot, m.name, col));
                 for _, l in ipairs(m.lines) do
                     w(('%s    %q,\n'):format(indent, l));
@@ -248,6 +249,7 @@ function storage.serialize(data)
                             local m = storage.normalize(set[row][slot]);
                             if (m ~= nil) then
                                 local col = m.color and (' color = { %.3f, %.3f, %.3f },'):format(m.color[1], m.color[2], m.color[3]) or '';
+                                if (m.best) then col = col .. ' best = true,'; end
                                 w(('                    [%d] = { name = %q,%s lines = {\n'):format(slot, m.name, col));
                                 for _, l in ipairs(m.lines) do
                                     w(('                        %q,\n'):format(l));

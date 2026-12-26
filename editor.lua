@@ -32,6 +32,7 @@ local ed = {
     confirm_del_all = false,   -- delete every export file
     clip      = nil,   -- copied macro
     use_color = { false },
+    best = { false },   -- "Always use my best tier" for this macro
     sel_use   = { false },          -- custom colour for the selected bar box
     sel_col   = { 1.0, 0.85, 0.2 },
     sel_dirty = nil,          -- this macro has its own box colour
@@ -170,6 +171,7 @@ local function mark_dirty()
     if (D() == nil or (ed.book == nil and ed.row ~= 'extra')) then return; end
     ed.dirty = { at = os.clock(), data = D(), view = ed.view,
                  color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil,
+                 best = ed.best[1] or nil,
                  book = ed.book, set = ed.set, row = ed.row, slot = ed.slot, xpage = ed.xpage };
 end
 
@@ -188,7 +190,7 @@ local function flush(warn)
         if (#lines == 0 and name == '') then
             xt[d.slot] = nil;
         else
-            xt[d.slot] = { name = name, lines = lines, color = d.color };
+            xt[d.slot] = { name = name, lines = lines, color = d.color, best = d.best };
         end
         if (d.view == nil) then ctx.save(); else ctx.save_char(d.view, d.data); end
         return;
@@ -201,7 +203,7 @@ local function flush(warn)
     else
         book[d.set] = book[d.set] or {};
         book[d.set][d.row] = book[d.set][d.row] or {};
-        book[d.set][d.row][d.slot] = { name = name, lines = lines, color = d.color };
+        book[d.set][d.row][d.slot] = { name = name, lines = lines, color = d.color, best = d.best };
     end
     if (d.view == nil) then ctx.save(); else ctx.save_char(d.view, d.data); end
 end
@@ -220,6 +222,7 @@ local function sync()
     -- Auto-translate phrases are shown as {Phrase} tags.
     ed.name[1]  = m and ctx.at.to_tags(m.name) or '';
     ed.use_color[1] = (m ~= nil and m.color ~= nil);
+    ed.best[1] = (m ~= nil and m.best == true);
     if (m ~= nil and m.color ~= nil) then
         ed.color[1], ed.color[2], ed.color[3] = m.color[1], m.color[2], m.color[3];
     end
@@ -480,15 +483,16 @@ local function pad_press()
     elseif (cur.sec == 'act') then
         local a = ACT[cur.i];
         if (a == 'Run') then
-            ctx.run_lines(ed.name[1], buffer_lines());
+            ctx.run_lines(ed.name[1], buffer_lines(), ed.best[1]);
         elseif (a == 'Copy') then
-            ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil };
+            ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil, best = ed.best[1] };
             ctx.msg('Copied this macro.');
         elseif (a == 'Paste') then
             if (ed.clip == nil) then ctx.msg('Nothing copied yet.'); return; end
             ed.name[1]  = ed.clip.name;
             ed.lines[1] = ed.clip.lines;
             ed.use_color[1] = (ed.clip.color ~= nil);
+            ed.best[1] = (ed.clip.best == true);
             if (ed.clip.color) then ed.color[1], ed.color[2], ed.color[3] = ed.clip.color[1], ed.clip.color[2], ed.clip.color[3]; end
             mark_dirty();
             ctx.msg('Pasted.');
@@ -1626,18 +1630,21 @@ function editor.draw()
                 imgui.SetNextItemWidth(220);
                 if (T(imgui.ColorEdit3('##xm_color', ed.color), 'The colour of this macro\'s box.')) then mark_dirty(); end
             end
+            imgui.SameLine();
+            if (T(imgui.Checkbox('Always use my best tier##xm_best', ed.best), 'Spells in this macro cast the highest tier you can right now, whatever tier is written:\n"Cure" casts Cure IV if you can, else Cure III, and so on. Other macros only step down from the tier they name.')) then mark_dirty(); end
             before = ed.lines[1];
             if (T(keep_on_esc(imgui.InputTextMultiline('##lines', ed.lines, 16384, { 850, 220 }), ed.lines, before), 'The macro\'s lines, one command per line. There\'s no line limit. Changes save by themselves.')) then mark_dirty(); end
             imgui.TextDisabled('One command per line, as many lines as you like. "/wait 2" or "<wait 2>" pauses.');
 
-            if (T(pad_btn('Run Now', 'act', 1), 'Runs these lines now, without saving.')) then ctx.run_lines(ed.name[1], buffer_lines()); end
+            if (T(pad_btn('Run Now', 'act', 1), 'Runs these lines now, without saving.')) then ctx.run_lines(ed.name[1], buffer_lines(), ed.best[1]); end
             imgui.SameLine();
-            if (T(pad_btn('Copy', 'act', 2), 'Copies this macro (name, lines and colour).')) then ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil }; end
+            if (T(pad_btn('Copy', 'act', 2), 'Copies this macro (name, lines and colour).')) then ed.clip = { name = ed.name[1], lines = ed.lines[1], color = ed.use_color[1] and { ed.color[1], ed.color[2], ed.color[3] } or nil, best = ed.best[1] }; end
             imgui.SameLine();
             if (T(pad_btn('Paste', 'act', 3), 'Pastes the copied macro into this slot.') and ed.clip ~= nil) then
                 ed.name[1]  = ed.clip.name;
                 ed.lines[1] = ed.clip.lines;
                 ed.use_color[1] = (ed.clip.color ~= nil);
+                ed.best[1] = (ed.clip.best == true);
                 if (ed.clip.color) then ed.color[1], ed.color[2], ed.color[3] = ed.clip.color[1], ed.clip.color[2], ed.clip.color[3]; end
                 mark_dirty();
             end

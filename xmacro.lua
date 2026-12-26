@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '11.5';
+addon.version  = '11.6';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -378,7 +378,7 @@ local function warn_stored(raw, picked)
     end
 end
 
-local function build_queue(lines)
+local function build_queue(lines, best)
     local q = {};
     -- "/xm if have <item>" ... "/xm else" ... "/xm end": keep only the lines that apply.
     local okc, picked = pcall(usable.select, lines);
@@ -413,7 +413,7 @@ local function build_queue(lines)
                             table.insert(q, { use = name, target = target });
                         end
                     elseif (line ~= '') then
-                        table.insert(q, { cmd = line });
+                        table.insert(q, { cmd = line, best = best });
                     end
                     if (trailing ~= nil) then
                         table.insert(q, { wait = tonumber(trailing) });
@@ -449,21 +449,21 @@ local function run_macro(row, slot)
     local label = ('%s %d (%s)'):fmt(row, slot, m.name);
     if (row == 'extra') then
         if ((xm.xrow or 1) > 1) then label = ('extra %d-%d (%s)'):fmt(xm.xrow, slot, m.name); end
-        xm.side[('%d:%d'):fmt(xm.xrow or 1, slot)] = { queue = build_queue(m.lines), next_time = 0, running = label };
+        xm.side[('%d:%d'):fmt(xm.xrow or 1, slot)] = { queue = build_queue(m.lines, m.best), next_time = 0, running = label };
         return;
     end
     -- Like the game, pressing a new macro replaces one that is still waiting.
     stop_macro(true);
-    xm.queue     = build_queue(m.lines);
+    xm.queue     = build_queue(m.lines, m.best);
     xm.running   = label;
     xm.next_time = 0;
     xm.kept, xm.skipped = nil, false;
 end
 
 -- Runs lines straight from the editor's Test button.
-local function run_lines(name, lines)
+local function run_lines(name, lines, best)
     stop_macro(true);
-    xm.queue     = build_queue(lines);
+    xm.queue     = build_queue(lines, best);
     xm.running   = ('test (%s)'):fmt(name or '');
     xm.next_time = 0;
     xm.kept, xm.skipped = nil, false;
@@ -724,7 +724,11 @@ local function process_runner(r)
         local step = table.remove(r.queue, 1);
         -- A spell you can't cast right now drops to the next tier down
         -- (Cure IV -> Cure III...), unless /xm tiers off.
-        if (step.cmd ~= nil) then
+        if (step.cmd ~= nil and step.best) then
+            -- "Always use my best tier": the highest tier you can cast now.
+            local okb, lb = pcall(usable.best_line, step.cmd);
+            if (okb and type(lb) == 'string') then step.cmd = lb; end
+        elseif (step.cmd ~= nil) then
             local later = {};
             for _, st in ipairs(r.queue) do if (st.cmd ~= nil) then later[#later + 1] = st.cmd; end end
             local ok, l2 = pcall(usable.tier_line, step.cmd, later);

@@ -205,6 +205,8 @@ So a BLM macro with `/ma "Stone IV"`, `/ma "Stone III"`, `/ma "Stone II"`, `/ma 
 
 **Spell tiers.** When a macro's spell can't be cast right now (you haven't learned it, your job or level is too low, not enough MP, or it's on recast), xmacro casts the next tier down that you can: `/ma "Cure IV" <t>` sends Cure III, then Cure II, then Cure. It works for every tiered spell (Cure, Curaga, Stone, Fire, Protect, Shell, Regen, Utsusemi: Ni > Ichi...), in every macro, with nothing to change in them. The tier written in the macro is the highest it uses, so a `Cure II` macro never casts Cure IV. A macro that already lists the tiers itself (like the Stone example above) is left to do that, so nothing is cast twice. The macro stays lit while a lower tier can be cast. Turn it off with `/xm tiers off` or **Use the next spell tier down** on the Settings tab.
 
+**Always use my best tier.** Tick this next to **Box colour** in the editor for a macro (a main heal, say) that should always cast the highest tier you can right now, whatever tier it names: `/ma "Cure" <t>` casts Cure IV if you can, else Cure III, and so on down. Other macros keep stepping down only. Copy and paste carry it.
+
 ## Gear you can't use, and items in your satchel
 
 - `/xm if ready "X"` is only true for gear you can actually put on (your job and level), so a tiered macro like Warp moves on to the next option instead of trying gear it can't equip.
