@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '11.4';
+addon.version  = '11.5';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -2997,7 +2997,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
         local a3 = args[3] and args[3]:lower() or nil;
         if (xm.data == nil) then err('No macro file loaded.'); return; end
         if (a3 == 'on' or a3 == 'off') then
-            xm.data.auto_wait = (a3 == 'on') and nil or false;
+            if (a3 == 'on') then xm.data.auto_wait = nil; else xm.data.auto_wait = false; end
             save_macros();
         elseif (a3 ~= nil and AUTO_WAIT_DEFAULTS[a3] ~= nil) then
             local n = tonumber(args[4]);
@@ -3055,7 +3055,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
         if (xm.data == nil) then return; end
         local v = (args[3] or ''):lower();
         if (v == 'on' or v == 'off') then
-            xm.data.skip_unavailable = (v == 'on') and nil or false;
+            if (v == 'on') then xm.data.skip_unavailable = nil; else xm.data.skip_unavailable = false; end
             save_macros();
         end
         msg(('Leaving out lines that can\'t be used right now: %s.'):fmt((xm.data.skip_unavailable == false) and 'OFF' or 'on'));
@@ -3067,7 +3067,7 @@ ashita.events.register('command', 'xmacro_command', function (e)
         if (xm.data == nil) then return; end
         local v = (args[3] or ''):lower();
         if (v == 'on' or v == 'off') then
-            xm.data.tier_down = (v == 'on') and nil or false;
+            if (v == 'on') then xm.data.tier_down = nil; else xm.data.tier_down = false; end
             save_macros();
         end
         msg(('Next spell tier down when a spell can\'t be cast (Cure IV > III > II > Cure): %s.'):fmt((xm.data.tier_down == false) and 'OFF' or 'on'));

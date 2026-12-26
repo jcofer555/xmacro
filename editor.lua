@@ -760,7 +760,7 @@ function editor.draw()
                 local d_ = D();
                 local tb = { d_ ~= nil and d_.tier_down ~= false };
                 if (d_ ~= nil and imgui.Checkbox('Use the next spell tier down##xm_tiers', tb)) then
-                    d_.tier_down = (not tb[1]) and false or nil;
+                    if (tb[1]) then d_.tier_down = nil; else d_.tier_down = false; end
                     SAVE();
                 end
                 tip('When a macro\'s spell can\'t be cast right now (not learned, level, MP or recast), cast the\nnext tier down you can: Cure IV, then Cure III, Cure II, Cure (Utsusemi: Ni, then Ichi).\nThe tier written in the macro is the highest it uses. Same as /xm tiers on|off.');
