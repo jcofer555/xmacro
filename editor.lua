@@ -236,10 +236,24 @@ local function reload_slot()
     sync();
 end
 
+-- Which bars "Delete all macros in set" clears: 'both', 'ctrl' or 'alt'.
+local function del_which_name()
+    local w = ed.del_which or 'both';
+    return (w == 'ctrl') and 'Ctrl' or (w == 'alt') and 'Alt' or 'Ctrl and Alt';
+end
+
 local function clear_set()
     ed.dirty = nil;
     local book = D().books[ed.book];
-    if (book ~= nil) then book[ed.set] = nil; end
+    local w = ed.del_which or 'both';
+    if (book ~= nil and book[ed.set] ~= nil) then
+        if (w == 'both') then
+            book[ed.set] = nil;
+        else
+            book[ed.set][w] = nil;
+            if (next(book[ed.set]) == nil) then book[ed.set] = nil; end
+        end
+    end
     SAVE();
     reload_slot();
 end
@@ -474,7 +488,7 @@ local function pad_press()
             else
                 clear_set();
                 ed.confirm_all = false;
-                ctx.msg(('Deleted all macros in set %d.'):format(ed.set));
+                ctx.msg(('Deleted all %s macros in set %d.'):format(del_which_name(), ed.set));
             end
         else
             ed.confirm_all = false;      -- Cancel
@@ -1433,10 +1447,16 @@ function editor.draw()
                 -- no sets to delete on the extra row
             elseif (not ed.confirm_all) then
                 imgui.SameLine();
-                if (T(pad_btn(('Delete all macros in set %d'):format(ed.set), 'del', 2), 'Clears every Ctrl and Alt macro in this set (asks first).')) then ed.confirm_all = true; end
+                if (T(pad_btn(('Delete all %s macros in set %d'):format(del_which_name(), ed.set), 'del', 2), 'Clears every macro in this set on the bars picked next to it (asks first).')) then ed.confirm_all = true; end
+                -- Which bars: both, Ctrl only or Alt only.
+                for _, w in ipairs({ 'both', 'ctrl', 'alt' }) do
+                    imgui.SameLine();
+                    local lbl = (w == 'both') and 'Ctrl and Alt' or (w == 'ctrl') and 'Ctrl only' or 'Alt only';
+                    if (T(imgui.RadioButton(lbl .. '##xm_del_w_' .. w, (ed.del_which or 'both') == w), 'Which bar\'s macros "Delete all" clears.')) then ed.del_which = w; end
+                end
             else
                 imgui.SameLine();
-                if (T(pad_btn(('Really delete all of set %d (both Ctrl and Alt)?'):format(ed.set), 'del', 2), 'Clears this whole set. This can\'t be undone.')) then
+                if (T(pad_btn(('Really delete all %s macros in set %d?'):format(del_which_name(), ed.set), 'del', 2), 'Clears them. This can\'t be undone.')) then
                     clear_set();
                     ed.confirm_all = false;
                 end
