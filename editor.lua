@@ -1430,12 +1430,16 @@ function editor.draw()
                 if (T(pad_btn('Cancel##xm_cancel_all', 'del', 3), 'Keep the set.')) then ed.confirm_all = false; end
             end
 
-            -- Copy whole sets (Ctrl and Alt), one or several at a time, then
-            -- paste them at any set of any book (also another character's).
+            -- Copy whole sets (Ctrl, Alt or both), one or several at a time,
+            -- then paste them at any set of any book (also another character's).
+            -- The same sets can also be moved within this book.
             if (not extra) then
                 local top_set = nsets();
-                ed.sc_from = ed.sc_from or { ed.set };
-                ed.sc_to   = ed.sc_to or { ed.set };
+                ed.sc_from  = ed.sc_from or { ed.set };
+                ed.sc_to    = ed.sc_to or { ed.set };
+                ed.sc_which = ed.sc_which or 'both';
+                local ROWS = { both = { 'ctrl', 'alt' }, ctrl = { 'ctrl' }, alt = { 'alt' } };
+                local RNAME = { both = 'Ctrl and Alt', ctrl = 'Ctrl only', alt = 'Alt only' };
                 imgui.Text('Copy sets:');
                 imgui.SameLine();
                 imgui.SetNextItemWidth(90);
@@ -1447,18 +1451,31 @@ function editor.draw()
                 ed.sc_to[1]   = math.max(ed.sc_from[1], math.min(top_set, math.floor(ed.sc_to[1])));
                 local a_, b_ = ed.sc_from[1], ed.sc_to[1];
                 imgui.SameLine();
-                local what = (a_ == b_) and ('set %d'):format(a_) or ('sets %d-%d'):format(a_, b_);
-                if (T(imgui.Button(('Copy %s##xm_sc_copy'):format(what)), 'Copies these sets, Ctrl and Alt, so you can paste them at another set or in another book.')) then
+                if (T(imgui.SmallButton(('This set (%d)##xm_sc_this'):format(ed.set)), 'Use just the set you\'re on.')) then
+                    ed.sc_from[1], ed.sc_to[1] = ed.set, ed.set;
+                end
+                -- Which bars: both, Ctrl only or Alt only (copy and move).
+                for _, w in ipairs({ 'both', 'ctrl', 'alt' }) do
+                    imgui.SameLine();
+                    if (T(imgui.RadioButton(RNAME[w] .. '##xm_sc_w_' .. w, ed.sc_which == w), 'Which bar\'s macros to copy or move.')) then ed.sc_which = w; end
+                end
+                local which = ed.sc_which;
+                local rows = ROWS[which];
+                local what = ((a_ == b_) and ('set %d'):format(a_) or ('sets %d-%d'):format(a_, b_))
+                             .. ((which == 'both') and '' or ((which == 'ctrl') and ' (Ctrl)' or ' (Alt)'));
+                if (T(imgui.Button(('Copy %s##xm_sc_copy'):format(what)), 'Copies these sets (the bars picked) so you can paste them at another set or in another book.')) then
                     flush();
                     local sets = {};
-                    for n = a_, b_ do sets[#sets + 1] = copy(book and book[n] or nil) or false; end
-                    ed.set_clip = { book = ed.book, from = a_, to = b_, sets = sets };
+                    for n = a_, b_ do
+                        local src = book and book[n] or nil;
+                        local one = {};
+                        for _, r in ipairs(rows) do one[r] = src and copy(src[r]) or nil; end
+                        sets[#sets + 1] = one;
+                    end
+                    ed.set_clip = { book = ed.book, from = a_, to = b_, sets = sets, which = which };
+                    ed.sc_into = (which == 'both') and nil or which;
                     ed.sc_confirm = false;
                     ctx.msg(('Copied %s of %s. Pick where they go and press Paste.'):format(what, tostring(ed.book)));
-                end
-                imgui.SameLine();
-                if (T(imgui.SmallButton(('This set (%d)##xm_sc_this'):format(ed.set)), 'Copy just the set you\'re on.')) then
-                    ed.sc_from[1], ed.sc_to[1] = ed.set, ed.set;
                 end
                 -- Move them within this book: the sets in between shift over,
                 -- nothing is lost (like dragging them to a new place).
@@ -1466,7 +1483,7 @@ function editor.draw()
                 local max_start = math.max(1, top_set - count_ + 1);
                 ed.mv_at = ed.mv_at or { 1 };
                 imgui.SameLine();
-                imgui.Text('   Move them to set');
+                imgui.Text('   or move them to set');
                 imgui.SameLine();
                 imgui.SetNextItemWidth(90);
                 T(imgui.InputInt('##xm_mv_at', ed.mv_at), ('Where the first of them goes (1-%d). The sets in between shift over to make room.'):format(max_start));
@@ -1475,20 +1492,31 @@ function editor.draw()
                 imgui.SameLine();
                 if (T(imgui.Button('Move##xm_mv_go'), ('Moves %s so it starts at set %d in %s. The other sets shift; no macros are lost.'):format(what, to_, tostring(ed.book))) and to_ ~= a_ and book ~= nil) then
                     flush();
-                    local here_t = book[ed.set];
-                    local list = {};
-                    for n = 1, top_set do list[n] = book[n] or false; end
-                    local block = {};
-                    for n = a_, b_ do block[#block + 1] = list[n]; end
-                    for _ = a_, b_ do table.remove(list, a_); end
-                    for k, t in ipairs(block) do table.insert(list, to_ + k - 1, t); end
-                    for n = 1, top_set do book[n] = list[n] or nil; end
+                    for _, r in ipairs(rows) do
+                        local list = {};
+                        for n = 1, top_set do list[n] = (book[n] and book[n][r]) or false; end
+                        local block = {};
+                        for n = a_, b_ do block[#block + 1] = list[n]; end
+                        for _ = a_, b_ do table.remove(list, a_); end
+                        for k, t in ipairs(block) do table.insert(list, to_ + k - 1, t); end
+                        for n = 1, top_set do
+                            if (list[n]) then
+                                book[n] = book[n] or {};
+                                book[n][r] = list[n];
+                            elseif (book[n] ~= nil) then
+                                book[n][r] = nil;
+                            end
+                            if (book[n] ~= nil and next(book[n]) == nil) then book[n] = nil; end
+                        end
+                    end
                     SAVE();
                     -- Stay on the set you were on, wherever it went.
                     if (ed.set >= a_ and ed.set <= b_) then
                         ed.set = to_ + (ed.set - a_);
-                    elseif (here_t ~= nil) then
-                        for n = 1, top_set do if (book[n] == here_t) then ed.set = n; break; end end
+                    elseif (ed.set <= top_set) then
+                        local i = ed.set - ((ed.set > b_) and count_ or 0);
+                        if (i >= to_) then i = i + count_; end
+                        ed.set = i;
                     end
                     ed.sc_from[1], ed.sc_to[1] = to_, to_ + count_ - 1;
                     reload_slot();
@@ -1497,28 +1525,49 @@ function editor.draw()
                 local clip = ed.set_clip;
                 if (clip ~= nil) then
                     local count = #clip.sets;
+                    local cwhich = clip.which or 'both';
                     ed.sc_at = ed.sc_at or { ed.set };
-                    local cname = (clip.from == clip.to) and ('set %d of %s'):format(clip.from, tostring(clip.book))
-                                                         or ('sets %d-%d of %s'):format(clip.from, clip.to, tostring(clip.book));
+                    local cname = ((clip.from == clip.to) and ('set %d of %s'):format(clip.from, tostring(clip.book))
+                                                          or ('sets %d-%d of %s'):format(clip.from, clip.to, tostring(clip.book)))
+                                  .. ((cwhich == 'both') and '' or ((cwhich == 'ctrl') and ' (Ctrl)' or ' (Alt)'));
                     imgui.Text(('Paste %s at set'):format(cname));
                     imgui.SameLine();
                     imgui.SetNextItemWidth(90);
                     if (T(imgui.InputInt(('in %s##xm_sc_at'):format(tostring(ed.book)), ed.sc_at), 'The first set they go to. Several sets go to this one and the ones after it.')) then ed.sc_confirm = false; end
                     ed.sc_at[1] = math.max(1, math.min(999, math.floor(ed.sc_at[1])));
+                    -- One bar copied: it can go into Ctrl or Alt.
+                    local map = {};
+                    if (cwhich == 'both') then
+                        map = { ctrl = 'ctrl', alt = 'alt' };
+                    else
+                        ed.sc_into = ed.sc_into or cwhich;
+                        imgui.SameLine();
+                        if (T(imgui.RadioButton('into Ctrl##xm_sc_ic', ed.sc_into == 'ctrl'), 'Paste into the Ctrl bar.')) then ed.sc_into = 'ctrl'; ed.sc_confirm = false; end
+                        imgui.SameLine();
+                        if (T(imgui.RadioButton('into Alt##xm_sc_ia', ed.sc_into == 'alt'), 'Paste into the Alt bar.')) then ed.sc_into = 'alt'; ed.sc_confirm = false; end
+                        map[cwhich] = ed.sc_into;
+                    end
                     local at_ = ed.sc_at[1];
                     local last = at_ + count - 1;
                     local used = false;
                     for n = at_, last do
-                        if (book and book[n] ~= nil and next(book[n]) ~= nil) then used = true; end
+                        for _, d in pairs(map) do
+                            local t = book and book[n] and book[n][d];
+                            if (type(t) == 'table' and next(t) ~= nil) then used = true; end
+                        end
                     end
-                    local tgt = (count == 1) and ('set %d'):format(at_) or ('sets %d-%d'):format(at_, last);
+                    local tbar = (cwhich == 'both') and '' or ((map[cwhich] == 'ctrl') and ' Ctrl' or ' Alt');
+                    local tgt = ((count == 1) and ('set %d'):format(at_) or ('sets %d-%d'):format(at_, last)) .. tbar;
                     local function do_paste()
                         flush();
                         local data = D();
                         data.books[ed.book] = data.books[ed.book] or {};
                         local bk = data.books[ed.book];
-                        for k, t in ipairs(clip.sets) do
-                            bk[at_ + k - 1] = t and copy(t) or nil;
+                        for k, one in ipairs(clip.sets) do
+                            local n = at_ + k - 1;
+                            bk[n] = bk[n] or {};
+                            for src, dst in pairs(map) do bk[n][dst] = one[src] and copy(one[src]) or nil; end
+                            if (next(bk[n]) == nil) then bk[n] = nil; end
                         end
                         -- Make room when they go past the book's last set.
                         if (last > nsets()) then
@@ -1534,13 +1583,13 @@ function editor.draw()
                     end
                     imgui.SameLine();
                     if (not used) then
-                        if (T(imgui.Button(('Paste into %s##xm_sc_go'):format(tgt)), 'Puts the copied sets here. These sets are empty.')) then do_paste(); end
+                        if (T(imgui.Button(('Paste into %s##xm_sc_go'):format(tgt)), 'Puts the copied sets here. These are empty.')) then do_paste(); end
                     elseif (not ed.sc_confirm) then
-                        if (T(imgui.Button(('Paste over %s##xm_sc_go'):format(tgt)), 'Replaces the macros in these sets (asks first).')) then ed.sc_confirm = true; end
+                        if (T(imgui.Button(('Paste over %s##xm_sc_go'):format(tgt)), 'Replaces the macros there (asks first).')) then ed.sc_confirm = true; end
                     else
-                        if (T(imgui.Button(('Really replace %s (Ctrl and Alt)?##xm_sc_yes'):format(tgt)), 'Replaces these sets. This can\'t be undone.')) then do_paste(); end
+                        if (T(imgui.Button(('Really replace %s?##xm_sc_yes'):format(tgt)), 'Replaces those macros. This can\'t be undone.')) then do_paste(); end
                         imgui.SameLine();
-                        if (T(imgui.Button('Cancel##xm_sc_no'), 'Keep these sets.')) then ed.sc_confirm = false; end
+                        if (T(imgui.Button('Cancel##xm_sc_no'), 'Keep them.')) then ed.sc_confirm = false; end
                     end
                     imgui.SameLine();
                     if (T(imgui.SmallButton('Clear copy##xm_sc_clear'), 'Forget the copied sets.')) then ed.set_clip, ed.sc_confirm = nil, false; end
