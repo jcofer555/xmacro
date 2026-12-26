@@ -380,6 +380,38 @@ local function spell_ok(sp)
     return mm():GetRecast():GetSpellTimer(sp.Index) == 0;
 end
 
+-- Zones where pets can't be called: towns, Mog houses, the airships and a
+-- few others (LandSandBoat's zone data: no "pet" flag). Avatars and spirits
+-- can't be summoned there, and Call Beast / Call Wyvern can't be used.
+local NO_PET_ZONES = {};
+for _, z in ipairs({ 0, 26, 50, 53, 70, 131, 199, 214, 219, 223, 224, 225, 226, 230, 231, 232, 233, 234, 235, 236,
+                     237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 256, 257, 277,
+                     280, 281, 282, 283, 284, 285, 292 }) do
+    NO_PET_ZONES[z] = true;
+end
+local SUMMONS = {
+    ['carbuncle'] = true, ['ifrit'] = true, ['shiva'] = true, ['garuda'] = true, ['titan'] = true, ['ramuh'] = true,
+    ['leviathan'] = true, ['fenrir'] = true, ['diabolos'] = true, ['cait sith'] = true, ['siren'] = true,
+    ['fire spirit'] = true, ['ice spirit'] = true, ['air spirit'] = true, ['earth spirit'] = true,
+    ['thunder spirit'] = true, ['water spirit'] = true, ['light spirit'] = true, ['dark spirit'] = true,
+};
+local PET_ABILITIES = { ['call beast'] = true, ['bestial loyalty'] = true, ['call wyvern'] = true };
+
+-- Are you in a zone where pets can't be called (town, airship...)?
+function usable.no_pet_zone()
+    local ok, z = pcall(function () return mm():GetParty():GetMemberZone(0); end);
+    return ok and NO_PET_ZONES[tonumber(z) or -1] == true;
+end
+usable.NO_PET_ZONES = NO_PET_ZONES;
+
+-- A summon (avatar, spirit) or pet-calling ability that can't work in this zone.
+function usable.blocked_here(name)
+    if (type(name) ~= 'string') then return false; end
+    local low = name:lower();
+    if (not SUMMONS[low] and not PET_ABILITIES[low]) then return false; end
+    return usable.no_pet_zone();
+end
+
 -- Ninjutsu needs its tool in your inventory.
 local NIN_TOOLS = {
     ['tonko: ichi'] = 'Shinobi-Tabi', ['tonko: ni'] = 'Shinobi-Tabi',
@@ -392,6 +424,7 @@ function usable.can_cast(name)
     local ok, r = pcall(function ()
         local sp = res():GetSpellByName(name, 0);
         if (sp == nil) then return false; end
+        if (usable.blocked_here(name)) then return false; end   -- no summoning in town or on the airship
         local tool = NIN_TOOLS[name:lower()];
         if (tool ~= nil and not usable.has_item(tool)) then return false; end
         return spell_ok(sp);
@@ -529,6 +562,7 @@ function usable.line(line)
             local ab = res():GetAbilityByName(name, 0);
             if (ab == nil) then return nil; end
             if (not mm():GetPlayer():HasAbility(ab.Id)) then return false; end
+            if (usable.blocked_here(name)) then return false; end   -- Call Beast in town...
             return ability_ready(ab);
         elseif (cmd == '/pet') then
             local ab = res():GetAbilityByName(name, 0);
