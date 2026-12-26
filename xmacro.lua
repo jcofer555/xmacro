@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '11.7';
+addon.version  = '11.8';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -532,6 +532,8 @@ end
 -- /macro set and /macro book) is done here, quietly, instead of being sent.
 -- The game's /macro would only move its own hidden palette, not xmacro's.
 -- /macro book N picks the Nth book in your book list.
+local pick_command;   -- set below, once the bar's state exists
+
 local function switch_line(cmd)
     local w = {};
     for p in cmd:gmatch('%S+') do w[#w + 1] = p; end
@@ -540,6 +542,7 @@ local function switch_line(cmd)
     if (head ~= '/macro' and head ~= '/xm' and head ~= '/xmacro') then return false; end
     if (sub == 'book') then book_command({ unpack(w, 3) }, true); return true; end
     if (sub == 'set') then set_command({ unpack(w, 3) }, true); return true; end
+    if (sub == 'pick' and head ~= '/macro') then pick_command(table.concat(w, ' ', 3), true); return true; end
     return false;
 end
 
@@ -921,6 +924,42 @@ end
 
 local function close_palette()
     palette.open = false;
+end
+
+-- /xm pick "Crimson Howl" | /xm pick alt 3 [open]: puts the bar's cursor on
+-- that macro of the current set, so the next time you open the bar it's
+-- there (with "open", the bar opens on it now). A name is looked up on the
+-- Ctrl bar, then the Alt bar. Put it after a /xm set line to land on a
+-- macro of the new set.
+pick_command = function (text, quiet)
+    text = tostring(text or ''):gsub('^%s+', ''):gsub('%s+$', '');
+    local want_open = false;
+    local t2 = text:match('^(.-)%s+[oO][pP][eE][nN]$');
+    if (t2 ~= nil) then text, want_open = t2, true; end
+    local row, slot;
+    local r0, n0 = text:match('^(%a+)%s+(%d+)$');
+    if (r0 ~= nil and (r0:lower() == 'ctrl' or r0:lower() == 'alt')) then
+        row, slot = r0:lower(), tonumber(n0);
+        if (slot < 1 or slot > 10) then err('Pick a macro from 1 to 10.'); return false; end
+    else
+        local name = (text:match('^"(.*)"$') or text):lower();
+        if (name == '') then err('Usage: /xm pick "Macro name" or /xm pick ctrl|alt 1-10 [open]'); return false; end
+        for _, r in ipairs({ 'ctrl', 'alt' }) do
+            for i = 1, 10 do
+                local m = get_macro(r, i);
+                if (row == nil and m ~= nil and (tostring(m.name):lower() == name or at.to_tags(m.name):lower() == name)) then row, slot = r, i; end
+            end
+        end
+        if (row == nil) then
+            if (not quiet) then err(('No macro called %s in set %d of %s.'):fmt(text, xm.set, tostring(xm.book))); end
+            return false;
+        end
+    end
+    remember(row, slot);
+    if (want_open) then open_palette(row); end
+    if (palette.open and palette.row == row) then palette.sel = slot; end
+    if (not quiet) then msg(('Cursor on %s%s, set %d.'):fmt((row == 'ctrl') and 'Ctrl' or 'Alt', KEYS[slot], xm.set)); end
+    return true;
 end
 
 -- Same bar again closes it, the other bar switches to it.
@@ -2922,6 +2961,12 @@ ashita.events.register('command', 'xmacro_command', function (e)
     -- /xm set WHM 3      the WHM book, set 3
     if (sub == 'set' and #args >= 3) then
         set_command({ unpack(args, 3) }, false);
+        return;
+    end
+
+    -- /xm pick "Macro name" | /xm pick ctrl|alt 1-10 [open]
+    if (sub == 'pick' and #args >= 3) then
+        pick_command(table.concat({ unpack(args, 3) }, ' '), false);
         return;
     end
 

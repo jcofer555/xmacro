@@ -332,6 +332,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm waitbuff "Sneak" [seconds]` | In a macro: wait until that effect is on you before going on (see above) |
 | `/xm set 3` | Switch to set 3 of the current book |
 | `/xm set WHM` or `/xm set WHM 3` | Switch to the WHM book (set 1, or the set given). Book names ignore upper/lower case |
+| `/xm pick "Crimson Howl"` or `/xm pick alt 3 [open]` | Put the bar's cursor on that macro of the current set (looked up by name on Ctrl, then Alt), so the bar opens on it; `open` opens the bar now |
 
 | `/xm next` / `/xm prev` | Next / previous set |
 | `/xm theme` / `/xm theme Ocean` | List the themes, or switch theme |
@@ -352,7 +353,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm palette` | Hide or show the game's own Ctrl/Alt macro popup |
 | `/xm off` / `/xm on` | Give Ctrl/Alt + 1-0 back to the game / take them again |
 
-**Changing book or set from inside a macro.** Put `/xm set 3` or `/xm set SMN 2` on a macro line (for example after summoning, to jump to that avatar's set). xmacro does it quietly, with no chat message. The game's own `/macro set N` and `/macro book N` lines also work inside xmacro macros; `/macro book N` picks the Nth book in your list, so prefer `/xm set <name>`, which keeps working if you reorder your books.
+**Changing book or set from inside a macro.** Put `/xm set 3` or `/xm set SMN 2` on a macro line (for example after summoning, to jump to that avatar's set). xmacro does it quietly, with no chat message. The game's own `/macro set N` and `/macro book N` lines also work inside xmacro macros; `/macro book N` picks the Nth book in your list, so prefer `/xm set <name>`, which keeps working if you reorder your books. Add `/xm pick "Macro name"` on the next line to land the cursor on a macro of the new set, for example `/xm set SMN 4` then `/xm pick "Crimson Howl"` after summoning Ifrit: the next time you open the bar it's on Crimson Howl, ready for Enter or A.
 
 To switch sets with keys like the game, bind them yourself, for example `/bind ^up /xm prev` and `/bind ^down /xm next`.
 
