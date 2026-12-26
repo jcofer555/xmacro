@@ -755,13 +755,23 @@ function editor.draw()
                 th.save();
             end
             tip('Greys out a macro when none of its /item, /ja, /pet, /ma or /ws lines can be used right now\n(no item, recast not ready, not enough MP or TP). One usable line keeps it active.');
+            -- Spell tiers: Cure IV drops to Cure III, II, Cure when it can't be cast.
+            do
+                local d_ = D();
+                local tb = { d_ ~= nil and d_.tier_down ~= false };
+                if (d_ ~= nil and imgui.Checkbox('Use the next spell tier down##xm_tiers', tb)) then
+                    d_.tier_down = (not tb[1]) and false or nil;
+                    SAVE();
+                end
+                tip('When a macro\'s spell can\'t be cast right now (not learned, level, MP or recast), cast the\nnext tier down you can: Cure IV, then Cure III, Cure II, Cure (Utsusemi: Ni, then Ichi).\nThe tier written in the macro is the highest it uses. Same as /xm tiers on|off.');
+            end
             -- Skillchain notice: a small line naming a skillchain on your target.
             ed.sc_notice[1] = (th.sc_notice == true);
             if (imgui.Checkbox('Skillchain notice##xm_scn', ed.sc_notice)) then
                 th.sc_notice = ed.sc_notice[1];
                 th.save();
             end
-            tip('A small line with no box that names a skillchain that just happened on your target,\nwith the elements that can burst it and the weapon skill timer. It fades out when the\nwindows close and hides while the bar is open. You can drag it while the editor is open and it shows.');
+            tip('A small line with no box that names a skillchain that just happened on your target,\nwith the elements that can burst it and the weapon skill timer. It fades out when the\nwindows close and stays on top of every window. You can drag it while the editor is open and it shows.');
             if (th.sc_notice) then
                 imgui.SameLine();
                 imgui.Text('  Size:');

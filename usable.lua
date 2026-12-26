@@ -401,6 +401,73 @@ end
 
 local SPELL_CMDS = { ['/ma'] = true, ['/magic'] = true, ['/nin'] = true, ['/ninjutsu'] = true, ['/song'] = true, ['/sing'] = true };
 
+-- Spell tiers: "Cure IV" -> Cure III, Cure II, Cure; "Utsusemi: Ni" ->
+-- Utsusemi: Ichi. The names below the one given, highest first (only ones
+-- the game knows). Nothing for a spell without tiers.
+local ROMAN = { 'II', 'III', 'IV', 'V', 'VI' };
+local NIN = { 'Ichi', 'Ni', 'San' };
+function usable.lower_tiers(name)
+    local out = {};
+    if (type(name) ~= 'string') then return out; end
+    local base, num = name:match('^(.-)%s+([IVX]+)$');
+    local list, at;
+    if (base ~= nil) then
+        for i, r in ipairs(ROMAN) do if (r == num) then at = i; end end
+        if (at == nil) then return out; end
+        for i = at - 1, 1, -1 do out[#out + 1] = base .. ' ' .. ROMAN[i]; end
+        out[#out + 1] = base;
+    else
+        local b2, t = name:match('^(.-:)%s*(%a+)$');
+        if (b2 == nil) then return out; end
+        for i, n in ipairs(NIN) do if (n:lower() == t:lower()) then at = i; end end
+        if (at == nil) then return out; end
+        for i = at - 1, 1, -1 do out[#out + 1] = b2 .. ' ' .. NIN[i]; end
+    end
+    list = {};
+    for _, n in ipairs(out) do
+        local ok, sp = pcall(function () return res():GetSpellByName(n, 0); end);
+        if (ok and sp ~= nil) then list[#list + 1] = n; end
+    end
+    return list;
+end
+
+-- A spell line whose spell you can't cast right now (not learned, level,
+-- MP, recast) becomes the next tier down you can cast: "/ma "Cure IV" <t>"
+-- sends Cure III, then Cure II, then Cure. Other lines come back as they are.
+-- Also returns the spell it picked (or nil when nothing changed).
+-- rest_lines: the macro's other lines. When they already name a lower tier
+-- (a macro that lists Stone IV, Stone III, Stone II...), that line is left
+-- to do it, so the same spell isn't sent twice.
+usable.tier_down = true;
+function usable.tier_line(line, rest_lines)
+    if (not usable.tier_down or type(line) ~= 'string') then return line, nil; end
+    local cmd, rest = line:match('^(/%S+)%s+(.+)$');
+    if (cmd == nil or not SPELL_CMDS[cmd:lower()]) then return line, nil; end
+    local name = action_name(rest);
+    if (name == nil or usable.can_cast(name)) then return line, nil; end
+    local lowers = usable.lower_tiers(name);
+    if (type(rest_lines) == 'table' and #lowers > 0) then
+        local named = {};
+        for _, l in ipairs(rest_lines) do
+            local c2, r2 = (type(l) == 'string' and l or ''):match('^%s*(/%S+)%s+(.+)$');
+            if (c2 ~= nil and SPELL_CMDS[c2:lower()]) then
+                local n2 = action_name(r2);
+                if (n2 ~= nil) then named[n2:lower()] = true; end
+            end
+        end
+        for _, lower in ipairs(lowers) do
+            if (named[lower:lower()]) then return line, nil; end
+        end
+    end
+    for _, lower in ipairs(lowers) do
+        if (usable.can_cast(lower)) then
+            local tail = rest:match('^"[^"]+"(.*)$') or rest:sub(#name + 1);
+            return ('%s "%s"%s'):format(cmd, lower, tail), lower;
+        end
+    end
+    return line, nil;
+end
+
 -- true / false for a checked action line, nil for a line that isn't checked.
 function usable.line(line)
     local cmd, rest = line:match('^(/%S+)%s+(.+)$');
@@ -431,7 +498,10 @@ function usable.line(line)
         elseif (SPELL_CMDS[cmd]) then
             local sp = res():GetSpellByName(name, 0);
             if (sp == nil) then return nil; end
-            return usable.can_cast(name);
+            if (usable.can_cast(name)) then return true; end
+            -- A lower tier that would be sent instead counts too.
+            local _, lower = usable.tier_line(line);
+            return lower ~= nil;
         elseif (cmd == '/ws' or cmd == '/weaponskill') then
             return mm():GetParty():GetMemberTP(0) >= 1000;
         end

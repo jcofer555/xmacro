@@ -203,6 +203,8 @@ Just before each line of a macro is sent, xmacro checks it and leaves it out if 
 
 So a BLM macro with `/ma "Stone IV"`, `/ma "Stone III"`, `/ma "Stone II"`, `/ma "Stone"` only sends the ones you can cast. The automatic wait after a line that was left out is skipped too. Lines it can't check (chat, `/wait`, `/attack`...) are sent as usual. Turn this off with `/xm skip off`.
 
+**Spell tiers.** When a macro's spell can't be cast right now (you haven't learned it, your job or level is too low, not enough MP, or it's on recast), xmacro casts the next tier down that you can: `/ma "Cure IV" <t>` sends Cure III, then Cure II, then Cure. It works for every tiered spell (Cure, Curaga, Stone, Fire, Protect, Shell, Regen, Utsusemi: Ni > Ichi...), in every macro, with nothing to change in them. The tier written in the macro is the highest it uses, so a `Cure II` macro never casts Cure IV. A macro that already lists the tiers itself (like the Stone example above) is left to do that, so nothing is cast twice. The macro stays lit while a lower tier can be cast. Turn it off with `/xm tiers off` or **Use the next spell tier down** on the Settings tab.
+
 ## Gear you can't use, and items in your satchel
 
 - `/xm if ready "X"` is only true for gear you can actually put on (your job and level), so a tiered macro like Warp moves on to the next option instead of trying gear it can't equip.
@@ -337,6 +339,7 @@ Books go into the character picked in the **Character** list, so you can copy bo
 | `/xm scnotice [on\|off\|test\|size 1-3]` | Show or hide the skillchain notice, show a sample for 10 seconds, or set its size |
 | `/xm charges ["Move"]` | Show Ready's timer, charges left, and what a move needs |
 | `/xm recast [on\|off]` / `/xm recast pos tl\|tr\|bl\|br\|c` / `/xm recast size 1-3` | Recast countdown circles on macros: on/off, which corner, how big |
+| `/xm tiers [on\|off]` | A spell that can't be cast right now drops to the next tier down (Cure IV > III > II > Cure; on by default) |
 | `/xm skip [on\|off]` | Leave out macro lines whose spell, ability or item can't be used right now (on by default) |
 | `/xm reply [on\|off]` | Ctrl+R starts at the last person who sent you a tell (on by default) |
 | `/xm autowait [on\|off]` / `/xm autowait item 2.5` | Show, turn on/off, or change the automatic waits (item, ja, pet, ws, equip) |

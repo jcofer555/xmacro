@@ -25,7 +25,7 @@
 
 addon.name    = 'xmacro';
 addon.author  = 'jcofer555';
-addon.version  = '11.3';
+addon.version  = '11.4';
 addon.desc    = 'Ctrl/Alt macro bars with unlimited lines per macro.';
 addon.link    = '';
 
@@ -722,6 +722,14 @@ local function process_runner(r)
 
     while (#r.queue > 0 and now >= r.next_time) do
         local step = table.remove(r.queue, 1);
+        -- A spell you can't cast right now drops to the next tier down
+        -- (Cure IV -> Cure III...), unless /xm tiers off.
+        if (step.cmd ~= nil) then
+            local later = {};
+            for _, st in ipairs(r.queue) do if (st.cmd ~= nil) then later[#later + 1] = st.cmd; end end
+            local ok, l2 = pcall(usable.tier_line, step.cmd, later);
+            if (ok and type(l2) == 'string') then step.cmd = l2; end
+        end
         local why = (step.cmd ~= nil) and skip_line(r, step.cmd) or nil;
         if (step.wait ~= nil and step.auto and r.skipped) then
             -- The automatic wait after a line that was left out isn't needed.
@@ -2514,7 +2522,7 @@ local SYNC_KEYS = { 'books', 'book_order', 'book_sets', 'jobs', 'extra', 'extra_
 -- layout, positions, recast...) are in settings_<Name>.txt per character, and
 -- in the shared settings.txt while this is on (see themes.lua).
 local SETTINGS_KEYS = { 'line_delay', 'chat_delay', 'auto_wait', 'auto_waits', 'sets', 'controller', 'overlay',
-                        'sc_markers', 'reply_last', 'skip_unavailable' };
+                        'sc_markers', 'reply_last', 'skip_unavailable', 'tier_down' };
 local syncing = false;
 
 -- A separate copy of the macro parts of data (via the file format, so
@@ -2761,6 +2769,7 @@ ashita.events.register('unload', 'xmacro_unload', function ()
 end);
 
 ashita.events.register('d3d_present', 'xmacro_present', function ()
+    usable.tier_down = not (xm.data ~= nil and xm.data.tier_down == false);
     pcall(focus_tick);
     poll_player();
     process_queue();
@@ -3050,6 +3059,18 @@ ashita.events.register('command', 'xmacro_command', function (e)
             save_macros();
         end
         msg(('Leaving out lines that can\'t be used right now: %s.'):fmt((xm.data.skip_unavailable == false) and 'OFF' or 'on'));
+        return;
+    end
+
+    -- /xm tiers on|off: a spell you can't cast drops to the next tier down.
+    if (sub == 'tiers') then
+        if (xm.data == nil) then return; end
+        local v = (args[3] or ''):lower();
+        if (v == 'on' or v == 'off') then
+            xm.data.tier_down = (v == 'on') and nil or false;
+            save_macros();
+        end
+        msg(('Next spell tier down when a spell can\'t be cast (Cure IV > III > II > Cure): %s.'):fmt((xm.data.tier_down == false) and 'OFF' or 'on'));
         return;
     end
 
