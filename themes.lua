@@ -78,7 +78,9 @@ themes.list = {
 
 themes.current = 'Classic';
 
--- Bar and editor layout: macros per row (1-10) and sets shown at once (1-4).
+-- Bar and editor layout: macros per row and sets shown at once (1 up to
+-- themes.LAYOUT_MAX each). Past 10 per row, sets sit next to each other.
+themes.LAYOUT_MAX = 100;
 themes.cols = 10;
 themes.sets_shown = 2;
 themes.on_top = false;
@@ -93,8 +95,8 @@ themes.sc_scale     = 2.0;    -- its text size (1.2 small, 1.6 medium, 2.0 large
 themes.sc_x, themes.sc_y = 12, 130;    -- its position (upper left, under the HP/MP/TP)
 themes.sync         = false;  -- keep every character's macros the same
 themes.sync_settings = false; -- keep every character's own settings the same
-themes.extra_rows   = 1;      -- how many extra rows (1-4)
-themes.extra_cols   = 10;     -- extra macros per line (1-10)
+themes.extra_rows   = 1;      -- how many extra rows (1-100)
+themes.extra_cols   = 10;     -- extra macros per line (1-100)
 themes.recast       = true;   -- recast countdown circle on macros that are waiting
 themes.recast_pos   = 'bl';   -- tl, tr, bl, br or c (corner of the box, or centre)
 themes.recast_size  = 2;      -- 1 small, 2 medium, 3 large
@@ -155,9 +157,9 @@ local function read_file(path, global)
             local v = line:match('^theme=(.+)$');
             if (v ~= nil and themes.find(v) ~= nil) then themes.current = themes.find(v); end
             local c = tonumber(line:match('^cols=(%d+)$') or '');
-            if (c ~= nil and c >= 1 and c <= 10) then themes.cols = c; end
+            if (c ~= nil and c >= 1) then themes.cols = math.min(c, themes.LAYOUT_MAX); end
             local n = tonumber(line:match('^sets=(%d+)$') or '');
-            if (n ~= nil and n >= 1 and n <= 4) then themes.sets_shown = n; end
+            if (n ~= nil and n >= 1) then themes.sets_shown = math.min(n, themes.LAYOUT_MAX); end
             local r, g, b = line:match('^selcolor=([%d%.]+),([%d%.]+),([%d%.]+)$');
             if (r ~= nil) then themes.sel_color = { tonumber(r), tonumber(g), tonumber(b) }; end
             if (line == 'ontop=1') then themes.on_top = true; end
@@ -186,9 +188,9 @@ local function read_file(path, global)
             local ew, eh = line:match('^editorsize=(%d+),(%d+)$');
             if (ew ~= nil) then themes.editor_w, themes.editor_h = tonumber(ew), tonumber(eh); end
             local xr = line:match('^extrarows=(%d+)$');
-            if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(4, tonumber(xr))); end
+            if (xr ~= nil) then themes.extra_rows = math.max(1, math.min(themes.LAYOUT_MAX, tonumber(xr))); end
             local xc = line:match('^extracols=(%d+)$');
-            if (xc ~= nil) then themes.extra_cols = math.max(1, math.min(10, tonumber(xc))); end
+            if (xc ~= nil) then themes.extra_cols = math.max(1, math.min(themes.LAYOUT_MAX, tonumber(xc))); end
         end
     end
     f:close();
@@ -307,18 +309,85 @@ function themes.set(name)
     return n;
 end
 
--- Extra rows: how many rows (1-4) and macros per line (1-10). Saved.
+local function clamp_layout(n)
+    return math.max(1, math.min(themes.LAYOUT_MAX, math.floor(n)));
+end
+
+-- Extra rows: how many rows and macros per line. Saved.
 function themes.set_extra_layout(rows, cols)
-    if (rows ~= nil) then themes.extra_rows = math.max(1, math.min(4, math.floor(rows))); end
-    if (cols ~= nil) then themes.extra_cols = math.max(1, math.min(10, math.floor(cols))); end
+    if (rows ~= nil) then themes.extra_rows = clamp_layout(rows); end
+    if (cols ~= nil) then themes.extra_cols = clamp_layout(cols); end
     themes.save();
 end
 
--- Sets the layout: macros per row (1-10) and sets shown (1-4). Saved.
+-- Sets the layout: macros per row and sets shown. Saved.
 function themes.set_layout(cols, sets)
-    if (cols ~= nil) then themes.cols = math.max(1, math.min(10, math.floor(cols))); end
-    if (sets ~= nil) then themes.sets_shown = math.max(1, math.min(4, math.floor(sets))); end
+    if (cols ~= nil) then themes.cols = clamp_layout(cols); end
+    if (sets ~= nil) then themes.sets_shown = clamp_layout(sets); end
     themes.save();
+end
+
+-- Where each macro box goes when `groups` groups of 10 (sets, or extra rows)
+-- are laid out `cols` boxes per line. Up to 10 per line, each group starts
+-- on its own line (10 split into lines of cols). Past 10, the groups run on
+-- one after another, so 20 puts two sets side by side.
+--   g.pos[k][i] = { row, col } (0-based) for group k, macro i (1-10)
+--   g.map[row][col] = { k, i }, g.nrows, g.ncols, g.flow
+--   g.row_group[row] = the group of the line's first box
+function themes.grid(cols, groups)
+    cols = math.max(1, math.floor(tonumber(cols) or 10));
+    groups = math.max(1, math.floor(tonumber(groups) or 1));
+    local flow = cols > 10;
+    local g = { flow = flow, pos = {}, map = {}, nrows = 0, ncols = 0, row_group = {} };
+    local per_group = math.ceil(10 / cols);
+    for k = 1, groups do
+        g.pos[k] = {};
+        for i = 1, 10 do
+            local row, col;
+            if (flow) then
+                local j = (k - 1) * 10 + i - 1;
+                row, col = math.floor(j / cols), j % cols;
+            else
+                row, col = (k - 1) * per_group + math.floor((i - 1) / cols), (i - 1) % cols;
+            end
+            g.pos[k][i] = { row = row, col = col };
+            g.map[row] = g.map[row] or {};
+            g.map[row][col] = { k, i };
+            if (g.row_group[row] == nil) then g.row_group[row] = k; end
+            g.nrows = math.max(g.nrows, row + 1);
+            g.ncols = math.max(g.ncols, col + 1);
+        end
+    end
+    return g;
+end
+
+-- Moves from group k, macro i in a grid. Left/Right: along the 10 of the
+-- group (wrapping), or when groups run on (past 10 per line) to the next or
+-- previous box overall. Up/Down: the line above or below, same column (or
+-- the last box of a shorter line). With wrap, it wraps around; without,
+-- it returns nil at the top or bottom edge.
+function themes.grid_move(g, k, i, dir, wrap)
+    local groups = #g.pos;
+    if (g.pos[k] == nil) then k = 1; end
+    if (dir == 'left' or dir == 'right') then
+        local step = (dir == 'right') and 1 or -1;
+        if (g.flow) then
+            local j = ((k - 1) * 10 + (i - 1) + step) % (groups * 10);
+            return math.floor(j / 10) + 1, j % 10 + 1;
+        end
+        return k, (i - 1 + step) % 10 + 1;
+    end
+    local p = g.pos[k][i];
+    local row = p.row + ((dir == 'down') and 1 or -1);
+    if (row < 0 or row >= g.nrows) then
+        if (not wrap) then return nil; end
+        row = (row < 0) and (g.nrows - 1) or 0;
+    end
+    local line = g.map[row] or {};
+    for col = p.col, 0, -1 do
+        if (line[col] ~= nil) then return line[col][1], line[col][2]; end
+    end
+    return k, i;
 end
 
 -- Colour as a packed U32 for draw lists.

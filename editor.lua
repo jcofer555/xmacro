@@ -72,6 +72,19 @@ local function BL()
     return ctx.book_list_of(D());
 end
 
+-- How many sets a book has (the editor's character): the book's own count
+-- wins, else the count for every book, else 10. Same rule as the bar.
+local function nsets(book)
+    local d = D();
+    if (d == nil) then return 10; end
+    book = book or ed.book;
+    local own = (book ~= nil and type(d.book_sets) == 'table') and tonumber(d.book_sets[book]) or nil;
+    if (own ~= nil and own >= 1) then return math.floor(own); end
+    local all = tonumber(d.sets);
+    if (all ~= nil and all >= 1) then return math.floor(all); end
+    return 10;
+end
+
 local function is_current()
     return ed.view == nil;
 end
@@ -403,56 +416,28 @@ end
 
 local function pad_move(dir)
     local cols, per = pad_cols_per();
-    local max  = ctx.max_sets();
+    local max  = nsets();
     local cur  = ed.cur;
-    if (cur.sec == 'grid' and ed.row == 'extra') then
-        -- cur.set is the extra row here.
-        local nx, xc = xrows();
-        if (cur.set == nil or cur.set > nx) then cur.set = ed.xpage; end
-        if (dir == 'Left') then cur.slot = (cur.slot + 8) % 10 + 1;
-        elseif (dir == 'Right') then cur.slot = cur.slot % 10 + 1;
-        elseif (dir == 'Down') then
-            if (cur.slot + xc <= 10) then
-                cur.slot = cur.slot + xc;
-            elseif (cur.set < nx) then
-                cur.set  = cur.set + 1;
-                cur.slot = (cur.slot - 1) % xc + 1;
-            else
-                cur.sec, cur.i = 'del', 1;
-            end
-        elseif (dir == 'Up') then
-            if (cur.slot - xc >= 1) then
-                cur.slot = cur.slot - xc;
-            elseif (cur.set > 1) then
-                cur.set = cur.set - 1;
-                local col = (cur.slot - 1) % xc;
-                cur.slot = math.min(math.floor(9 / xc) * xc + col + 1, 10);
-            end
+    if (cur.sec == 'grid') then
+        -- Same moves as the bar. cur.set is the extra row on the extra row.
+        local th = ctx.themes;
+        local extra = (ed.row == 'extra');
+        local g, k, base;
+        if (extra) then
+            local nx, xc = xrows();
+            if (cur.set == nil or cur.set > nx) then cur.set = ed.xpage; end
+            g, k = th.grid(xc, nx), cur.set;
+        else
+            base = page_of(cur.set);
+            g = th.grid(cols, math.max(1, math.min(per, max - base + 1)));
+            k = cur.set - base + 1;
         end
-    elseif (cur.sec == 'grid') then
-        local base = page_of(cur.set);
-        local last = math.min(base + per - 1, max);
-        if (dir == 'Left') then
-            cur.slot = (cur.slot + 8) % 10 + 1;
-        elseif (dir == 'Right') then
-            cur.slot = cur.slot % 10 + 1;
-        elseif (dir == 'Down') then
-            if (cur.slot + cols <= 10) then
-                cur.slot = cur.slot + cols;
-            elseif (cur.set < last) then
-                cur.set  = cur.set + 1;
-                cur.slot = (cur.slot - 1) % cols + 1;
-            else
-                cur.sec, cur.i = 'del', 1;
-            end
-        elseif (dir == 'Up') then
-            if (cur.slot - cols >= 1) then
-                cur.slot = cur.slot - cols;
-            elseif (cur.set > base) then
-                cur.set = cur.set - 1;
-                local col = (cur.slot - 1) % cols;
-                cur.slot = math.min(math.floor(9 / cols) * cols + col + 1, 10);
-            end
+        local nk, ni = th.grid_move(g, k, cur.slot, dir:lower(), false);
+        if (nk == nil) then
+            if (dir == 'Down') then cur.sec, cur.i = 'del', 1; end   -- off the bottom: the delete row
+        else
+            cur.set  = extra and nk or (base + nk - 1);
+            cur.slot = ni;
         end
     elseif (cur.sec == 'del') then
         local n = del_count();
@@ -513,7 +498,7 @@ end
 
 local function pad_page(delta)
     local _, per = pad_cols_per();
-    local max  = ctx.max_sets();
+    local max  = nsets();
     local base = page_of(ed.set);
     local nb   = base + delta * per;
     if (nb < 1) then nb = page_of(max); end
@@ -916,25 +901,34 @@ function editor.draw()
             imgui.SameLine();
             imgui.SetNextItemWidth(110);
             local c_buf = { cols };
-            if (T(imgui.InputInt('Macros per row##xm_cols', c_buf), 'How many macros go on each row of the bar and this editor (1-10).')) then th.set_layout(c_buf[1], nil); end
+            if (T(imgui.InputInt('Macros per row##xm_cols', c_buf), 'How many macros go on each row of the bar and this editor. A set has 10 (keys 1-0); past 10, sets sit side by side (20 = two sets on one row).')) then th.set_layout(c_buf[1], nil); end
             imgui.SameLine();
             imgui.SetNextItemWidth(110);
             local s_buf = { per };
-            if (T(imgui.InputInt('Sets shown##xm_sets', s_buf), 'How many sets show at once on the bar and in this editor (1-4).')) then th.set_layout(nil, s_buf[1]); end
+            if (T(imgui.InputInt('Sets shown##xm_sets', s_buf), 'How many sets show at once on the bar and in this editor.')) then th.set_layout(nil, s_buf[1]); end
             if (th.extra_on) then
                 -- Extra rows: how many, and macros per line (like the Ctrl/Alt layout).
                 imgui.Text('Extra rows:');
                 imgui.SameLine();
                 local xr_buf = { th.extra_rows or 1 };
                 imgui.SetNextItemWidth(95);
-                if (T(imgui.InputInt('Rows (1-4)##xm_xrows', xr_buf), 'How many extra rows there are (1-4). Up/Down on the extra row moves between them.')) then th.set_extra_layout(xr_buf[1], nil); end
+                if (T(imgui.InputInt('Rows##xm_xrows', xr_buf), 'How many extra rows there are. Up/Down on the extra row moves between them.')) then th.set_extra_layout(xr_buf[1], nil); end
                 imgui.SameLine();
                 local xc_buf = { th.extra_cols or 10 };
                 imgui.SetNextItemWidth(95);
-                if (T(imgui.InputInt('Macros per row (1-10)##xm_xcols', xc_buf), 'How many macros each extra row shows (1-10).')) then th.set_extra_layout(nil, xc_buf[1]); end
+                if (T(imgui.InputInt('Macros per row##xm_xcols', xc_buf), 'How many macros go on each line of the extra rows. Each extra row has 10; past 10, extra rows sit side by side.')) then th.set_extra_layout(nil, xc_buf[1]); end
             end
+            -- Sets per book: the number for every book. A book's own number
+            -- (Macros tab, next to the sets) wins over it.
+            imgui.Text('Sets per book:');
             imgui.SameLine();
-            imgui.TextDisabled('(1-10 per row, 1-4 sets)');
+            imgui.SetNextItemWidth(110);
+            local d_ = D();
+            local all_buf = { (d_ and tonumber(d_.sets)) or 10 };
+            if (d_ ~= nil and T(imgui.InputInt('Every book##xm_allsets', all_buf), 'How many sets every book has. A book with its own number (Macros tab, "Sets in this book") uses that instead. Lowering it only hides the sets past it; their macros stay.')) then
+                d_.sets = math.max(1, math.min(999, math.floor(all_buf[1])));
+                SAVE();
+            end
 
             -- Sharing with other xmacro players ------------------------------
             local pend2 = ctx.share_pending and ctx.share_pending() or nil;
@@ -1179,6 +1173,9 @@ function editor.draw()
                     end
                     data.books[n] = data.books[ed.book];
                     data.books[ed.book] = nil;
+                    if (type(data.book_sets) == 'table') then
+                        data.book_sets[n], data.book_sets[ed.book] = data.book_sets[ed.book], nil;
+                    end
                     if (data.game_books ~= nil and data.game_books[ed.book]) then
                         data.game_books[n] = true;
                         data.game_books[ed.book] = nil;
@@ -1198,7 +1195,8 @@ function editor.draw()
             -- another character at the top, then paste).
             imgui.SameLine();
             if (T(imgui.Button('Copy book'), 'Copies the whole book, every set, so you can paste it over another book or as a new one.')) then
-                ed.book_clip = { name = ed.book, sets = copy(data.books[ed.book]) };
+                ed.book_clip = { name = ed.book, sets = copy(data.books[ed.book]),
+                                 count = type(data.book_sets) == 'table' and data.book_sets[ed.book] or nil };
                 ctx.msg(('Copied book %s. Press Paste book to put it over another book or as a new one.'):format(tostring(ed.book)));
             end
             if (ed.book_clip ~= nil) then
@@ -1240,6 +1238,7 @@ function editor.draw()
                 elseif (ed.paste_new) then
                     if (T(imgui.Button(('Paste as new book %s##xm_bp_go'):format(n)), 'Adds the copied book with this name.')) then
                         data.books[n] = copy(clip.sets) or {};
+                        if (clip.count ~= nil) then data.book_sets = data.book_sets or {}; data.book_sets[n] = clip.count; end
                         local order = BL();
                         for i, k in ipairs(order) do
                             if (k == n) then table.remove(order, i); break; end
@@ -1258,6 +1257,8 @@ function editor.draw()
                         local old = ed.book;
                         data.books[old] = nil;
                         data.books[n] = copy(clip.sets) or {};
+                        data.book_sets = data.book_sets or {};
+                        data.book_sets[old], data.book_sets[n] = nil, clip.count;
                         if (n ~= old) then
                             local order = BL();
                             for i, k in ipairs(order) do
@@ -1318,18 +1319,35 @@ function editor.draw()
             imgui.SameLine();
             imgui.Text(ed.row == 'extra' and '   (same in every book and set)' or '   Sets:');
             local base = ed.set - ((ed.set - 1) % per);
-            for b = 1, (ed.row == 'extra') and 0 or ctx.max_sets(), per do
+            for b = 1, (ed.row == 'extra') and 0 or nsets(), per do
                 imgui.SameLine();
                 imgui.PushID(('xm_page_%d'):format(b));
-                local top = math.min(b + per - 1, ctx.max_sets());
+                local top = math.min(b + per - 1, nsets());
                 local label = (top > b) and ('%d-%d'):format(b, top) or tostring(b);
                 if (T(imgui.RadioButton(label, base == b), 'Show these sets.')) then
                     -- Keep the same position within the page.
-                    ed.set = math.min(b + (ed.set - base), ctx.max_sets());
+                    ed.set = math.min(b + (ed.set - base), nsets());
                     ed.confirm_all = false;
                     reload_slot();
                 end
                 imgui.PopID();
+            end
+            if (ed.row ~= 'extra') then
+                -- This book's own number of sets (0 = the number for every book).
+                local d_ = D();
+                local own = (type(d_.book_sets) == 'table' and tonumber(d_.book_sets[ed.book])) or 0;
+                imgui.SameLine();
+                imgui.SetNextItemWidth(100);
+                local bs_buf = { own };
+                local all = tonumber(d_.sets) or 10;
+                if (T(imgui.InputInt('Sets in this book##xm_booksets', bs_buf), ('How many sets this book has. 0 uses the number for every book (Settings tab, now %d). Lowering it only hides the sets past it; their macros stay.'):format(all))) then
+                    local n = math.max(0, math.min(999, math.floor(bs_buf[1])));
+                    d_.book_sets = d_.book_sets or {};
+                    d_.book_sets[ed.book] = (n > 0) and n or nil;
+                    if (ed.set > nsets()) then ed.set = nsets(); reload_slot(); end
+                    SAVE();
+                end
+                if (own == 0) then imgui.SameLine(); imgui.TextDisabled(('(every book: %d)'):format(all)); end
             end
 
             local book = D().books[ed.book];
@@ -1338,17 +1356,26 @@ function editor.draw()
             local nx, xc = xrows();
             if (extra and ed.xpage > nx) then ed.xpage = 1; end
             local gcols = extra and xc or cols;
-            for r = 1, extra and nx or per do
-                local set_no = extra and r or (base + r - 1);
-                if (not extra and set_no > ctx.max_sets()) then break; end
-                local t;
-                if (extra) then t = xrow_tbl(D(), r, false);
-                else t = book and book[set_no] and book[set_no][ed.row] or nil; end
-                for i = 1, 10 do
-                    if ((i - 1) % gcols == 0) then
-                        -- Start of a row: the set's label, or blank space to line up.
-                        imgui.Text((i == 1) and (extra and ('Extra %d'):format(r) or ('Set %2d'):format(set_no)) or '       ');
-                    end
+            -- The same layout as the bar: groups of 10 (sets, or extra rows) in
+            -- lines of gcols; past 10 per line they sit side by side.
+            local groups = extra and nx or math.max(1, math.min(per, nsets() - base + 1));
+            local g = th.grid(gcols, groups);
+            for row = 0, g.nrows - 1 do
+                local line = g.map[row] or {};
+                local lead = line[0];
+                -- Start of a line: the set's label, or blank space to line up.
+                local lk = lead and lead[1] or 1;
+                imgui.Text((lead ~= nil and lead[2] == 1) and (extra and ('Extra %d'):format(lk) or ('Set %2d'):format(base + lk - 1)) or '       ');
+                for col = 0, g.ncols - 1 do
+                    local cellk = line[col];
+                    if (cellk == nil) then break; end
+                    local r, i = cellk[1], cellk[2];
+                    local set_no = extra and r or (base + r - 1);
+                    local t;
+                    if (extra) then t = xrow_tbl(D(), r, false);
+                    else t = book and book[set_no] and book[set_no][ed.row] or nil; end
+                    -- Side by side, a set that starts mid-line says which it is.
+                    local first_tag = (g.flow and i == 1 and col > 0) and (extra and ('X%d '):format(r) or ('S%d '):format(set_no)) or '';
                     imgui.SameLine();
                     local m = t and ctx.normalize(t[i]) or nil;
                     local label = m and (m.name ~= '' and ctx.at.to_tags(m.name) or '(no name)') or '';
@@ -1373,7 +1400,7 @@ function editor.draw()
                     end
                     local pushed = here or sel or (m ~= nil and m.color ~= nil);
                     imgui.PushID(('xm_edit_%d_%d'):format(r, i));
-                    if (T(imgui.Button(('%s\n%s%s'):format(label, bar_prefix, KEYS[i]), { 82, 40 }), 'Click to edit this macro.')) then
+                    if (T(imgui.Button(('%s\n%s%s%s'):format(label, first_tag, bar_prefix, KEYS[i]), { 82, 40 }), 'Click to edit this macro.')) then
                         if (extra) then ed.xpage = set_no; else ed.set = set_no; end
                         ed.slot = i;
                         ed.confirm_all = false;

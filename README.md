@@ -12,7 +12,7 @@ These are mockups drawn to match xmacro's layout (v10.5), not in-game captures.
 
 ![Ctrl bar](docs/screenshots/xmacro_bar.png)
 
-**Extra rows.** Up to 4 rows that are the same in every book and set. Sneak is dark here because Sneak is already on you.
+**Extra rows.** As many rows as you like, the same in every book and set. Sneak is dark here because Sneak is already on you.
 
 ![Extra rows](docs/screenshots/xmacro_extra_row.png)
 
@@ -35,7 +35,7 @@ These are mockups drawn to match xmacro's layout (v10.5), not in-game captures.
 ## What it does
 
 - Ctrl and Alt macros with as many lines as you like, `/wait` anywhere, and a bar that works with keyboard, mouse or an Xbox controller.
-- Up to 4 extra rows (Ctrl+Alt+1-0, or LB+RB) whose macros run side by side.
+- As many extra rows as you like (Ctrl+Alt+1-0, or LB+RB), whose macros run side by side.
 - Greys out macros you can't use right now, and leaves out single lines that can't work (missing item, spell you don't know, gear already worn).
 - `/xm if` conditions: have, ready, cast, worn, buff, pet, ja, canequip, job, each with a `not` form, so one macro can try several options in order.
 - Knows Ready charges (3 charges, 45s each) and moves that cost 2 or 3.
@@ -91,7 +91,7 @@ Ctrl and Alt each have their own bar. Each bar shows two sets at once: the first
 - Pressing another macro while one is still waiting cancels the first, like the game.
 - Chat lines (say, party, linkshell, tell, shout, yell, emote, or a line with no `/`) are sent at least 1.2 seconds apart, so the game doesn't drop the second one. Other lines aren't slowed down. Change the gap with `/xm chatdelay 1.5` (0 turns it off). It's saved per character.
 - Automatic waits: after `/item`, `/ja`, `/pet` or `/ws`, the game ignores your next action for a moment, so xmacro waits before the next action line (`/item`, `/ja`, `/pet`, `/ws`, `/ma`, `/ra`, `/heal`, `/attack` and similar). The defaults are `/item` 2s, `/ja` 1.5s, `/pet` 1.2s and `/ws` 2s. So `/item "Ginger Cookie" <me>` then `/heal` needs no `/wait`. Chat and other lines don't wait. `/equip` lines wait for the action before them (so ammo isn't taken off before Call Beast has used it), and the next `/ja`, `/pet` or `/item` waits 1s after an `/equip` so the new gear is on (`/xm autowait equip 1.5` to change it). Spells and weapon skills don't wait after `/equip`, so gear swaps stay quick. If you put your own wait in between, only the missing time is added. Spells and ranged attacks get no automatic wait, because their time depends on the spell or your gear, so keep your own waits after those. `/xm autowait` shows the times, `/xm autowait item 2.5` changes one, and `/xm autowait off` turns them off. These settings are saved per character.
-- Books are named groups (one per job works well), each with sets 1-10. Your last book and set are remembered.
+- Books are named groups (one per job works well), each with 10 sets unless you pick another number (see Layout). Your last book and set are remembered.
 - With `jobs = { WHM = 'whm' }` in your file, changing job switches book for you.
 
 ## Editor (`/xmacro`)
@@ -142,7 +142,7 @@ Tick **Extra row** in `/xmacro` (next to Theme) to get one more row of 10 macros
 - **Always show it** keeps the row on screen all the time. Untick it to show the row only when it's open.
 - To edit it, pick **Extra row** next to Ctrl/Alt above the slots.
 - Drag the **Extra** box at the left end of the row to move it (or use the Position boxes).
-- **More extra rows:** in `/xmacro`, the Layout section has **Extra rows** (1-4) and **Macros per row** (1-10) for the extra rows, like the Ctrl/Alt layout. Rows are stacked and labelled Extra 1, Extra 2, and so on.
+- **More extra rows:** in `/xmacro`, the Layout section has **Rows** and **Macros per row** for the extra rows, like the Ctrl/Alt layout, with no fixed limit. Rows are stacked and labelled Extra 1, Extra 2, and so on. Each extra row has 10 macros, so past 10 per row the extra rows sit side by side (20 = two extra rows on one line), and each one's first box says which it is.
 - Ctrl+Alt+1-0 runs the macros of the extra row in use (the highlighted label). While the extra rows are open, Up/Down moves through the lines and on to the next extra row. Holding a bumper (or Ctrl/Alt) with Up/Down, or X/Y in the editor, jumps a whole row. Click an "Extra N" label to make it the row in use. `/xm run extra <1-10> <row>` runs one directly.
 - Extra-row macros run side by side. Press Sneak and then Invisible and both keep going, each with its own waits. A Ctrl/Alt macro doesn't stop them either. When two running macros both want to do something, the second one waits a moment (3s after an item) so they don't cancel each other. Pressing the same extra box again restarts it, and `/xm stop` stops them all.
 
@@ -362,10 +362,11 @@ Pick a colour theme from the **Theme** list on the Settings tab of the editor, o
 
 In the editor, **Layout** sets how the macro bar and the editor show your macros:
 
-- **Macros per row** (1-10): 10 shows each set on one row, 5 shows each set as two rows of 5, and so on.
-- **Sets shown** (1-4): how many sets are on screen at once. The set list in the editor pages by the same number (for example 1-3, 4-6...).
+- **Macros per row**: 10 shows each set on one row, 5 shows each set as two rows of 5, and so on. A set has 10 macros (keys 1-0), so past 10 the sets sit side by side: 20 puts two sets on one row, 30 three, and 15 runs one set and half of the next.
+- **Sets shown**: how many sets are on screen at once, as many as you like. The set list in the editor pages by the same number (for example 1-3, 4-6...).
+- **Sets per book**: how many sets every book has (10 unless you change it). Each book can have its own number: on the Macros tab, **Sets in this book** next to the set list (0 = use the number for every book). The book's own number wins. Lowering either only hides the sets past it; their macros stay and come back if you raise it again.
 
-While the bar is open, Up/Down moves one row, first inside the set and then to the next set on the page. Holding Ctrl/Alt or a bumper and pressing Up/Down moves a whole page. The layout is set on the Settings tab, and each character keeps its own.
+While the bar is open, Up/Down moves one row, first inside the set and then to the next set on the page. Left/Right moves along the set, and when sets sit side by side it carries on into the next set. Holding Ctrl/Alt or a bumper and pressing Up/Down moves a whole page. The layout is set on the Settings tab, and each character keeps its own.
 
 ## Auto-translate
 

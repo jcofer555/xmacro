@@ -210,6 +210,23 @@ function storage.serialize(data)
         end
     end
     data.books = data.books or {};
+    -- Books with their own number of sets (else "sets" above, else 10).
+    if (type(data.book_sets) == 'table') then
+        local any = false;
+        for k, n in pairs(data.book_sets) do
+            if (data.books[k] ~= nil and tonumber(n) ~= nil) then any = true; end
+        end
+        if (any) then
+            w('    book_sets = {\n');
+            for _, k in ipairs(sorted_keys(data.book_sets)) do
+                local n = tonumber(data.book_sets[k]);
+                if (data.books[k] ~= nil and n ~= nil and n >= 1) then
+                    w(('        [%s] = %d,\n'):format(val_str(k), math.floor(n)));
+                end
+            end
+            w('    },\n');
+        end
+    end
     local order = storage.book_list(data);
     w('    book_order = {');
     for i, bk in ipairs(order) do
